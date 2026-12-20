@@ -254,6 +254,33 @@ async fn computer_whitelist_shows_and_changes_the_list() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_closed_stdout_is_not_a_panic() {
+    let s = TestServer::start().await;
+    let cli = Cli::new(&s);
+    cli.init(&s).await;
+    let (reader, writer) = std::io::pipe().unwrap();
+    // The reader is gone before the program writes: like `guardian-cli … | head`
+    // after `head` has exited.
+    drop(reader);
+    let mut c = std::process::Command::new(assert_cmd::cargo::cargo_bin("guardian-cli"));
+    c.args([
+        "--server",
+        &cli.server,
+        "--config",
+        cli.config.to_str().unwrap(),
+        "whoami",
+    ]);
+    c.stdout(writer);
+    let out = tokio::task::spawn_blocking(move || c.output())
+        .await
+        .unwrap()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(!err.contains("panicked"), "{err}");
+    assert!(out.status.success(), "{:?} {err}", out.status);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn errors_exit_nonzero() {
     let s = TestServer::start().await;
     let cli = Cli::new(&s);

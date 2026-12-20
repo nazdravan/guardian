@@ -7,6 +7,14 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
 
+/// `println!` for the command output: a closed stdout (`guardian-cli … | head`)
+/// ends the program quietly instead of panicking like `println!` does.
+macro_rules! out {
+    ($($arg:tt)*) => {
+        $crate::write_out(format_args!($($arg)*))
+    };
+}
+
 mod commands;
 mod session;
 
@@ -314,6 +322,25 @@ pub enum SettingsCmd {
         #[arg(long)]
         retention_days: Option<u32>,
     },
+}
+
+/// Writes one line to stdout. A reader that went away (broken pipe) ends the
+/// program with success, as there is no one left to tell; any other write
+/// error ends it with failure.
+fn write_out(args: std::fmt::Arguments<'_>) {
+    use std::io::Write;
+    let mut o = std::io::stdout().lock();
+    let res = o
+        .write_fmt(args)
+        .and_then(|()| o.write_all(b"\n"))
+        .and_then(|()| o.flush());
+    if let Err(e) = res {
+        if e.kind() == std::io::ErrorKind::BrokenPipe {
+            std::process::exit(0);
+        }
+        eprintln!("error: cannot write the output: {e}");
+        std::process::exit(1);
+    }
 }
 
 fn main() -> ExitCode {

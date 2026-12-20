@@ -76,3 +76,5 @@ The local channel between consoles and agents (`local.proto`: `LocalRequest`, `L
 computer, program, user and `×count`; `--hours 0` = everything kept. `guardian-cli computer whitelist ID
 [--add NAME…] [--remove NAME…] [--set [NAME…]]` shows a computer's local whitelist and changes it (`--add` and
 `--remove` start from the change still waiting, if any; `--set` with no names empties it).
+Errors go to stderr with a non-zero exit code. When the reader of stdout goes away (`guardian-cli … | head`),
+the CLI stops quietly with exit code 0 instead of panicking.

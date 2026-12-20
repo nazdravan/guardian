@@ -222,7 +222,7 @@ fn pick<T>(
 }
 
 fn print_json(v: &serde_json::Value) -> R {
-    println!("{}", serde_json::to_string_pretty(v)?);
+    out!("{}", serde_json::to_string_pretty(v)?);
     Ok(())
 }
 
@@ -285,7 +285,7 @@ pub async fn run(cli: Cli) -> R {
         };
         sess.save(&path)?;
         let login = r.user.map(|u| u.login).unwrap_or_default();
-        println!(
+        out!(
             "logged in as {login} (session until {})",
             fmt_time(r.expires_at_unix)
         );
@@ -307,7 +307,7 @@ pub async fn run(cli: Cli) -> R {
                 .map_err(status)?;
             sess.token = None;
             sess.save(&path)?;
-            println!("logged out");
+            out!("logged out");
             Ok(())
         }
         Cmd::Whoami => {
@@ -316,7 +316,7 @@ pub async fn run(cli: Cli) -> R {
                 .await
                 .map_err(status)?
                 .into_inner();
-            println!("{} ({})", u.login, role_name(u.role));
+            out!("{} ({})", u.login, role_name(u.role));
             Ok(())
         }
         Cmd::Passwd => {
@@ -329,7 +329,7 @@ pub async fn run(cli: Cli) -> R {
                 })
                 .await
                 .map_err(status)?;
-            println!("password changed; other sessions were ended");
+            out!("password changed; other sessions were ended");
             Ok(())
         }
         Cmd::User(c) => user(&ctx, c).await,
@@ -379,7 +379,7 @@ async fn user(ctx: &Ctx, c: UserCmd) -> R {
                 ));
             }
             for u in &users {
-                println!(
+                out!(
                     "{}\t{}\t{}\t{}\t{}",
                     u.id,
                     u.login,
@@ -400,7 +400,7 @@ async fn user(ctx: &Ctx, c: UserCmd) -> R {
                 .await
                 .map_err(status)?
                 .into_inner();
-            println!("user {} created (id {})", u.login, u.id);
+            out!("user {} created (id {})", u.login, u.id);
         }
         UserCmd::SetRole { login, role } => {
             let u = ctx.user(&login).await?;
@@ -411,7 +411,7 @@ async fn user(ctx: &Ctx, c: UserCmd) -> R {
             })
             .await
             .map_err(status)?;
-            println!("{login} is now {}", role_name(role_arg(role)));
+            out!("{login} is now {}", role_name(role_arg(role)));
         }
         UserCmd::Disable { login } => {
             let u = ctx.user(&login).await?;
@@ -422,7 +422,7 @@ async fn user(ctx: &Ctx, c: UserCmd) -> R {
             })
             .await
             .map_err(status)?;
-            println!("{login} disabled");
+            out!("{login} disabled");
         }
         UserCmd::Enable { login } => {
             let u = ctx.user(&login).await?;
@@ -433,7 +433,7 @@ async fn user(ctx: &Ctx, c: UserCmd) -> R {
             })
             .await
             .map_err(status)?;
-            println!("{login} enabled");
+            out!("{login} enabled");
         }
         UserCmd::ResetPassword { login } => {
             let u = ctx.user(&login).await?;
@@ -445,7 +445,7 @@ async fn user(ctx: &Ctx, c: UserCmd) -> R {
             })
             .await
             .map_err(status)?;
-            println!("password of {login} reset; their sessions were ended");
+            out!("password of {login} reset; their sessions were ended");
         }
         UserCmd::Rooms { login, rooms } => {
             let u = ctx.user(&login).await?;
@@ -459,7 +459,7 @@ async fn user(ctx: &Ctx, c: UserCmd) -> R {
             })
             .await
             .map_err(status)?;
-            println!(
+            out!(
                 "{login}: {}",
                 if rooms.is_empty() {
                     "no rooms".into()
@@ -490,7 +490,7 @@ async fn room(ctx: &Ctx, c: RoomCmd) -> R {
                 })).collect::<Vec<_>>()));
             }
             for r in &rooms {
-                println!("{}\t{}\t{}", r.id, r.name, pname(r.active_profile_id));
+                out!("{}\t{}\t{}", r.id, r.name, pname(r.active_profile_id));
             }
         }
         RoomCmd::Add { name } => {
@@ -499,7 +499,7 @@ async fn room(ctx: &Ctx, c: RoomCmd) -> R {
                 .await
                 .map_err(status)?
                 .into_inner();
-            println!("room {} created (id {})", r.name, r.id);
+            out!("room {} created (id {})", r.name, r.id);
         }
         RoomCmd::Rename { room, name } => {
             let r = ctx.room(&room).await?;
@@ -509,14 +509,14 @@ async fn room(ctx: &Ctx, c: RoomCmd) -> R {
             })
             .await
             .map_err(status)?;
-            println!("room {} renamed to {name}", r.name);
+            out!("room {} renamed to {name}", r.name);
         }
         RoomCmd::Rm { room } => {
             let r = ctx.room(&room).await?;
             a.delete_room(pb::IdRequest { id: r.id })
                 .await
                 .map_err(status)?;
-            println!("room {} deleted", r.name);
+            out!("room {} deleted", r.name);
         }
         RoomCmd::Profile { room, profile } => {
             let r = ctx.room(&room).await?;
@@ -528,7 +528,7 @@ async fn room(ctx: &Ctx, c: RoomCmd) -> R {
                 })
                 .await
                 .map_err(status)?;
-            println!("{}: {}", r.name, p.name);
+            out!("{}: {}", r.name, p.name);
         }
     }
     Ok(())
@@ -550,7 +550,7 @@ async fn profile(ctx: &Ctx, c: ProfileCmd) -> R {
                 ));
             }
             for p in &profiles {
-                println!(
+                out!(
                     "{}\t{}\t{}\t{}",
                     p.id,
                     p.name,
@@ -570,39 +570,39 @@ async fn profile(ctx: &Ctx, c: ProfileCmd) -> R {
                 .await
                 .map_err(status)?
                 .into_inner();
-            println!("profile {} created (id {})", p.name, p.id);
+            out!("profile {} created (id {})", p.name, p.id);
         }
         ProfileCmd::Mode { profile, mode } => {
             let mut p = ctx.profile(&profile).await?;
             p.mode = mode_arg(mode);
             a.update_profile(p.clone()).await.map_err(status)?;
-            println!("{}: {}", p.name, mode_name(p.mode));
+            out!("{}: {}", p.name, mode_name(p.mode));
         }
         ProfileCmd::Apps { profile, apps } => {
             let mut p = ctx.profile(&profile).await?;
             p.apps = apps;
             let p = a.update_profile(p).await.map_err(status)?.into_inner();
-            println!("{}: {}", p.name, p.apps.join(", "));
+            out!("{}: {}", p.name, p.apps.join(", "));
         }
         ProfileCmd::AddApp { profile, apps } => {
             let mut p = ctx.profile(&profile).await?;
             p.apps.extend(apps);
             let p = a.update_profile(p).await.map_err(status)?.into_inner();
-            println!("{}: {}", p.name, p.apps.join(", "));
+            out!("{}: {}", p.name, p.apps.join(", "));
         }
         ProfileCmd::RmApp { profile, apps } => {
             let mut p = ctx.profile(&profile).await?;
             let drop: Vec<String> = apps.iter().map(|a| a.trim().to_lowercase()).collect();
             p.apps.retain(|a| !drop.contains(a));
             let p = a.update_profile(p).await.map_err(status)?.into_inner();
-            println!("{}: {}", p.name, p.apps.join(", "));
+            out!("{}: {}", p.name, p.apps.join(", "));
         }
         ProfileCmd::Rm { profile } => {
             let p = ctx.profile(&profile).await?;
             a.delete_profile(pb::IdRequest { id: p.id })
                 .await
                 .map_err(status)?;
-            println!("profile {} deleted", p.name);
+            out!("profile {} deleted", p.name);
         }
     }
     Ok(())
@@ -641,7 +641,7 @@ async fn computer(ctx: &Ctx, c: ComputerCmd) -> R {
                 })).collect::<Vec<_>>()));
             }
             for c in &list {
-                println!(
+                out!(
                     "{}\t{}\t{}\t{}\t{}\t{}\t{}",
                     c.id,
                     c.name,
@@ -661,7 +661,7 @@ async fn computer(ctx: &Ctx, c: ComputerCmd) -> R {
             })
             .await
             .map_err(status)?;
-            println!("computer {id}: {name}");
+            out!("computer {id}: {name}");
         }
         ComputerCmd::Move { id, room } => {
             let room_id = if room == "-" {
@@ -676,7 +676,7 @@ async fn computer(ctx: &Ctx, c: ComputerCmd) -> R {
             })
             .await
             .map_err(status)?;
-            println!("computer {id}: room {room}");
+            out!("computer {id}: room {room}");
         }
         ComputerCmd::Except { id, profile } => {
             let pid = if profile == "-" {
@@ -691,13 +691,13 @@ async fn computer(ctx: &Ctx, c: ComputerCmd) -> R {
             })
             .await
             .map_err(status)?;
-            println!("computer {id}: exception {profile}");
+            out!("computer {id}: exception {profile}");
         }
         ComputerCmd::Revoke { id } => {
             a.revoke_computer(pb::ComputerIdRequest { id })
                 .await
                 .map_err(status)?;
-            println!("computer {id} revoked");
+            out!("computer {id} revoked");
         }
         ComputerCmd::Whitelist {
             id,
@@ -745,29 +745,29 @@ async fn computer(ctx: &Ctx, c: ComputerCmd) -> R {
                 }));
             }
             if info.reported {
-                println!(
+                out!(
                     "computer {id}: {} programs (reported {})",
                     info.apps.len(),
                     fmt_time(info.reported_at_unix)
                 );
                 for n in &info.apps {
-                    println!("  {n}");
+                    out!("  {n}");
                 }
             } else {
-                println!("computer {id}: the agent has not reported its whitelist yet");
+                out!("computer {id}: the agent has not reported its whitelist yet");
             }
             if info.pending {
-                println!(
+                out!(
                     "waiting for the computer to apply {} programs{}:",
                     info.pending_apps.len(),
                     if info.online { "" } else { " (offline)" }
                 );
                 for n in &info.pending_apps {
-                    println!("  {n}");
+                    out!("  {n}");
                 }
             }
             if !info.error.is_empty() {
-                println!("last change failed on the computer: {}", info.error);
+                out!("last change failed on the computer: {}", info.error);
             }
         }
     }
@@ -799,8 +799,8 @@ async fn code(ctx: &Ctx, c: CodeCmd) -> R {
         .await
         .map_err(status)?
         .into_inner();
-    println!("{}", c.code);
-    println!(
+    out!("{}", c.code);
+    out!(
         "valid until {}, {} use{}",
         fmt_time(c.expires_at_unix),
         c.max_uses,
@@ -829,14 +829,14 @@ async fn console(ctx: &Ctx, c: ConsoleCmd) -> R {
                 ));
             }
             for c in &list {
-                println!("{}\t{}\t{}", c.id, c.name, fmt_time(c.created_at_unix));
+                out!("{}\t{}\t{}", c.id, c.name, fmt_time(c.created_at_unix));
             }
         }
         ConsoleCmd::Revoke { id } => {
             a.revoke_console(pb::IdRequest { id })
                 .await
                 .map_err(status)?;
-            println!("console {id} revoked");
+            out!("console {id} revoked");
         }
     }
     Ok(())
@@ -870,7 +870,7 @@ async fn send(ctx: &Ctx, a: SendArgs) -> R {
         .await
         .map_err(status)?
         .into_inner();
-    println!("{}", r.command_id);
+    out!("{}", r.command_id);
     Ok(())
 }
 
@@ -910,7 +910,7 @@ async fn kills(ctx: &Ctx, k: KillsArgs) -> R {
         })).collect::<Vec<_>>()));
     }
     for r in &rows {
-        println!(
+        out!(
             "{}\t{}\t{}\t{}\t×{}",
             fmt_time(r.minute_unix),
             cname(r.computer_id),
@@ -940,18 +940,18 @@ async fn command_show(ctx: &Ctx, id: &str) -> R {
             })).collect::<Vec<_>>(),
         }));
     }
-    println!(
+    out!(
         "command {} ({})",
         st.command_id,
         feature_name(st.command.as_ref())
     );
-    println!(
+    out!(
         "created {}, expires {}",
         fmt_time(st.created_at_unix),
         fmt_time(st.expires_at_unix)
     );
     for r in &st.results {
-        println!("{}\t{}\t{}", r.computer_id, status_name(r.status), r.detail);
+        out!("{}\t{}\t{}", r.computer_id, status_name(r.status), r.detail);
     }
     Ok(())
 }
@@ -1020,9 +1020,9 @@ fn print_event(as_json: bool, e: &watch_event::Event) -> R {
         E::RoomRemoved(id) => ("room_removed", id.to_string(), json!({"id": id})),
     };
     if as_json {
-        println!("{}", json!({"event": kind, "data": v}));
+        out!("{}", json!({"event": kind, "data": v}));
     } else {
-        println!("{kind}\t{text}");
+        out!("{kind}\t{text}");
     }
     Ok(())
 }
@@ -1053,8 +1053,8 @@ async fn settings(ctx: &Ctx, c: SettingsCmd) -> R {
             &json!({"default_profile": pname, "default_profile_id": s.default_profile_id, "retention_days": s.retention_days}),
         );
     }
-    println!("default profile\t{pname}");
-    println!("retention days\t{}", s.retention_days);
+    out!("default profile\t{pname}");
+    out!("retention days\t{}", s.retention_days);
     Ok(())
 }
 
