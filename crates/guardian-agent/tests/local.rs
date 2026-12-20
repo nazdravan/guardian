@@ -298,13 +298,27 @@ async fn override_is_undone_when_server_returns_with_same_version() {
     h.shutdown().await;
 }
 
-#[tokio::test]
+/// Sets the flag when dropped, so the hammer thread also stops when an assert
+/// fails (the runtime waits for blocking threads, the test would hang instead).
+struct StopOnDrop(std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+impl Drop for StopOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+// Multi-threaded: the hammer holds the agent's state lock almost all the time,
+// and on a single runtime thread every wait for that lock stalled the server
+// and the reconnect loop too (seconds-long reconnects, a flaky 8 s limit).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn late_local_switch_does_not_beat_the_server() {
     let mut w = world().await;
     let h = std::sync::Arc::new(started(&w).await);
     for round in 0..10 {
         offline(&mut w, &h).await;
         let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let _guard = StopOnDrop(stop.clone());
         let hammer = {
             let (h, stop, teacher, room, exam) = (
                 h.clone(),
