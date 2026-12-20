@@ -330,6 +330,11 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         first.profile.name,
         state_of(&stored).version
     );
+    if let Some(n) =
+        crate::local_whitelist::write_if_missing(&opts.paths.whitelist(), opts.platform.as_ref())
+    {
+        tracing::info!("whitelist.txt written from the {n} programs running now");
+    }
     let engine = Engine::spawn(
         opts.platform.clone(),
         first,

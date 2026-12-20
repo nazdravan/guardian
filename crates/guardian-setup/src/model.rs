@@ -4,7 +4,6 @@
 use std::path::{Path, PathBuf};
 
 use guardian_core::enforce::{Os, ProcessInfo};
-use guardian_core::protected::is_protected;
 use guardian_core::trusted::TrustedRoots;
 use serde::Serialize;
 
@@ -200,26 +199,12 @@ pub const GENERATED_HEADER: &str =
 /// process except those started from a user profile (`C:\Users\…`) and those
 /// the agent protects anyway.
 pub fn generated_whitelist(procs: &[ProcessInfo], roots: &TrustedRoots) -> Whitelist {
-    let mut w = Whitelist::with_header(vec![GENERATED_HEADER.to_string()]);
-    for p in procs {
-        let from_profile = p.exe_path.as_ref().is_some_and(|e| {
-            let s = e.to_string_lossy().replace('/', "\\").to_lowercase();
-            s.get(1..)
-                .is_some_and(|rest| rest.starts_with(":\\users\\"))
-        });
-        if from_profile {
-            continue;
-        }
-        let protected = is_protected(Os::Windows, &p.name)
-            && p.exe_path
-                .as_ref()
-                .is_some_and(|e| roots.contains(Os::Windows, e));
-        if protected {
-            continue;
-        }
-        let _ = w.add(&p.name);
-    }
-    w
+    guardian_core::whitelist::generate(
+        Os::Windows,
+        procs,
+        roots,
+        vec![GENERATED_HEADER.to_string()],
+    )
 }
 
 /// A value that must not reach logs, JSON or the screen (the enrollment code).

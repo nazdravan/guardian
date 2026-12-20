@@ -39,7 +39,7 @@ mode is described in [`local-fallback.md`](local-fallback.md).
 `local_port` (optional: local fallback TCP + UDP port, default 11500, `0` = off; kept by a re-enrollment).
 Data dir: `agent.key` (ed25519 seed, 32 bytes, private), `state.pb` (`StoredState`: last `AgentState`, trusted
 consoles and users, save time, computer id), `seen.txt` (last 1000 command ids), `whitelist.txt` (local, one name
-per line, `#` comments), `local.pb` (`LocalStore`: the local profile switch and the journal of local actions,
+per line, `#` comments; when missing at start, the agent writes it from the programs running then), `local.pb` (`LocalStore`: the local profile switch and the journal of local actions,
 private), `kills.pb` (`KillStore`: closed programs the server has not acked yet, private), `agent.log` (Windows
 service only). Every state write is temp file + `sync_all` + `rename`.
 
@@ -121,6 +121,14 @@ The agent announces the `local.whitelist` capability. After every Welcome, and e
 `#` comments are kept, a new file gets a "edited from Guardian Console" header), the engine reloads it at once
 (`Engine::reload_whitelist`) and the agent answers `LocalWhitelist{apps, applied_id: id}`, or with `error` and
 the unchanged names when the file cannot be written. The list counts only in whitelist mode.
+
+When `whitelist.txt` does not exist at start (installs without `guardian-setup`, e.g. Linux),
+`write_if_missing` writes it before the engine starts from the programs running then, with the rule
+`guardian-setup` uses at install (`guardian_core::whitelist::generate`): every process except those started
+from a user's folders (`C:\Users\…`; `/home`, `/root`, `/tmp`, `/var/tmp`, `/run/user`, `/dev/shm`) and those
+protected anyway; header "written by guardian-agent …". Without it an exam (whitelist) profile would close
+every service not on the short protected list. If the processes cannot be listed, no file is written and the
+next start tries again; an existing file (also an empty one) is never regenerated.
 
 ## Worker (`worker.rs`, `guardian-worker`)
 

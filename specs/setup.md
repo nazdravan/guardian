@@ -13,7 +13,7 @@ worker). Without arguments it opens a window; with a command it works as a comma
 
 | Module | What |
 |---|---|
-| `model` | pure: the architecture to install (`os_arch`), the file layout (`layout`, `WinPath`), `Sysnative` mapping, `netsh` arguments, the local `whitelist.txt` (`Whitelist` from `guardian_core::whitelist`, `generated_whitelist`), `Secret` |
+| `model` | pure: the architecture to install (`os_arch`), the file layout (`layout`, `WinPath`), `Sysnative` mapping, `netsh` arguments, the local `whitelist.txt` (`Whitelist` from `guardian_core::whitelist`, `generated_whitelist`, built on `guardian_core::whitelist::generate`, which the agent also uses when the file is missing), `Secret` |
 | `host` | the `Host` trait (services, child programs, processes, firewall, elevation); `UnsupportedHost` off Windows |
 | `fake` (feature `testing`) | `FakeHost`: a temporary directory for the drives, services and rules in memory, a simulated `guardian-agent.exe` |
 | `winhost` | `WinHost`: `windows-service`, `netsh`, `guardian-platform` (processes, elevation, `AttachConsole`) |

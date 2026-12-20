@@ -4,7 +4,10 @@
 
 use std::collections::BTreeSet;
 
+use crate::enforce::{Os, ProcessInfo};
 use crate::policy::{AppName, AppNameError};
+use crate::protected::is_protected;
+use crate::trusted::TrustedRoots;
 
 /// Most names a whitelist may hold.
 pub const MAX_NAMES: usize = 2000;
@@ -115,9 +118,88 @@ pub fn parse_names<S: AsRef<str>>(names: &[S]) -> Result<BTreeSet<AppName>, Stri
     Ok(out)
 }
 
+/// `true` if `path` is in a user's own folders (`C:\Users\…` on Windows;
+/// `/home`, `/root`, `/tmp`, `/var/tmp`, `/run/user`, `/dev/shm` on Linux):
+/// programs a user started from there are not system programs.
+fn in_user_folder(os: Os, path: &std::path::Path) -> bool {
+    let s = path.to_string_lossy();
+    match os {
+        Os::Windows => {
+            let s = s.replace('/', "\\").to_lowercase();
+            s.get(1..)
+                .is_some_and(|rest| rest.starts_with(":\\users\\"))
+        }
+        Os::Linux => [
+            "/home/",
+            "/root/",
+            "/tmp/",
+            "/var/tmp/",
+            "/run/user/",
+            "/dev/shm/",
+        ]
+        .iter()
+        .any(|d| s.starts_with(d)),
+    }
+}
+
+/// The whitelist made from what runs now (design §8.3), written when a
+/// computer has none yet: every process except those started from a user's
+/// folders and those the agent protects anyway.
+pub fn generate(
+    os: Os,
+    procs: &[ProcessInfo],
+    roots: &TrustedRoots,
+    header: Vec<String>,
+) -> Whitelist {
+    let mut w = Whitelist::with_header(header);
+    for p in procs {
+        if p.exe_path.as_ref().is_some_and(|e| in_user_folder(os, e)) {
+            continue;
+        }
+        let name = p.name.trim().to_lowercase();
+        let stem = name.strip_suffix(".exe");
+        let protected = (is_protected(os, &name) || stem.is_some_and(|s| is_protected(os, s)))
+            && p.exe_path.as_ref().is_some_and(|e| roots.contains(os, e));
+        if protected {
+            continue;
+        }
+        let _ = w.add(&p.name);
+    }
+    w
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
+
+    fn p(name: &str, exe: &str) -> ProcessInfo {
+        ProcessInfo {
+            pid: 1,
+            name: name.into(),
+            exe_path: Some(PathBuf::from(exe)),
+            start_marker: 0,
+        }
+    }
+
+    #[test]
+    fn generate_on_linux_skips_home_and_protected() {
+        let roots = TrustedRoots {
+            recursive: vec![PathBuf::from("/usr")],
+            ..TrustedRoots::default()
+        };
+        let procs = vec![
+            p("gsd-power", "/usr/libexec/gsd-power"),
+            p("NetworkManager", "/usr/sbin/NetworkManager"),
+            p("bash", "/usr/bin/bash"),
+            p("game", "/home/pupil/game/game"),
+            p("x", "/tmp/x"),
+            p("chronyd", "/usr/sbin/chronyd"),
+        ];
+        let w = generate(Os::Linux, &procs, &roots, vec!["# h".into()]);
+        assert_eq!(w.names(), vec!["chronyd", "gsd-power"]);
+        assert_eq!(w.render(), "# h\nchronyd\ngsd-power\n");
+    }
 
     #[test]
     fn set_names_keeps_the_header() {
