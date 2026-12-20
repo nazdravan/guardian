@@ -83,6 +83,11 @@ egui_kittest = "0.37"
 rfd = "0.17"
 winresource = "0.1"
 
+# Line numbers in backtraces, without full debug info: test binaries are several times smaller,
+# so target/ does not fill the disk. Use `debug = true` locally to inspect variables in a debugger.
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.dev.package.argon2]
 opt-level = 3
 

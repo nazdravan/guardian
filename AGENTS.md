@@ -50,6 +50,8 @@ cargo fmt --all --check
 cargo deny check
 ```
 
+- The dev profile builds with `debug = "line-tables-only"` (backtraces with line numbers, no variables in a
+  debugger) to keep `target/` small; Cargo never deletes old builds, so run `cargo clean` now and then.
 - UI tests need `--features testing` (`cargo test -p guardian-console --features testing`,
   `cargo test -p guardian-setup --features testing`); `--all-features` above covers them. The console's
   `real_embedded` and `real_fallback` (~75 s) tests need `cargo build --workspace --bins` first.
