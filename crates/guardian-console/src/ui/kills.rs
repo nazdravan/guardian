@@ -1,15 +1,18 @@
 //! "Stopped programs": which programs the agents closed, when and for whom. The
 //! same view is drawn in a window (opened from a room, a computer or the
-//! Computers tab) and in its own tab.
+//! Computers tab) and in its own tab. Admins can add a stopped program to that
+//! computer's whitelist from its row ("Allow").
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use egui::RichText;
-use guardian_proto::v1::Kill;
+use guardian_core::policy::AppName;
+use guardian_proto::v1::{Kill, LocalWhitelistInfo};
 
 use crate::backend::Action;
 use crate::fleet::{ComputerView, Fleet};
-use crate::kills::{KillsQuery, Period, now_unix, time_text};
+use crate::kills::{KillsQuery, Period, now_unix, time_text, whitelist_names};
 
 /// The view refreshes itself this often while it is shown.
 const REFRESH_EVERY: Duration = Duration::from_secs(30);
@@ -63,6 +66,8 @@ pub struct KillsUi {
     period: Period,
     asked: Option<(KillsQuery, Instant)>,
     rows: Option<Vec<Kill>>,
+    /// Whitelists the console has seen, by computer (to mark allowed rows).
+    whitelists: HashMap<u64, Vec<String>>,
 }
 
 impl Default for KillsUi {
@@ -72,6 +77,7 @@ impl Default for KillsUi {
             period: Period::Today,
             asked: None,
             rows: None,
+            whitelists: HashMap::new(),
         }
     }
 }
@@ -125,6 +131,18 @@ impl KillsUi {
         }
     }
 
+    /// A computer's whitelist as the server last described it.
+    pub fn note_whitelist(&mut self, info: &LocalWhitelistInfo) {
+        self.whitelists
+            .insert(info.computer_id, whitelist_names(info).to_vec());
+    }
+
+    fn allowed(&self, computer_id: u64, name: &AppName) -> bool {
+        self.whitelists
+            .get(&computer_id)
+            .is_some_and(|l| l.iter().any(|n| n == name.as_str()))
+    }
+
     /// The computers `room` covers.
     fn computers(fleet: &Fleet, room: RoomFilter) -> Vec<ComputerView> {
         match room {
@@ -146,7 +164,13 @@ impl KillsUi {
     }
 
     /// Draws the window (when open); returns a request for the backend.
-    pub fn window(&mut self, ctx: &egui::Context, fleet: &Fleet) -> Option<Action> {
+    /// `can_allow`: rows get an "Allow" button (admins).
+    pub fn window(
+        &mut self,
+        ctx: &egui::Context,
+        fleet: &Fleet,
+        can_allow: bool,
+    ) -> Option<Action> {
         self.scope?;
         let mut open = true;
         let mut out = None;
@@ -155,7 +179,9 @@ impl KillsUi {
             .collapsible(false)
             .default_size([680.0, 460.0])
             .open(&mut open)
-            .show(ctx, |ui| out = self.body(ui, fleet, false, "kills-window"));
+            .show(ctx, |ui| {
+                out = self.body(ui, fleet, false, can_allow, "kills-window");
+            });
         if !open {
             self.close();
             return None;
@@ -165,14 +191,41 @@ impl KillsUi {
 
     /// Draws the view in place (the tab, with a room filter); returns a request
     /// for the backend.
-    pub fn inline(&mut self, ui: &mut egui::Ui, fleet: &Fleet) -> Option<Action> {
+    pub fn inline(&mut self, ui: &mut egui::Ui, fleet: &Fleet, can_allow: bool) -> Option<Action> {
         if self.scope.is_none() {
             return self.open(Scope {
                 room: RoomFilter::All,
                 computer_id: 0,
             });
         }
-        self.body(ui, fleet, true, "kills-tab")
+        self.body(ui, fleet, true, can_allow, "kills-tab")
+    }
+
+    /// The "Allow" button of one row, or "In whitelist" once the console saw
+    /// the program in that computer's whitelist.
+    fn allow_cell(&self, ui: &mut egui::Ui, r: &Kill, computer: &str, out: &mut Option<Action>) {
+        let Ok(name) = AppName::parse(&r.name) else {
+            ui.label("");
+            return;
+        };
+        if self.allowed(r.computer_id, &name) {
+            ui.label(RichText::new("In whitelist").weak())
+                .on_hover_text("This computer's whitelist has it: it runs when the profile allows only listed apps.");
+            return;
+        }
+        let a11y = format!("Allow {} on {computer}", r.name);
+        let b = ui.button("Allow").on_hover_text(format!(
+            "Add {} to {computer}'s whitelist, so it is not stopped when the profile allows only \
+             listed apps. A program on a blocked list is still stopped.",
+            r.name
+        ));
+        b.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, true, &a11y));
+        if b.clicked() {
+            *out = Some(Action::AllowProgram {
+                computer_id: r.computer_id,
+                name: r.name.clone(),
+            });
+        }
     }
 
     fn body(
@@ -180,11 +233,13 @@ impl KillsUi {
         ui: &mut egui::Ui,
         fleet: &Fleet,
         room_picker: bool,
+        can_allow: bool,
         salt: &str,
     ) -> Option<Action> {
         let scope = self.scope?;
         let mut new_scope = scope;
         let mut changed = false;
+        let mut allow = None;
         let mut refresh = self
             .asked
             .is_some_and(|(_, at)| at.elapsed() >= REFRESH_EVERY);
@@ -290,7 +345,7 @@ impl KillsUi {
                     .show(ui, |ui| {
                         egui::Grid::new((salt, "grid"))
                             .striped(true)
-                            .num_columns(5)
+                            .num_columns(if can_allow { 6 } else { 5 })
                             .spacing([18.0, 4.0])
                             .show(ui, |ui| {
                                 for h in ["Time", "Computer", "Program", "User"] {
@@ -301,6 +356,9 @@ impl KillsUi {
                                      Several processes closed within a few seconds \
                                      (helpers, background starts) count as one start.",
                                 );
+                                if can_allow {
+                                    ui.label("");
+                                }
                                 ui.end_row();
                                 for r in rows {
                                     ui.label(time_text(r.minute_unix, now));
@@ -308,11 +366,17 @@ impl KillsUi {
                                     ui.label(&r.name);
                                     ui.label(if r.user.is_empty() { "—" } else { &r.user });
                                     ui.label(format!("×{}", r.count));
+                                    if can_allow {
+                                        self.allow_cell(ui, r, &name_of(r.computer_id), &mut allow);
+                                    }
                                     ui.end_row();
                                 }
                             });
                     });
             }
+        }
+        if allow.is_some() {
+            return allow;
         }
         if new_scope != scope {
             self.scope = Some(new_scope);

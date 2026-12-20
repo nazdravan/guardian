@@ -16,6 +16,7 @@ use guardian_proto::v1::{
 
 use super::errors::status_text;
 use super::{Action, Core, Event};
+use crate::kills::AllowPlan;
 
 fn authed(core: &Core) -> Option<Authed> {
     let a = core.authed();
@@ -249,6 +250,46 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
             }
             Err(st) => fail(st),
         },
+        Action::AllowProgram { computer_id, name } => {
+            let info = match admin
+                .get_local_whitelist(ComputerIdRequest { id: computer_id })
+                .await
+            {
+                Ok(r) => r.into_inner(),
+                Err(st) => return fail(st),
+            };
+            match crate::kills::allow_plan(&info, &name) {
+                AllowPlan::BadName => core.emit(Event::Error(format!(
+                    "{name} is not a program name that a whitelist can hold."
+                ))),
+                AllowPlan::NotReported => core.emit(Event::Error(
+                    "The computer has not reported its whitelist yet; open Whitelist… in the \
+                     Computers tab to set it."
+                        .into(),
+                )),
+                AllowPlan::Already => {
+                    done(format!("{name} is already in the computer's whitelist"));
+                    core.emit(Event::Whitelist(info));
+                }
+                AllowPlan::Set(apps) => match admin
+                    .set_local_whitelist(SetLocalWhitelistRequest { computer_id, apps })
+                    .await
+                {
+                    Ok(r) => {
+                        let info = r.into_inner();
+                        done(if info.online {
+                            format!("{name} added to the computer's whitelist")
+                        } else {
+                            format!(
+                                "{name} added to the computer's whitelist; it applies it when it connects"
+                            )
+                        });
+                        core.emit(Event::Whitelist(info));
+                    }
+                    Err(st) => fail(st),
+                },
+            }
+        }
         Action::ChangePassword { old, new } => match AuthClient::new(a)
             .change_password(ChangePasswordRequest {
                 old_password: old.expose().to_string(),

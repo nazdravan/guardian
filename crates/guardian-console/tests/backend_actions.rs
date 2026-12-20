@@ -317,3 +317,57 @@ async fn unauthenticated_call_ends_session() {
             .is_none()
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn allow_adds_a_stopped_program_to_the_computers_whitelist() {
+    let (s, t, c) = admin_console().await;
+    let (_room, code) = room_with_code(&s, &t, "Sala 1").await;
+    let mut agent = SimAgent::enroll(&s, &code, &["local.whitelist"])
+        .await
+        .unwrap();
+    let id = agent.id();
+    c.fleet_where(|f| f.totals() == (1, 1)).await;
+    let allow = |name: &str| Action::AllowProgram {
+        computer_id: id,
+        name: name.into(),
+    };
+
+    // No list seen yet: sending one would overwrite the file blindly.
+    c.b.send(allow("calc.exe"));
+    let evs = c
+        .until(|e| matches!(e, Event::Error(_) | Event::Done(_)), "result")
+        .await;
+    assert!(
+        matches!(evs.last(), Some(Event::Error(m)) if m.contains("not reported")),
+        "{evs:?}"
+    );
+
+    agent.send_local_whitelist(&["word.exe"], "", "").await;
+    let end = Instant::now() + WAIT;
+    let msg = loop {
+        assert!(Instant::now() < end, "the reported list never arrived");
+        c.b.send(allow("Calc.exe"));
+        let evs = c
+            .until(|e| matches!(e, Event::Error(_) | Event::Done(_)), "result")
+            .await;
+        if let Some(Event::Done(m)) = evs.last() {
+            break m.clone();
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    assert!(msg.contains("Calc.exe added"), "{msg}");
+    let end = Instant::now() + WAIT;
+    loop {
+        assert!(Instant::now() < end, "the agent never got the change");
+        if let Some(fr) = agent.next_frame(Duration::from_millis(500)).await
+            && let Some(server_frame::Msg::SetLocalWhitelist(w)) = fr.msg
+        {
+            assert_eq!(w.apps, ["calc.exe", "word.exe"]);
+            break;
+        }
+    }
+
+    // A second click finds it in the change still waiting.
+    c.b.send(allow("calc.exe"));
+    assert!(done(&c).await.contains("already"));
+}

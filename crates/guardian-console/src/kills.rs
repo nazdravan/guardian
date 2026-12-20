@@ -2,6 +2,8 @@
 //! shown. Pure logic; times are shown in the computer's local time zone.
 
 use chrono::{DateTime, Local, NaiveTime, TimeZone};
+use guardian_core::policy::AppName;
+use guardian_proto::v1::LocalWhitelistInfo;
 
 /// What the window asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,9 +90,79 @@ pub fn now_unix() -> i64 {
         .unwrap_or(0)
 }
 
+/// What "Allow" does with a computer's whitelist.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AllowPlan {
+    /// Not a valid program name: nothing to add.
+    BadName,
+    /// The computer never reported its list: sending one would replace a file
+    /// the console has not seen.
+    NotReported,
+    /// Already in the list (or in the change still waiting).
+    Already,
+    /// Send this list: the change still waiting (else the reported list) plus the program.
+    Set(Vec<String>),
+}
+
+/// The names a computer's whitelist holds now: the change still waiting, else
+/// the reported list.
+pub fn whitelist_names(info: &LocalWhitelistInfo) -> &[String] {
+    if info.pending {
+        &info.pending_apps
+    } else {
+        &info.apps
+    }
+}
+
+/// How to add program `name` to the whitelist described by `info`.
+pub fn allow_plan(info: &LocalWhitelistInfo, name: &str) -> AllowPlan {
+    let Ok(app) = AppName::parse(name) else {
+        return AllowPlan::BadName;
+    };
+    if !info.reported && !info.pending {
+        return AllowPlan::NotReported;
+    }
+    let names = whitelist_names(info);
+    if names.iter().any(|n| n == app.as_str()) {
+        return AllowPlan::Already;
+    }
+    let mut out = names.to_vec();
+    out.push(app.as_str().to_string());
+    out.sort();
+    AllowPlan::Set(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn allow_adds_to_the_waiting_change_or_the_reported_list() {
+        let reported = LocalWhitelistInfo {
+            reported: true,
+            apps: vec!["word.exe".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            allow_plan(&reported, "Calc.exe"),
+            AllowPlan::Set(vec!["calc.exe".into(), "word.exe".into()])
+        );
+        assert_eq!(allow_plan(&reported, "WORD.exe"), AllowPlan::Already);
+        assert_eq!(allow_plan(&reported, "a/b"), AllowPlan::BadName);
+        let waiting = LocalWhitelistInfo {
+            pending: true,
+            pending_apps: vec!["paint.exe".into()],
+            ..reported.clone()
+        };
+        assert_eq!(
+            allow_plan(&waiting, "calc.exe"),
+            AllowPlan::Set(vec!["calc.exe".into(), "paint.exe".into()])
+        );
+        assert_eq!(
+            allow_plan(&LocalWhitelistInfo::default(), "calc.exe"),
+            AllowPlan::NotReported
+        );
+    }
 
     #[test]
     fn periods_look_back() {

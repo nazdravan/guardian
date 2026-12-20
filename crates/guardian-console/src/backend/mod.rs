@@ -175,6 +175,14 @@ pub enum Action {
         /// Program names.
         apps: Vec<String>,
     },
+    /// Add one program to a computer's local whitelist (admin; "Allow" in
+    /// Stopped programs).
+    AllowProgram {
+        /// Computer.
+        computer_id: u64,
+        /// Program name as the agent reported it.
+        name: String,
+    },
     /// Change the signed-in user's password.
     ChangePassword {
         /// Current password.

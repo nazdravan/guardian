@@ -98,6 +98,12 @@ kills less than 3 s apart once; the header's hover text says so); filters **Comp
   - in a window from **Stopped programs…** on each room card and on "Not in a room", from a computer's name in
     the overview, and from **Stopped programs…** on each row of the Computers tab. The server has no "without
     a room" filter, so "Not in a room" asks for every computer and keeps the unassigned ones.
+  - Admins get **Allow** on each row (a11y "Allow <program> on <computer>"): `Action::AllowProgram` reads the
+    computer's whitelist (`GetLocalWhitelist`), adds the program to the change still waiting, else to the
+    reported list (`kills::allow_plan`), and sends it (`SetLocalWhitelist`; applied now, or when the computer
+    connects). A computer that never reported its list gets an error instead of a blind overwrite. Once the
+    console has seen the program in that whitelist the row shows "In whitelist". It helps only in whitelist
+    mode: a program on a blocked (blacklist) list is still stopped. Teachers have no button (admin RPCs).
 - **Admin tabs:** Rooms (add, rename, delete) · Profiles (mode in words, application list, new/delete) ·
   Computers (room, exception, stopped programs, whitelist, rename, revoke) · Users (add, role, rooms, disable/enable, reset password) ·
   Settings (default profile, retention days; the console's mode, port, fingerprint, data dir; **Change mode…**).

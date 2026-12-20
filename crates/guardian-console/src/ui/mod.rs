@@ -320,7 +320,11 @@ impl<B: Backend> ConsoleApp<B> {
                 self.kills.set_rows(q, rows.clone());
                 self.kills_tab.set_rows(q, rows);
             }
-            Event::Whitelist(info) => self.whitelist.set_info(info),
+            Event::Whitelist(info) => {
+                self.kills.note_whitelist(&info);
+                self.kills_tab.note_whitelist(&info);
+                self.whitelist.set_info(info);
+            }
         }
     }
 
@@ -577,7 +581,8 @@ impl<B: Backend> ConsoleApp<B> {
                 ui.separator();
             }
             if self.tab == Tab::Kills {
-                if let Some(a) = self.kills_tab.inline(ui, &self.fleet) {
+                let can_allow = self.is_admin();
+                if let Some(a) = self.kills_tab.inline(ui, &self.fleet, can_allow) {
                     self.backend.send(a);
                 }
                 return;
@@ -616,7 +621,7 @@ impl<B: Backend> ConsoleApp<B> {
         self.rename_windows(ui);
         if self.fb.is_active() {
             self.kills.close();
-        } else if let Some(a) = self.kills.window(ui.ctx(), &self.fleet) {
+        } else if let Some(a) = self.kills.window(ui.ctx(), &self.fleet, self.is_admin()) {
             self.backend.send(a);
         }
         if self.fb.is_active() || !self.is_admin() {

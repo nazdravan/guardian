@@ -185,3 +185,61 @@ fn not_in_a_room_shows_only_computers_without_a_room() {
     h.get_by_label("loose.exe");
     assert!(h.query_by_label("in-room.exe").is_none());
 }
+
+fn tab_with_calc(
+    role: Role,
+) -> (
+    egui_kittest::Harness<'static, App>,
+    guardian_console::testing::FakeBackend,
+) {
+    let (mut h, fake) = signed_in(role);
+    h.get_by_label("Stopped programs").click();
+    h.run();
+    let q = last_query(&fake);
+    fake.push(Event::Kills(
+        q,
+        vec![Kill {
+            computer_id: 1,
+            minute_unix: now_unix() / 60 * 60,
+            name: "calc.exe".into(),
+            user: "elev".into(),
+            count: 2,
+        }],
+    ));
+    h.run();
+    h.get_by_label("calc.exe");
+    (h, fake)
+}
+
+#[test]
+fn an_admin_allows_a_stopped_program_in_one_click() {
+    use guardian_proto::v1::LocalWhitelistInfo;
+    let (mut h, fake) = tab_with_calc(Role::Admin);
+    h.get_by_label("Allow calc.exe on pc-01").click();
+    h.run();
+    assert!(
+        fake.sent().iter().any(|a| matches!(
+            a,
+            Action::AllowProgram { computer_id: 1, name } if name == "calc.exe"
+        )),
+        "{:?}",
+        fake.sent()
+    );
+    fake.push(Event::Whitelist(LocalWhitelistInfo {
+        computer_id: 1,
+        reported: true,
+        apps: vec!["calc.exe".into()],
+        online: true,
+        ..Default::default()
+    }));
+    h.run();
+    h.get_by_label("In whitelist");
+    assert!(h.query_by_label("Allow calc.exe on pc-01").is_none());
+}
+
+#[test]
+fn teachers_cannot_allow_programs() {
+    let (h, _fake) = tab_with_calc(Role::Teacher);
+    assert!(h.query_by_label("Allow calc.exe on pc-01").is_none());
+    assert!(h.query_by_label("Allow").is_none());
+}
