@@ -104,6 +104,12 @@ kills less than 3 s apart once; the header's hover text says so); filters **Comp
     connects). A computer that never reported its list gets an error instead of a blind overwrite. Once the
     console has seen the program in that whitelist the row shows "In whitelist". It helps only in whitelist
     mode: a program on a blocked (blacklist) list is still stopped. Teachers have no button (admin RPCs).
+  - Admins also get **Allow in profile** (a11y "Allow <program> in profile <profile>") on rows whose computer's
+    effective profile allows only listed apps: `Action::AllowInProfile` reads the profile fresh from the server
+    (`ListProfiles`, so an edit made meanwhile is kept), adds the program (`kills::profile_plan`) and saves it
+    (`UpdateProfile`); every computer using that profile, in every room, gets it. The hover text names the rooms
+    using it now. Not shown for blocked-list or free profiles (adding would block the program or change
+    nothing; the backend refuses too); "In profile" once the profile has the program.
 - **Admin tabs:** Rooms (add, rename, delete) · Profiles (mode in words, application list, new/delete) ·
   Computers (room, exception, stopped programs, whitelist, rename, revoke) · Users (add, role, rooms, disable/enable, reset password) ·
   Settings (default profile, retention days; the console's mode, port, fingerprint, data dir; **Change mode…**).

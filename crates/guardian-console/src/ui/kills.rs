@@ -1,14 +1,15 @@
 //! "Stopped programs": which programs the agents closed, when and for whom. The
 //! same view is drawn in a window (opened from a room, a computer or the
 //! Computers tab) and in its own tab. Admins can add a stopped program to that
-//! computer's whitelist from its row ("Allow").
+//! computer's whitelist from its row ("Allow"), or to the whitelist profile the
+//! computer uses, for every computer using it ("Allow in profile").
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use egui::RichText;
 use guardian_core::policy::AppName;
-use guardian_proto::v1::{Kill, LocalWhitelistInfo};
+use guardian_proto::v1::{Kill, LocalWhitelistInfo, Mode, Profile};
 
 use crate::backend::Action;
 use crate::fleet::{ComputerView, Fleet};
@@ -367,7 +368,19 @@ impl KillsUi {
                                     ui.label(if r.user.is_empty() { "—" } else { &r.user });
                                     ui.label(format!("×{}", r.count));
                                     if can_allow {
-                                        self.allow_cell(ui, r, &name_of(r.computer_id), &mut allow);
+                                        let profile = all
+                                            .iter()
+                                            .find(|c| c.id == r.computer_id)
+                                            .and_then(|c| fleet.profile(c.profile_id));
+                                        ui.horizontal(|ui| {
+                                            self.allow_cell(
+                                                ui,
+                                                r,
+                                                &name_of(r.computer_id),
+                                                &mut allow,
+                                            );
+                                            profile_cell(ui, fleet, r, profile, &mut allow);
+                                        });
                                     }
                                     ui.end_row();
                                 }
@@ -389,5 +402,53 @@ impl KillsUi {
             return self.refresh();
         }
         None
+    }
+}
+
+/// The "Allow in profile" button of one row: only when the computer's profile
+/// allows only listed apps; "In profile" once the profile has the program.
+fn profile_cell(
+    ui: &mut egui::Ui,
+    fleet: &Fleet,
+    r: &Kill,
+    profile: Option<&Profile>,
+    out: &mut Option<Action>,
+) {
+    let Some(p) = profile.filter(|p| p.mode == Mode::Whitelist as i32) else {
+        return;
+    };
+    let Ok(name) = AppName::parse(&r.name) else {
+        return;
+    };
+    if p.apps.iter().any(|a| a.eq_ignore_ascii_case(name.as_str())) {
+        ui.label(RichText::new("In profile").weak())
+            .on_hover_text(format!(
+                "Profile {:?} has it: it runs on every computer using the profile.",
+                p.name
+            ));
+        return;
+    }
+    let rooms: Vec<String> = fleet
+        .rooms()
+        .into_iter()
+        .filter(|room| room.profile.as_ref().is_some_and(|rp| rp.id == p.id))
+        .map(|room| room.name)
+        .collect();
+    let used_by = if rooms.is_empty() {
+        String::new()
+    } else {
+        format!(" (now: {})", rooms.join(", "))
+    };
+    let a11y = format!("Allow {} in profile {}", r.name, p.name);
+    let b = ui.button("Allow in profile").on_hover_text(format!(
+        "Add {} to profile {:?}, so it is not stopped on any computer using that profile{used_by}.",
+        r.name, p.name
+    ));
+    b.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, true, &a11y));
+    if b.clicked() {
+        *out = Some(Action::AllowInProfile {
+            profile_id: p.id,
+            name: r.name.clone(),
+        });
     }
 }

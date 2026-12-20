@@ -42,6 +42,8 @@ pub struct ComputerView {
     pub connection: String,
     /// Name of the effective profile.
     pub profile: Option<String>,
+    /// Id of the effective profile (0 = unknown).
+    pub profile_id: i64,
     /// Has its own exception profile.
     pub exception: bool,
     /// OS reported by the agent.
@@ -182,6 +184,7 @@ impl Fleet {
                 .cloned()
                 .unwrap_or_else(|| connection_text(c.online, c.last_seen_unix, now)),
             profile: self.profile(c.effective_profile_id).map(|p| p.name.clone()),
+            profile_id: c.effective_profile_id,
             exception: c.exception_profile_id != 0,
             os: c.os.clone(),
             agent_version: c.agent_version.clone(),

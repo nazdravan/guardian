@@ -16,7 +16,7 @@ use guardian_proto::v1::{
 
 use super::errors::status_text;
 use super::{Action, Core, Event};
-use crate::kills::AllowPlan;
+use crate::kills::{AllowPlan, ProfilePlan};
 
 fn authed(core: &Core) -> Option<Authed> {
     let a = core.authed();
@@ -288,6 +288,48 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
                     }
                     Err(st) => fail(st),
                 },
+            }
+        }
+        Action::AllowInProfile { profile_id, name } => {
+            // The current list from the server, not the console's copy, so an
+            // edit made meanwhile elsewhere is not undone.
+            let profile = match admin.list_profiles(Empty {}).await {
+                Ok(r) => r
+                    .into_inner()
+                    .profiles
+                    .into_iter()
+                    .find(|p| p.id == profile_id),
+                Err(st) => return fail(st),
+            };
+            let Some(mut profile) = profile else {
+                core.emit(Event::Error("That profile no longer exists.".into()));
+                return load_profiles(&core, a).await;
+            };
+            match crate::kills::profile_plan(&profile, &name) {
+                ProfilePlan::BadName => core.emit(Event::Error(format!(
+                    "{name} is not a program name that a profile can hold."
+                ))),
+                ProfilePlan::NotWhitelist => {
+                    core.emit(Event::Error(format!(
+                        "Profile {:?} does not allow only listed apps any more.",
+                        profile.name
+                    )));
+                    load_profiles(&core, a).await;
+                }
+                ProfilePlan::Already => {
+                    done(format!("{name} is already in profile {:?}", profile.name));
+                    load_profiles(&core, a).await;
+                }
+                ProfilePlan::Set(apps) => {
+                    profile.apps = apps;
+                    match admin.update_profile(profile).await {
+                        Ok(r) => {
+                            done(format!("{name} added to profile {:?}", r.into_inner().name));
+                            load_profiles(&core, a).await;
+                        }
+                        Err(st) => fail(st),
+                    }
+                }
             }
         }
         Action::ChangePassword { old, new } => match AuthClient::new(a)

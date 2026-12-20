@@ -3,7 +3,7 @@
 
 use chrono::{DateTime, Local, NaiveTime, TimeZone};
 use guardian_core::policy::AppName;
-use guardian_proto::v1::LocalWhitelistInfo;
+use guardian_proto::v1::{LocalWhitelistInfo, Mode, Profile};
 
 /// What the window asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,9 +132,61 @@ pub fn allow_plan(info: &LocalWhitelistInfo, name: &str) -> AllowPlan {
     AllowPlan::Set(out)
 }
 
+/// What "Allow in profile" does with a profile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProfilePlan {
+    /// Not a valid program name: nothing to add.
+    BadName,
+    /// The profile does not allow only listed apps: adding the program to its
+    /// list would block it (blacklist) or change nothing (free).
+    NotWhitelist,
+    /// Already in the profile's list.
+    Already,
+    /// Save the profile with this list.
+    Set(Vec<String>),
+}
+
+/// How to add program `name` to profile `p`'s list.
+pub fn profile_plan(p: &Profile, name: &str) -> ProfilePlan {
+    let Ok(app) = AppName::parse(name) else {
+        return ProfilePlan::BadName;
+    };
+    if p.mode != Mode::Whitelist as i32 {
+        return ProfilePlan::NotWhitelist;
+    }
+    if p.apps.iter().any(|a| a.eq_ignore_ascii_case(app.as_str())) {
+        return ProfilePlan::Already;
+    }
+    let mut out = p.apps.clone();
+    out.push(app.as_str().to_string());
+    out.sort();
+    ProfilePlan::Set(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn allow_in_profile_only_for_whitelist_profiles() {
+        let exam = Profile {
+            id: 3,
+            name: "Examen".into(),
+            mode: Mode::Whitelist as i32,
+            apps: vec!["word.exe".into()],
+        };
+        assert_eq!(
+            profile_plan(&exam, "Calc.exe"),
+            ProfilePlan::Set(vec!["calc.exe".into(), "word.exe".into()])
+        );
+        assert_eq!(profile_plan(&exam, "WORD.EXE"), ProfilePlan::Already);
+        assert_eq!(profile_plan(&exam, "a/b"), ProfilePlan::BadName);
+        let lesson = Profile {
+            mode: Mode::Blacklist as i32,
+            ..exam
+        };
+        assert_eq!(profile_plan(&lesson, "calc.exe"), ProfilePlan::NotWhitelist);
+    }
 
     #[test]
     fn allow_adds_to_the_waiting_change_or_the_reported_list() {

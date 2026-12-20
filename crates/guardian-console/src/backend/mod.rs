@@ -183,6 +183,14 @@ pub enum Action {
         /// Program name as the agent reported it.
         name: String,
     },
+    /// Add one program to a whitelist profile's list (admin; "Allow in
+    /// profile" in Stopped programs). Every computer using the profile gets it.
+    AllowInProfile {
+        /// Profile.
+        profile_id: i64,
+        /// Program name as the agent reported it.
+        name: String,
+    },
     /// Change the signed-in user's password.
     ChangePassword {
         /// Current password.

@@ -235,6 +235,56 @@ fn an_admin_allows_a_stopped_program_in_one_click() {
     h.run();
     h.get_by_label("In whitelist");
     assert!(h.query_by_label("Allow calc.exe on pc-01").is_none());
+    // pc-01 runs "Lecție" (a blocked list): adding to it would block the program.
+    assert!(
+        h.query_by_label("Allow calc.exe in profile Lecție")
+            .is_none()
+    );
+}
+
+/// The test fleet with pc-01 and pc-02 on "Examen" (apps `exam_apps`).
+fn on_exam(exam_apps: &[&str]) -> guardian_console::fleet::Fleet {
+    use guardian_console::fleet::Fleet;
+    use guardian_proto::v1::Mode;
+    let f = fleet();
+    let mut rooms = f.raw_rooms();
+    rooms[0].active_profile_id = 3;
+    let mut computers = f.raw_computers();
+    for c in &mut computers {
+        c.effective_profile_id = 3;
+    }
+    let mut profiles: Vec<_> = f.profiles().into_iter().cloned().collect();
+    for p in &mut profiles {
+        if p.id == 3 {
+            assert_eq!(p.mode, Mode::Whitelist as i32);
+            p.apps = exam_apps.iter().map(|a| a.to_string()).collect();
+        }
+    }
+    Fleet::from_parts(rooms, computers, profiles)
+}
+
+#[test]
+fn an_admin_allows_a_program_in_the_whitelist_profile_of_the_room() {
+    let (mut h, fake) = tab_with_calc(Role::Admin);
+    fake.push(Event::Fleet(on_exam(&["word.exe"])));
+    h.run();
+    h.get_by_label("Allow calc.exe in profile Examen").click();
+    h.run();
+    assert!(
+        fake.sent().iter().any(|a| matches!(
+            a,
+            Action::AllowInProfile { profile_id: 3, name } if name == "calc.exe"
+        )),
+        "{:?}",
+        fake.sent()
+    );
+    fake.push(Event::Fleet(on_exam(&["calc.exe", "word.exe"])));
+    h.run();
+    h.get_by_label("In profile");
+    assert!(
+        h.query_by_label("Allow calc.exe in profile Examen")
+            .is_none()
+    );
 }
 
 #[test]
@@ -242,4 +292,5 @@ fn teachers_cannot_allow_programs() {
     let (h, _fake) = tab_with_calc(Role::Teacher);
     assert!(h.query_by_label("Allow calc.exe on pc-01").is_none());
     assert!(h.query_by_label("Allow").is_none());
+    assert!(h.query_by_label("Allow in profile").is_none());
 }

@@ -371,3 +371,41 @@ async fn allow_adds_a_stopped_program_to_the_computers_whitelist() {
     c.b.send(allow("calc.exe"));
     assert!(done(&c).await.contains("already"));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn allow_in_profile_adds_the_program_to_a_whitelist_profile_only() {
+    let (_s, _t, c) = admin_console().await;
+    let f = c.fleet_where(|f| f.profiles().len() == 3).await;
+    let exam = profile_id(&f, "Examen");
+    let lesson = profile_id(&f, "Lecție");
+
+    c.b.send(Action::AllowInProfile {
+        profile_id: exam,
+        name: "Calc.exe".into(),
+    });
+    assert!(done(&c).await.contains("added to profile \"Examen\""));
+    c.fleet_where(|f| {
+        f.profile(exam)
+            .is_some_and(|p| p.apps.iter().any(|a| a == "calc.exe"))
+    })
+    .await;
+
+    c.b.send(Action::AllowInProfile {
+        profile_id: exam,
+        name: "calc.exe".into(),
+    });
+    assert!(done(&c).await.contains("already"));
+
+    // Adding to a blocked list would block the program: refused.
+    c.b.send(Action::AllowInProfile {
+        profile_id: lesson,
+        name: "calc.exe".into(),
+    });
+    let evs = c
+        .until(|e| matches!(e, Event::Error(_) | Event::Done(_)), "result")
+        .await;
+    assert!(
+        matches!(evs.last(), Some(Event::Error(m)) if m.contains("does not allow only listed apps")),
+        "{evs:?}"
+    );
+}
