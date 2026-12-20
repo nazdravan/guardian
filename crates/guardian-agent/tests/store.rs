@@ -3,7 +3,7 @@
 use guardian_agent::config::{AgentConfig, AgentPaths};
 use guardian_agent::store::{
     SeenIds, atomic_write, default_state, load_or_create_key, load_state, load_whitelist,
-    save_state,
+    read_whitelist, save_state,
 };
 use guardian_proto::v1::{AgentState, StoredState};
 use prost::Message;
@@ -124,6 +124,10 @@ fn whitelist_parsing() {
         .collect();
     assert_eq!(w, ["printer-tool.exe", "word.exe"]);
     assert!(load_whitelist(&p.data.join("none.txt")).is_empty());
+    let (names, bad) = read_whitelist(&p.whitelist());
+    assert_eq!(names.len(), 2);
+    let bad: Vec<&str> = bad.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(bad, ["C:\\bad"]);
 }
 
 #[test]

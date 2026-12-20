@@ -228,12 +228,24 @@ impl SeenIds {
     }
 }
 
-/// The local whitelist: one app name per line, `#` comments; bad names skipped.
+/// The local whitelist: one app name per line, `#` comments; bad names skipped
+/// and logged. Called when the file changes, so each bad line is logged once per change.
 pub fn load_whitelist(path: &Path) -> BTreeSet<AppName> {
+    let (names, bad) = read_whitelist(path);
+    for (line, e) in bad {
+        tracing::warn!("{}: skipping {line:?}: {e}", path.display());
+    }
+    names
+}
+
+/// [`load_whitelist`] without logging: the names and the skipped lines with why.
+/// For callers that read the file often (the sync to the server every few seconds).
+pub fn read_whitelist(path: &Path) -> (BTreeSet<AppName>, Vec<(String, String)>) {
     let Ok(text) = std::fs::read_to_string(path) else {
-        return BTreeSet::new();
+        return (BTreeSet::new(), Vec::new());
     };
     let mut out = BTreeSet::new();
+    let mut bad = Vec::new();
     for line in text.lines().map(str::trim) {
         if line.is_empty() || line.starts_with('#') {
             continue;
@@ -242,8 +254,8 @@ pub fn load_whitelist(path: &Path) -> BTreeSet<AppName> {
             Ok(a) => {
                 out.insert(a);
             }
-            Err(e) => tracing::warn!("{}: skipping {line:?}: {e}", path.display()),
+            Err(e) => bad.push((line.to_string(), e.to_string())),
         }
     }
-    out
+    (out, bad)
 }

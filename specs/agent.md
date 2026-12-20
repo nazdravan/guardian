@@ -39,7 +39,8 @@ mode is described in [`local-fallback.md`](local-fallback.md).
 `local_port` (optional: local fallback TCP + UDP port, default 11500, `0` = off; kept by a re-enrollment).
 Data dir: `agent.key` (ed25519 seed, 32 bytes, private), `state.pb` (`StoredState`: last `AgentState`, trusted
 consoles and users, save time, computer id), `seen.txt` (last 1000 command ids), `whitelist.txt` (local, one name
-per line, `#` comments; when missing at start, the agent writes it from the programs running then), `local.pb` (`LocalStore`: the local profile switch and the journal of local actions,
+per line, `#` comments; invalid names are skipped and logged once per change of the file, not on every
+5 s check; when missing at start, the agent writes it from the programs running then), `local.pb` (`LocalStore`: the local profile switch and the journal of local actions,
 private), `kills.pb` (`KillStore`: closed programs the server has not acked yet, private), `agent.log` (Windows
 service only). Every state write is temp file + `sync_all` + `rename`.
 

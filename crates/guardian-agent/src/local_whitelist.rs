@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use guardian_core::whitelist::{Whitelist, generate, parse_names};
 use guardian_platform::Platform;
 
-use crate::store::{atomic_write, load_whitelist};
+use crate::store::{atomic_write, read_whitelist};
 
 /// The header of a file the console creates.
 pub const CONSOLE_HEADER: &str =
@@ -77,7 +77,8 @@ impl WhitelistSync {
 
     /// The names in the file now, sorted (a missing file = none).
     pub fn current(&self) -> Vec<String> {
-        load_whitelist(&self.path)
+        read_whitelist(&self.path)
+            .0
             .iter()
             .map(|a| a.as_str().to_string())
             .collect()
