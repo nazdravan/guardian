@@ -74,6 +74,8 @@ pub enum Cmd {
     /// Inspect commands.
     #[command(subcommand)]
     Command(CommandCmd),
+    /// Programs the agents closed, newest first (teachers: their rooms).
+    Kills(KillsArgs),
     /// Print live events until Ctrl+C.
     Watch,
     /// School settings (admin).
@@ -210,6 +212,23 @@ pub enum ConsoleCmd {
     List,
     /// Revoke a console.
     Revoke { id: i64 },
+}
+
+/// `kills …`
+#[derive(Debug, clap::Args)]
+pub struct KillsArgs {
+    /// Only this computer (id).
+    #[arg(long)]
+    pub computer: Option<u64>,
+    /// Only computers now in this room (name or id).
+    #[arg(long)]
+    pub room: Option<String>,
+    /// Only the last N hours (0 = everything kept).
+    #[arg(long, default_value_t = 24)]
+    pub hours: u32,
+    /// Most rows (server maximum 5000).
+    #[arg(long, default_value_t = 500)]
+    pub limit: u32,
 }
 
 /// `send …`

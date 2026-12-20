@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use guardian_client::Authed;
-use guardian_proto::v1::{CachedUser, EnrollCode, Profile, Role, Settings, User, WatchEvent};
+use guardian_proto::v1::{CachedUser, EnrollCode, Kill, Profile, Role, Settings, User, WatchEvent};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tonic::transport::Channel;
@@ -22,6 +22,7 @@ pub use errors::{login_error_text, status_text};
 
 use crate::embedded::{self, EmbeddedState};
 use crate::fleet::Fleet;
+use crate::kills::KillsQuery;
 use crate::settings::{ConsoleSettings, Mode, Secret};
 
 /// What the UI asks for.
@@ -158,6 +159,8 @@ pub enum Action {
     LoadSettings,
     /// Save the school settings.
     SaveSettings(Settings),
+    /// Fetch the programs the agents closed.
+    LoadKills(KillsQuery),
     /// Change the signed-in user's password.
     ChangePassword {
         /// Current password.
@@ -268,6 +271,8 @@ pub enum Event {
     Settings(Settings),
     /// A new enrollment code.
     Code(EnrollCode),
+    /// Closed programs for this query, newest first.
+    Kills(KillsQuery, Vec<Kill>),
     /// A short confirmation.
     Done(String),
     /// Something failed.

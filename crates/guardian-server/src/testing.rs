@@ -552,6 +552,17 @@ impl SimAgent {
             }));
     }
 
+    /// Sends a kill journal report.
+    pub async fn send_kills(&mut self, entries: Vec<guardian_proto::v1::KillEntry>) {
+        let _ = self
+            .out
+            .send(sim::Out::Frame(guardian_proto::v1::AgentFrame {
+                msg: Some(guardian_proto::v1::agent_frame::Msg::KillReport(
+                    guardian_proto::v1::KillReport { entries },
+                )),
+            }));
+    }
+
     /// Stops answering pings (to test the idle timeout).
     pub fn go_silent(&self) {
         let _ = self.out.send(sim::Out::Silence);

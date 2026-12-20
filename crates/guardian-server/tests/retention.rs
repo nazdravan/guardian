@@ -74,6 +74,21 @@ async fn old_rows_go_recent_rows_stay() {
     )
     .await;
 
+    exec(
+        &db,
+        "INSERT INTO computers(id, public_key, enrolled_at) VALUES (1, x'01', 0)",
+        &[],
+    )
+    .await;
+    for (seq, minute) in [(1, now - 3 * DAY), (2, now - 60)] {
+        exec(
+            &db,
+            "INSERT INTO kill_log(computer_id, seq, minute, name, user, count) VALUES (1, ?, ?, 'game', '', 1)",
+            &[seq, minute],
+        )
+        .await;
+    }
+
     let r = run_once(&db, now).await.unwrap();
     assert_eq!(
         r,
@@ -81,7 +96,8 @@ async fn old_rows_go_recent_rows_stay() {
             commands: 1,
             audit: 1,
             codes: 2,
-            sessions: 1
+            sessions: 1,
+            kills: 1,
         }
     );
     let left: Vec<String> = sqlx::query_scalar("SELECT id FROM commands ORDER BY id")
@@ -89,6 +105,7 @@ async fn old_rows_go_recent_rows_stay() {
         .await
         .unwrap();
     assert_eq!(left, ["new-done", "old-open"]);
+    assert_eq!(count(&db, "kill_log").await, 1, "the recent kill stays");
     assert_eq!(
         count(&db, "command_targets").await,
         2,

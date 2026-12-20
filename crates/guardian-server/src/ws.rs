@@ -301,6 +301,17 @@ async fn connection_loop(
                                 return;
                             }
                         }
+                        Ok(AgentFrame { msg: Some(agent_frame::Msg::KillReport(k)) }) => {
+                            let up_to_seq = state.kills_from_agent(id, &k.entries);
+                            // Acked only once the rows are written.
+                            state.batcher.flush().await;
+                            let ack = frame(server_frame::Msg::KillReportAck(
+                                guardian_proto::v1::KillReportAck { up_to_seq },
+                            ));
+                            if send(sink, &ack).await.is_err() {
+                                return;
+                            }
+                        }
                         Ok(_) => tracing::debug!("computer {id}: ignoring unexpected frame"),
                         Err(e) => {
                             tracing::warn!("computer {id}: undecodable frame: {e}");

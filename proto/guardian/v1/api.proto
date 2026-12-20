@@ -214,6 +214,7 @@ service Control {
   rpc SetRoomProfile(SetRoomProfileRequest) returns (Room);
   rpc SendCommand(SendCommandRequest) returns (SendCommandResponse);
   rpc GetCommand(GetCommandRequest) returns (CommandStatus);
+  rpc ListKills(ListKillsRequest) returns (KillList);
 }
 
 message SetRoomProfileRequest {
@@ -254,6 +255,33 @@ message CommandStatus {
   int64 created_at_unix = 3;
   int64 expires_at_unix = 4;
   repeated ComputerResult results = 5;
+}
+
+message ListKillsRequest {
+  // 0 = every computer the caller may see (admins: all, teachers: their rooms).
+  uint64 computer_id = 1;
+  // 0 = any room.
+  int64 room_id = 2;
+  // Only minutes at or after this (Unix seconds); 0 = no limit.
+  int64 since_unix = 3;
+  // Most rows returned, newest first; 0 = 500, at most 5000.
+  uint32 limit = 4;
+}
+
+// Programs closed on one computer in one minute.
+message Kill {
+  uint64 computer_id = 1;
+  // Start of the minute (Unix seconds).
+  int64 minute_unix = 2;
+  string name = 3;
+  // Empty when unknown.
+  string user = 4;
+  // Starts closed (kills less than 3 s apart count once).
+  uint32 count = 5;
+}
+
+message KillList {
+  repeated Kill kills = 1;
 }
 
 // ---- Watch ----

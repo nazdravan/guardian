@@ -28,6 +28,7 @@ struct Inner {
     roots: TrustedRoots,
     spawn_pid: Option<u32>,
     on_spawn: Option<Arc<SpawnHook>>,
+    users: BTreeMap<u32, String>,
 }
 
 /// A fake OS: processes are entries in a map, events go through channels.
@@ -75,6 +76,12 @@ impl FakePlatform {
             Err(p) => p.into_inner(),
         };
         f(&mut g)
+    }
+
+    /// The account [`Platform::process_user`] reports for `pid` (`0`: for every
+    /// process without its own).
+    pub fn set_user(&self, pid: u32, user: &str) {
+        self.with(|i| i.users.insert(pid, user.to_string()));
     }
 
     /// Starts a fake process and announces it to the event sources.
@@ -227,6 +234,10 @@ impl Platform for FakePlatform {
             agent_version: agent_version.into(),
             lan_addresses: vec!["10.0.0.9".into()],
         }
+    }
+
+    fn process_user(&self, pid: u32) -> Option<String> {
+        self.with(|i| i.users.get(&pid).or_else(|| i.users.get(&0)).cloned())
     }
 
     fn active_session(&self) -> Result<Option<UserSession>, PlatformError> {

@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use guardian_proto::v1::control_server::Control;
 use guardian_proto::v1::{
-    CommandStatus, GetCommandRequest, Room, SendCommandRequest, SendCommandResponse,
-    SetRoomProfileRequest,
+    CommandStatus, GetCommandRequest, KillList, ListKillsRequest, Role, Room, SendCommandRequest,
+    SendCommandResponse, SetRoomProfileRequest,
 };
 use tonic::{Request, Response, Status};
 
@@ -75,4 +75,46 @@ impl Control for ControlSvc {
     ) -> Result<Response<CommandStatus>, Status> {
         self.get_command_impl(req).await
     }
+
+    async fn list_kills(
+        &self,
+        req: Request<ListKillsRequest>,
+    ) -> Result<Response<KillList>, Status> {
+        let c = caller_from_request(&self.state, &req).await?;
+        let r = req.into_inner();
+        if r.room_id != 0 && !c.can_control_room(r.room_id) {
+            return Err(Status::permission_denied("not your room"));
+        }
+        if r.computer_id != 0 {
+            let pc = db::computers::get(&self.state.db, r.computer_id).await?;
+            let visible = pc.as_ref().is_some_and(|pc| {
+                c.role == Role::Admin || pc.room_id.is_some_and(|room| c.can_control_room(room))
+            });
+            match (pc, visible) {
+                (Some(_), true) => {}
+                // Teachers learn nothing about computers that are not theirs.
+                (None, _) if c.role == Role::Admin => {
+                    return Err(Status::not_found("computer not found"));
+                }
+                _ => return Err(Status::permission_denied("not your computer")),
+            }
+        }
+        let filter = db::kills::KillFilter {
+            computer_id: (r.computer_id != 0).then_some(r.computer_id),
+            room_id: (r.room_id != 0).then_some(r.room_id),
+            visible_rooms: (c.role != Role::Admin).then(|| c.room_ids.iter().copied().collect()),
+            since: r.since_unix.max(0),
+            limit: match r.limit {
+                0 => DEFAULT_KILLS,
+                n => n.min(MAX_KILLS),
+            },
+        };
+        let kills = db::kills::list(&self.state.db, &filter).await?;
+        Ok(Response::new(KillList { kills }))
+    }
 }
+
+/// Rows `ListKills` returns when no limit is given.
+const DEFAULT_KILLS: u32 = 500;
+/// Most rows `ListKills` returns.
+const MAX_KILLS: u32 = 5000;

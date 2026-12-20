@@ -14,6 +14,7 @@ pub mod fallback;
 pub mod firewall;
 pub mod fleet;
 pub mod instance;
+pub mod kills;
 pub mod settings;
 pub mod ui;
 

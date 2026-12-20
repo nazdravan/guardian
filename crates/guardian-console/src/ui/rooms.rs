@@ -4,6 +4,7 @@ use egui::RichText;
 use guardian_proto::v1::Mode as PMode;
 
 use crate::fleet::{ComputerView, Fleet, RoomView};
+use crate::ui::kills::Scope;
 
 /// A profile change the user asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,14 +21,40 @@ pub struct ProfileChoice {
     pub computers: usize,
 }
 
-fn computers_table(ui: &mut egui::Ui, id: &str, list: &[ComputerView]) {
+/// What the user picked in the overview.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Picked {
+    /// A profile switch.
+    pub profile: Option<ProfileChoice>,
+    /// Open "Stopped programs" for this scope.
+    pub kills: Option<Scope>,
+}
+
+/// Draws the computers; with `kills`, a name opens its stopped programs.
+fn computers_table(
+    ui: &mut egui::Ui,
+    id: &str,
+    list: &[ComputerView],
+    room_id: i64,
+    kills: bool,
+) -> Option<Scope> {
+    let mut picked = None;
     egui::Grid::new(id)
         .striped(true)
         .num_columns(3)
         .spacing([24.0, 4.0])
         .show(ui, |ui| {
             for c in list {
-                ui.label(&c.name);
+                if kills {
+                    let r = ui
+                        .link(&c.name)
+                        .on_hover_text("Programs stopped on this computer");
+                    if r.clicked() {
+                        picked = Some(Scope::computer(room_id, c.id));
+                    }
+                } else {
+                    ui.label(&c.name);
+                }
                 let colour = if c.online {
                     egui::Color32::from_rgb(0x1f, 0x7a, 0x3d)
                 } else {
@@ -49,6 +76,7 @@ fn computers_table(ui: &mut egui::Ui, id: &str, list: &[ComputerView]) {
                 ui.end_row();
             }
         });
+    picked
 }
 
 fn room_card(
@@ -56,8 +84,10 @@ fn room_card(
     fleet: &Fleet,
     r: &RoomView,
     allow_free: bool,
-) -> Option<ProfileChoice> {
+    kills: bool,
+) -> Picked {
     let mut choice = None;
+    let mut picked_kills = None;
     egui::Frame::group(ui.style()).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -88,26 +118,33 @@ fn room_card(
                         }
                     }
                 });
+            if kills {
+                ui.add_space(16.0);
+                if ui.button("Stopped programs…").clicked() {
+                    picked_kills = Some(Scope::room(r.id));
+                }
+            }
         });
         ui.add_space(4.0);
         if r.computers.is_empty() {
             ui.label("No computers in this room yet — use Connection info… to enroll them.");
         } else {
-            computers_table(ui, &format!("room-computers-{}", r.id), &r.computers);
+            let id = format!("room-computers-{}", r.id);
+            if let Some(k) = computers_table(ui, &id, &r.computers, r.id, kills) {
+                picked_kills = Some(k);
+            }
         }
     });
-    choice
+    Picked {
+        profile: choice,
+        kills: picked_kills,
+    }
 }
 
-/// Draws every room; returns a profile switch the user picked.
-/// `allow_free: false` (fallback mode) leaves the free profiles out.
-pub fn show(
-    ui: &mut egui::Ui,
-    fleet: &Fleet,
-    admin: bool,
-    allow_free: bool,
-) -> Option<ProfileChoice> {
-    let mut choice = None;
+/// Draws every room; returns what the user picked. `server: false` (fallback
+/// mode) leaves the free profiles and the stopped programs out.
+pub fn show(ui: &mut egui::Ui, fleet: &Fleet, admin: bool, server: bool) -> Picked {
+    let mut picked = Picked::default();
     let rooms = fleet.rooms();
     if rooms.is_empty() {
         ui.label(if admin {
@@ -117,17 +154,31 @@ pub fn show(
         });
     }
     for r in &rooms {
-        if let Some(c) = room_card(ui, fleet, r, allow_free) {
-            choice = Some(c);
+        let p = room_card(ui, fleet, r, server, server);
+        if p.profile.is_some() {
+            picked.profile = p.profile;
+        }
+        if p.kills.is_some() {
+            picked.kills = p.kills;
         }
         ui.add_space(8.0);
     }
     if admin {
         let loose = fleet.unassigned();
         if !loose.is_empty() {
-            ui.label(RichText::new("Not in a room").strong());
-            computers_table(ui, "unassigned", &loose);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Not in a room").strong());
+                if server {
+                    ui.add_space(16.0);
+                    if ui.button("Stopped programs…").clicked() {
+                        picked.kills = Some(Scope::room(0));
+                    }
+                }
+            });
+            if let Some(k) = computers_table(ui, "unassigned", &loose, 0, server) {
+                picked.kills = Some(k);
+            }
         }
     }
-    choice
+    picked
 }

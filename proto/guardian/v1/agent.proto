@@ -40,6 +40,7 @@ message AgentFrame {
     ChallengeResponse challenge_response = 3;
     CommandResult command_result = 4;
     LocalAudit local_audit = 5;
+    KillReport kill_report = 6;
   }
 }
 
@@ -50,6 +51,32 @@ message LocalAudit {
 
 // The server stored every entry with seq <= up_to_seq.
 message LocalAuditAck {
+  uint64 up_to_seq = 1;
+}
+
+// Programs the agent closed, grouped by minute, program name and user.
+message KillEntry {
+  // Increasing. The server keeps one row per (computer, seq); a resend of the
+  // same seq replaces its count, so an entry may grow until it is acked.
+  uint64 seq = 1;
+  // Start of the minute (Unix seconds, a multiple of 60).
+  int64 minute_unix = 2;
+  // Image name, e.g. `roblox.exe`.
+  string name = 3;
+  // Account that ran the program; empty when unknown.
+  string user = 4;
+  // Starts closed in that minute: kills of the same program and user less than
+  // 3 s apart count once (one start often ends in several processes).
+  uint32 count = 5;
+}
+
+// Sent after Welcome and then every few seconds while there are new entries.
+message KillReport {
+  repeated KillEntry entries = 1;
+}
+
+// The server stored every entry with seq <= up_to_seq.
+message KillReportAck {
   uint64 up_to_seq = 1;
 }
 
@@ -97,6 +124,7 @@ message ServerFrame {
     // Only consoles + users are set.
     Welcome trust_update = 7;
     LocalAuditAck local_audit_ack = 8;
+    KillReportAck kill_report_ack = 9;
   }
 }
 
@@ -107,4 +135,10 @@ message StoredState {
   repeated AuthorizedUser users = 3;
   int64 saved_at_unix = 4;
   uint64 computer_id = 5;
+}
+
+// What the agent keeps on disk (kills.pb): closed programs the server has not acked yet.
+message KillStore {
+  uint64 computer_id = 1;
+  repeated KillEntry entries = 2;
 }

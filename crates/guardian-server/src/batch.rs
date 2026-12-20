@@ -1,4 +1,5 @@
-//! Batched writes for high-volume rows (command results, audit entries).
+//! Batched writes for high-volume rows (command results, audit entries, closed
+//! programs).
 //!
 //! Items are queued in memory and written every 500 ms or every 100 items,
 //! one transaction per batch, so a room of agents reporting at once costs one
@@ -44,7 +45,23 @@ enum Item {
         detail: String,
     },
     Audit(AuditEntry, i64),
+    Kill(i64, KillRow),
     Flush(oneshot::Sender<()>),
+}
+
+/// One closed-program row from an agent's journal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KillRow {
+    /// The agent's entry number.
+    pub seq: i64,
+    /// Start of the minute (Unix seconds).
+    pub minute: i64,
+    /// Program name.
+    pub name: String,
+    /// Account; empty when unknown.
+    pub user: String,
+    /// Times closed in that minute.
+    pub count: i64,
 }
 
 const BATCH_MAX: usize = 100;
@@ -88,6 +105,11 @@ impl Batcher {
     /// Queues an audit entry (timestamped now).
     pub fn audit(&self, entry: AuditEntry) {
         let _ = self.tx.send(Item::Audit(entry, now_unix()));
+    }
+
+    /// Queues a closed-program row of `computer_id` (a row with the same seq is replaced).
+    pub fn kill(&self, computer_id: i64, row: KillRow) {
+        let _ = self.tx.send(Item::Kill(computer_id, row));
     }
 
     /// Waits until everything queued before this call is written.
@@ -172,6 +194,24 @@ async fn write_batch(db: &Db, batch: Vec<Item>) -> Result<(), sqlx::Error> {
                     AuditSource::Server => "server",
                     AuditSource::Local => "local",
                 })
+                .execute(&mut *tx)
+                .await?;
+            }
+            Item::Kill(computer_id, k) => {
+                // A computer revoked meanwhile is gone: its rows are dropped, not an error.
+                sqlx::query(
+                    "INSERT INTO kill_log(computer_id, seq, minute, name, user, count) \
+                     SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM computers WHERE id = ?) \
+                     ON CONFLICT(computer_id, seq) DO UPDATE SET minute = excluded.minute, \
+                     name = excluded.name, user = excluded.user, count = excluded.count",
+                )
+                .bind(computer_id)
+                .bind(k.seq)
+                .bind(k.minute)
+                .bind(k.name)
+                .bind(k.user)
+                .bind(k.count)
+                .bind(computer_id)
                 .execute(&mut *tx)
                 .await?;
             }

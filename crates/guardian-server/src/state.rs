@@ -297,6 +297,48 @@ impl AppState {
         up_to
     }
 
+    /// Queues the closed programs an agent reported (at most [`MAX_KILL_REPORT`]
+    /// entries; names cut to 200 characters; entries without a name or with an
+    /// invalid seq are skipped). Returns the highest seq taken, skipped ones
+    /// included, so the agent drops them too.
+    pub fn kills_from_agent(
+        &self,
+        computer_id: u64,
+        entries: &[guardian_proto::v1::KillEntry],
+    ) -> u64 {
+        if entries.len() > MAX_KILL_REPORT {
+            tracing::warn!(
+                "computer {computer_id}: kill report of {} entries, keeping {MAX_KILL_REPORT}",
+                entries.len()
+            );
+        }
+        let Ok(id) = i64::try_from(computer_id) else {
+            return 0;
+        };
+        let mut up_to = 0;
+        for e in entries.iter().take(MAX_KILL_REPORT) {
+            up_to = up_to.max(e.seq);
+            let name = cut(e.name.trim());
+            let (Ok(seq), false) = (i64::try_from(e.seq), name.is_empty()) else {
+                continue;
+            };
+            if seq == 0 || e.count == 0 {
+                continue;
+            }
+            self.batcher.kill(
+                id,
+                crate::batch::KillRow {
+                    seq,
+                    minute: e.minute_unix - e.minute_unix.rem_euclid(60),
+                    name,
+                    user: cut(e.user.trim()),
+                    count: i64::from(e.count),
+                },
+            );
+        }
+        up_to
+    }
+
     /// Queues an audit entry for an action through the server.
     pub fn audit(&self, actor: Option<i64>, action: &str, target: String, detail: String) {
         self.batcher.audit(crate::batch::AuditEntry {
@@ -308,6 +350,9 @@ impl AppState {
         });
     }
 }
+
+/// Most entries taken from one `KillReport` frame.
+pub const MAX_KILL_REPORT: usize = 1000;
 
 /// Most entries taken from one `LocalAudit` frame.
 pub const MAX_LOCAL_AUDIT: usize = 1000;

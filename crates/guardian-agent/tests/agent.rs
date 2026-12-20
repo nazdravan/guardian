@@ -131,6 +131,106 @@ async fn enrolled_agent_applies_room_profile_and_kills() {
 }
 
 #[tokio::test]
+async fn closed_programs_reach_the_server_with_their_user() {
+    use guardian_proto::v1::ListKillsRequest;
+    use guardian_proto::v1::control_client::ControlClient;
+    let (s, t, _d, paths, f, id) = setup().await;
+    f.set_user(0, "elev");
+    let h = run(opts(&paths, &f)).await.unwrap();
+    online(&h).await;
+    assert!(
+        until(Duration::from_secs(2), || h.status().profile_name
+            == "Lecție")
+        .await
+    );
+    // Three kills in a row are one start (kills.rs SAME_START_GAP_MS).
+    for _ in 0..3 {
+        let game = f.spawn("game.exe", r"C:\g\game.exe");
+        assert!(until(Duration::from_secs(1), || !f.is_running(game)).await);
+    }
+    let mut c = ControlClient::new(s.grpc().await);
+    let mut total = 0;
+    let end = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < end && total < 1 {
+        let rows = c
+            .list_kills(req(
+                &t,
+                ListKillsRequest {
+                    computer_id: id,
+                    ..Default::default()
+                },
+            ))
+            .await
+            .unwrap()
+            .into_inner()
+            .kills;
+        assert!(
+            rows.iter()
+                .all(|k| k.name == "game.exe" && k.user == "elev")
+        );
+        total = rows.iter().map(|k| k.count).sum::<u32>();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(total, 1);
+    // Acked: the journal on disk empties.
+    let log = || guardian_agent::kills::KillLog::load(&paths.kills(), id).pending();
+    assert!(
+        until(Duration::from_secs(8), || log() == 0).await,
+        "kills.pb still holds entries"
+    );
+    h.shutdown().await;
+}
+
+#[tokio::test]
+async fn kills_made_offline_are_sent_when_the_server_is_back() {
+    use guardian_proto::v1::ListKillsRequest;
+    use guardian_proto::v1::control_client::ControlClient;
+    let (s, t, _d, paths, f, id) = setup().await;
+    let h = run(opts(&paths, &f)).await.unwrap();
+    online(&h).await;
+    assert!(until(Duration::from_secs(2), || h.status().state_version > 0).await);
+    h.shutdown().await;
+    let stopped = s.stop().await;
+    // Offline: the agent kills and keeps the entry on disk.
+    let h = run(opts(&paths, &f)).await.unwrap();
+    let game = f.spawn("game.exe", r"C:\g\game.exe");
+    assert!(until(Duration::from_secs(1), || !f.is_running(game)).await);
+    h.shutdown().await;
+    assert_eq!(
+        guardian_agent::kills::KillLog::load(&paths.kills(), id).pending(),
+        1
+    );
+    // Back online with the same server.
+    let s = stopped.start().await;
+    let h = run(opts(&paths, &f)).await.unwrap();
+    online(&h).await;
+    let mut c = ControlClient::new(s.grpc().await);
+    let mut rows = Vec::new();
+    let end = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < end && rows.is_empty() {
+        rows = c
+            .list_kills(req(
+                &t,
+                ListKillsRequest {
+                    computer_id: id,
+                    ..Default::default()
+                },
+            ))
+            .await
+            .unwrap()
+            .into_inner()
+            .kills;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        (rows[0].name.as_str(), rows[0].user.as_str(), rows[0].count),
+        ("game.exe", "", 1)
+    );
+    h.shutdown().await;
+}
+
+#[tokio::test]
 async fn boots_offline_with_saved_state() {
     let (s, _t, _d, paths, f, _id) = setup().await;
     let h = run(opts(&paths, &f)).await.unwrap();

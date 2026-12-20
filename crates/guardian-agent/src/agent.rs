@@ -17,6 +17,7 @@ use tokio::task::JoinHandle;
 use crate::config::{AgentConfig, AgentPaths};
 use crate::conn::{self, ConnConfig, ConnEvent, Connection};
 use crate::engine::{Engine, EngineConfig, EngineMode, Policy};
+use crate::kills::KillLog;
 use crate::listener::{Listener, LocalOptions, LocalService};
 use crate::local;
 use crate::store::{self, SeenIds, StoreError};
@@ -24,6 +25,8 @@ use crate::worker::{WorkerManager, WorkerOptions};
 
 /// Features this agent supports (stage 4 adds them).
 pub const CAPABILITIES: &[&str] = &[];
+/// How often new kill journal entries are sent and `kills.pb` is written.
+const KILLS_EVERY: Duration = Duration::from_secs(5);
 /// The agent's version, sent to the server.
 pub const AGENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -124,7 +127,7 @@ pub async fn enroll(
     }
     .save(&paths.config)?;
     // State and command ids of an earlier enrollment must not carry over.
-    for old in [paths.state(), paths.seen(), paths.local()] {
+    for old in [paths.state(), paths.seen(), paths.local(), paths.kills()] {
         match std::fs::remove_file(&old) {
             Ok(()) => tracing::info!("removed {} from an earlier enrollment", old.display()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -152,6 +155,7 @@ pub struct AgentHandle {
     task: JoinHandle<()>,
     local: Arc<LocalCore>,
     listener: Option<Listener>,
+    kill_log: Arc<KillLog>,
 }
 
 /// What local fallback requests need: shared by the handle and the listener.
@@ -287,6 +291,7 @@ impl AgentHandle {
             c.shutdown().await;
         }
         self.engine.shutdown().await;
+        save_kills(&self.kill_log);
     }
 }
 
@@ -329,6 +334,14 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         opts.paths.whitelist(),
         opts.engine,
     );
+    let kill_log = Arc::new(KillLog::load(&opts.paths.kills(), computer_id));
+    if kill_log.pending() > 0 {
+        tracing::info!(
+            "{} closed-program entries wait for the server",
+            kill_log.pending()
+        );
+    }
+    engine.set_kill_log(Some(kill_log.clone()));
     let (tx, mut rx) = mpsc::channel(64);
     let conn = Arc::new(Connection::spawn(
         ConnConfig {
@@ -356,13 +369,33 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         let engine = engine.clone();
         let conn = conn.clone();
         let paths = opts.paths.clone();
+        let kill_log = kill_log.clone();
         async move {
+            let mut kills_tick = tokio::time::interval(KILLS_EVERY);
+            kills_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 let ev = tokio::select! {
                     _ = stop_rx.changed() => return,
+                    _ = kills_tick.tick() => {
+                        if with(&live, |l| l.online) {
+                            for report in kill_log.take_unsent() {
+                                conn.send_kills(report);
+                            }
+                        }
+                        save_kills(&kill_log);
+                        continue;
+                    }
                     ev = rx.recv() => match ev { Some(ev) => ev, None => return },
                 };
-                handle_event(ev, computer_id, &live, &engine, &conn, &paths, &mut seen);
+                let ctx = EventCtx {
+                    computer_id,
+                    live: &live,
+                    engine: &engine,
+                    conn: &conn,
+                    paths: &paths,
+                    kill_log: &kill_log,
+                };
+                handle_event(ev, &ctx, &mut seen);
             }
         }
     });
@@ -390,6 +423,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         task,
         local,
         listener,
+        kill_log,
     })
 }
 
@@ -404,6 +438,12 @@ fn with<R>(live: &Mutex<Live>, f: impl FnOnce(&mut Live) -> R) -> R {
 fn save_local(paths: &AgentPaths, l: &LocalStore) {
     if let Err(e) = store::save_local(&paths.local(), l) {
         tracing::error!("cannot save the local fallback file: {e}");
+    }
+}
+
+fn save_kills(log: &KillLog) {
+    if let Err(e) = log.save_if_dirty() {
+        tracing::error!("cannot save the kill journal: {e}");
     }
 }
 
@@ -472,15 +512,25 @@ fn answer(cmd: &CommandEnvelope, conn: &Connection, paths: &AgentPaths, seen: &m
     });
 }
 
-fn handle_event(
-    ev: ConnEvent,
+/// What handling a connection event needs.
+struct EventCtx<'a> {
     computer_id: u64,
-    live: &Mutex<Live>,
-    engine: &Engine,
-    conn: &Connection,
-    paths: &AgentPaths,
-    seen: &mut SeenIds,
-) {
+    live: &'a Mutex<Live>,
+    engine: &'a Engine,
+    conn: &'a Connection,
+    paths: &'a AgentPaths,
+    kill_log: &'a KillLog,
+}
+
+fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
+    let EventCtx {
+        computer_id,
+        live,
+        engine,
+        conn,
+        paths,
+        kill_log,
+    } = *cx;
     match ev {
         ConnEvent::Online { welcome } => {
             let (trust, journal) = with(live, |l| {
@@ -505,6 +555,10 @@ fn handle_event(
                 );
                 conn.send_local_audit(journal);
             }
+            // Whatever was in flight on the old connection may be lost.
+            for report in kill_log.take_all() {
+                conn.send_kills(report);
+            }
             if let Some(st) = welcome.state {
                 // Forced: after a local switch the same version must apply again.
                 apply_state(st, computer_id, live, engine, paths, true);
@@ -520,6 +574,10 @@ fn handle_event(
                 l.local.clone()
             });
             save_local(paths, &l);
+        }
+        ConnEvent::KillReportAck(up_to) => {
+            kill_log.ack(up_to);
+            save_kills(kill_log);
         }
         ConnEvent::Trust(w) => {
             let stored = with(live, |l| {

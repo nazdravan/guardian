@@ -13,7 +13,8 @@ use guardian_core::keys::{AuthContext, KeyPair};
 use guardian_core::random::random_bytes;
 use guardian_proto::v1::{
     AgentFrame, AgentState, ChallengeResponse, CommandEnvelope, CommandResult, Enroll, Hello,
-    LocalAudit, LocalAuditEntry, ServerFrame, SystemInfo, Welcome, agent_frame, server_frame,
+    KillEntry, KillReport, LocalAudit, LocalAuditEntry, ServerFrame, SystemInfo, Welcome,
+    agent_frame, server_frame,
 };
 use prost::Message as _;
 use tokio::sync::{mpsc, watch};
@@ -75,6 +76,8 @@ pub enum ConnEvent {
     Revoked,
     /// The server stored the local journal up to this `seq`.
     LocalAuditAck(u64),
+    /// The server stored the kill journal up to this `seq`.
+    KillReportAck(u64),
 }
 
 /// Where and how to connect.
@@ -254,6 +257,7 @@ pub fn backoff(n: u32, min: Duration, max: Duration) -> Duration {
 enum Outgoing {
     Result(CommandResult),
     LocalAudit(Vec<LocalAuditEntry>),
+    Kills(Vec<KillEntry>),
 }
 
 enum Ended {
@@ -284,6 +288,9 @@ async fn session(
                     Outgoing::LocalAudit(entries) => {
                         agent_frame::Msg::LocalAudit(LocalAudit { entries })
                     }
+                    Outgoing::Kills(entries) => {
+                        agent_frame::Msg::KillReport(KillReport { entries })
+                    }
                 };
                 if let Err(e) = send(&mut ws, msg).await {
                     return Ended::Lost(e.to_string());
@@ -301,6 +308,7 @@ async fn session(
                             Some(server_frame::Msg::TrustUpdate(w)) => ConnEvent::Trust(w),
                             Some(server_frame::Msg::Command(c)) => ConnEvent::Command(c),
                             Some(server_frame::Msg::LocalAuditAck(a)) => ConnEvent::LocalAuditAck(a.up_to_seq),
+                            Some(server_frame::Msg::KillReportAck(a)) => ConnEvent::KillReportAck(a.up_to_seq),
                             Some(server_frame::Msg::Error(e)) if e.code == "revoked" => return Ended::Revoked,
                             Some(server_frame::Msg::Error(e)) => return Ended::Lost(format!("{}: {}", e.code, e.message)),
                             Some(_) | None => continue,
@@ -414,6 +422,11 @@ impl Connection {
     /// Queues the local fallback journal (sent on the current or next connection).
     pub fn send_local_audit(&self, entries: Vec<LocalAuditEntry>) {
         let _ = self.results.send(Outgoing::LocalAudit(entries));
+    }
+
+    /// Queues one kill report (sent on the current or next connection).
+    pub fn send_kills(&self, entries: Vec<KillEntry>) {
+        let _ = self.results.send(Outgoing::Kills(entries));
     }
 
     /// When the current authenticated connection began.

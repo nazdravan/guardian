@@ -9,6 +9,7 @@ mod admin_users;
 mod confirm;
 mod connect_window;
 mod fallback;
+mod kills;
 mod login;
 mod rooms;
 mod setup;
@@ -32,6 +33,8 @@ pub use rooms::ProfileChoice;
 pub enum Tab {
     /// Rooms with their profile switches (everyone).
     Overview,
+    /// Programs the agents closed (everyone, not in fallback mode).
+    Kills,
     /// Admin: rooms.
     Rooms,
     /// Admin: profiles.
@@ -174,6 +177,8 @@ pub struct ConsoleApp<B: Backend> {
     /// The Connection info window is open.
     pub connect_open: bool,
     fb: fallback::FallbackUi,
+    kills: kills::KillsUi,
+    kills_tab: kills::KillsUi,
 }
 
 impl<B: Backend> std::fmt::Debug for ConsoleApp<B> {
@@ -224,6 +229,8 @@ impl<B: Backend> ConsoleApp<B> {
             admin: Admin::default(),
             connect_open: false,
             fb: fallback::FallbackUi::default(),
+            kills: kills::KillsUi::default(),
+            kills_tab: kills::KillsUi::default(),
         }
     }
 
@@ -260,6 +267,8 @@ impl<B: Backend> ConsoleApp<B> {
                 }
             }
             Event::LoggedOut { reason } => {
+                self.kills.close();
+                self.kills_tab.close();
                 self.user = None;
                 self.fleet = Fleet::default();
                 self.logout_reason = reason;
@@ -303,6 +312,10 @@ impl<B: Backend> ConsoleApp<B> {
                 self.admin.school = Some(st);
             }
             Event::Code(c) => self.admin.code = Some(c),
+            Event::Kills(q, rows) => {
+                self.kills.set_rows(q, rows.clone());
+                self.kills_tab.set_rows(q, rows);
+            }
         }
     }
 
@@ -525,7 +538,8 @@ impl<B: Backend> ConsoleApp<B> {
             status::card(ui, self.mode.as_ref(), &self.conn, &self.embedded);
             ui.add_space(8.0);
             self.banners(ui);
-            if self.is_admin() {
+            if !self.fb.is_active() {
+                let admin = self.is_admin();
                 ui.horizontal(|ui| {
                     if ui
                         .selectable_label(self.tab == Tab::Overview, "Overview")
@@ -533,7 +547,17 @@ impl<B: Backend> ConsoleApp<B> {
                     {
                         self.tab = Tab::Overview;
                     }
-                    for (tab, name) in ADMIN_TABS {
+                    if ui
+                        .selectable_label(self.tab == Tab::Kills, "Stopped programs")
+                        .clicked()
+                        && self.tab != Tab::Kills
+                    {
+                        self.tab = Tab::Kills;
+                        // Fresh rows every time the tab is opened.
+                        self.kills_tab.close();
+                    }
+                    let admin_tabs: &[(Tab, &str)] = if admin { &ADMIN_TABS } else { &[] };
+                    for &(tab, name) in admin_tabs {
                         if ui.selectable_label(self.tab == tab, name).clicked() && self.tab != tab {
                             self.tab = tab;
                             match tab {
@@ -547,14 +571,26 @@ impl<B: Backend> ConsoleApp<B> {
                 });
                 ui.separator();
             }
+            if self.tab == Tab::Kills {
+                if let Some(a) = self.kills_tab.inline(ui, &self.fleet) {
+                    self.backend.send(a);
+                }
+                return;
+            }
             egui::ScrollArea::vertical().show(ui, |ui| match self.tab {
                 Tab::Overview => {
                     let fleet = match &self.fb.state {
                         FallbackState::Active { fleet, .. } => fleet,
                         _ => &self.fleet,
                     };
-                    let allow_free = !self.fb.is_active();
-                    if let Some(c) = rooms::show(ui, fleet, self.is_admin(), allow_free) {
+                    let server = !self.fb.is_active();
+                    let picked = rooms::show(ui, fleet, self.is_admin(), server);
+                    if let Some(scope) = picked.kills
+                        && let Some(a) = self.kills.open(scope)
+                    {
+                        self.backend.send(a);
+                    }
+                    if let Some(c) = picked.profile {
                         if c.free {
                             self.pending_profile = Some(c);
                         } else {
@@ -573,6 +609,11 @@ impl<B: Backend> ConsoleApp<B> {
         self.password_window(ui);
         self.connect_window(ui);
         self.rename_windows(ui);
+        if self.fb.is_active() {
+            self.kills.close();
+        } else if let Some(a) = self.kills.window(ui.ctx(), &self.fleet) {
+            self.backend.send(a);
+        }
         let admin = self
             .user
             .as_ref()
@@ -584,7 +625,7 @@ impl<B: Backend> ConsoleApp<B> {
 
     fn admin_tab(&mut self, ui: &mut egui::Ui, tab: Tab) {
         match tab {
-            Tab::Overview => {}
+            Tab::Overview | Tab::Kills => {}
             Tab::Rooms => self.rooms_tab(ui),
             Tab::Profiles => self.profiles_tab(ui),
             Tab::Computers => self.computers_tab(ui),

@@ -20,7 +20,7 @@ on one handle; `events.rs` — ETW via `ferrisetw`; `session.rs` + `ffi_session.
 `windows/ffi_*.rs`; Linux has none.
 
 `guardian-agent` modules: `config.rs` (`AgentConfig`, `AgentPaths`), `store.rs` (atomic writes, key, state,
-`SeenIds`, local whitelist), `engine.rs` (enforcement), `conn.rs` (enroll + WebSocket with backoff), `agent.rs`
+`SeenIds`, local whitelist), `kills.rs` (closed programs), `engine.rs` (enforcement), `conn.rs` (enroll + WebSocket with backoff), `agent.rs`
 (`run`, `AgentHandle`, state/command rules), `worker.rs` (`WorkerManager`), `local.rs` (local fallback rules,
 switch and journal), `listener.rs` (the local fallback listener), `main.rs`, `service_windows.rs`. Local fallback
 mode is described in [`local-fallback.md`](local-fallback.md).
@@ -39,7 +39,8 @@ mode is described in [`local-fallback.md`](local-fallback.md).
 Data dir: `agent.key` (ed25519 seed, 32 bytes, private), `state.pb` (`StoredState`: last `AgentState`, trusted
 consoles and users, save time, computer id), `seen.txt` (last 1000 command ids), `whitelist.txt` (local, one name
 per line, `#` comments), `local.pb` (`LocalStore`: the local profile switch and the journal of local actions,
-private), `agent.log` (Windows service only). Every state write is temp file + `sync_all` + `rename`.
+private), `kills.pb` (`KillStore`: closed programs the server has not acked yet, private), `agent.log` (Windows
+service only). Every state write is temp file + `sync_all` + `rename`.
 
 ## Startup and state rules
 
@@ -55,7 +56,7 @@ private), `agent.log` (Windows service only). Every state write is temp file + `
    command id gets exactly one `CommandResult{RESULT_UNSUPPORTED}`.
 7. `revoked` from the server: the connection stops, the last policy keeps being enforced.
 8. A saved state whose `computer_id` is not this enrollment's is ignored (another server, or a re-enrollment),
-   and a successful `enroll` deletes `state.pb`, `seen.txt` and `local.pb`.
+   and a successful `enroll` deletes `state.pb`, `seen.txt`, `local.pb` and `kills.pb`.
 9. Offline = no authenticated connection for 60 s; only then are local fallback requests accepted.
 10. A local profile switch (`local.pb`) applies on top of the server state, also after a restart, until the
     server answers again: then the journal is sent (`LocalAudit`), the switch is dropped and the server state
@@ -93,6 +94,23 @@ private), `agent.log` (Windows service only). Every state write is temp file + `
 - Process names come from the executable's file name (Linux `comm` is cut to 15 bytes).
 - On an OS without process control (macOS dev) the engine logs
   `process control is not supported on this OS` once and idles; the connection still works.
+
+## Closed programs (`kills.rs`)
+
+Every kill is noted in `kills.pb` (`KillLog`) with the program name and the account that ran it, asked from the
+platform just before the kill (`Platform::process_user`: Linux the owner of `/proc/<pid>`, by name or uid;
+Windows the user of the process's WTS session, none for session-0 services). Entries are grouped by minute,
+name and user (`count`); an entry grows until it is sent, after that a kill in the same minute opens a new one.
+`seq` follows the clock in milliseconds (at least the last seq + 1), so it keeps growing if `kills.pb` is lost.
+`count` is starts, not processes: kills of the same name and user less than 3 s apart (`SAME_START_GAP_MS`) count
+once, for at most 10 s from the first (`MAX_START_MS`, so a program restarted in a loop keeps counting). One start
+often ends in several kills — e.g. GNOME's search starts `firefox --dbus-service` in the background on every
+keystroke, and helper or child processes of the same program. Only the log line `killed X (pid N)` is per process.
+
+- Every 5 s: new entries are sent as `KillReport` (at most 1000 per frame) while online, and `kills.pb` is
+  written if it changed (also on shutdown). On every new connection all unacked entries are sent again.
+- `KillReportAck{up_to_seq}` deletes the entries up to that seq. Offline the journal keeps growing; at most 5000
+  entries, the oldest dropped first. Names and users are cut to 200 characters.
 
 ## Worker (`worker.rs`, `guardian-worker`)
 

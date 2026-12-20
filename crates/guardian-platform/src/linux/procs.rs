@@ -104,6 +104,17 @@ pub fn info(pid: u32) -> Result<ProcessInfo, PlatformError> {
     })
 }
 
+/// The name of the account that owns `/proc/<pid>` (the effective uid), or the
+/// uid as text when it has no name.
+pub fn owner(pid: u32) -> Option<String> {
+    use std::os::unix::fs::MetadataExt as _;
+    let uid = std::fs::metadata(format!("/proc/{pid}")).ok()?.uid();
+    match nix::unistd::User::from_uid(nix::unistd::Uid::from_raw(uid)) {
+        Ok(Some(u)) => Some(u.name),
+        _ => Some(uid.to_string()),
+    }
+}
+
 /// Every process that can be read; processes that vanish meanwhile are skipped.
 pub fn list() -> Result<Vec<ProcessInfo>, PlatformError> {
     let mut out = Vec::new();

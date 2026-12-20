@@ -9,7 +9,7 @@ use windows::Win32::Security::{
 };
 use windows::Win32::System::Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock};
 use windows::Win32::System::RemoteDesktop::{
-    WTS_CURRENT_SERVER_HANDLE, WTSFreeMemory, WTSGetActiveConsoleSessionId,
+    ProcessIdToSessionId, WTS_CURRENT_SERVER_HANDLE, WTSFreeMemory, WTSGetActiveConsoleSessionId,
     WTSQuerySessionInformationW, WTSQueryUserToken, WTSUserName,
 };
 use windows::Win32::System::Threading::{
@@ -34,6 +34,14 @@ pub fn active_console_session() -> Option<u32> {
     // SAFETY: no arguments.
     let id = unsafe { WTSGetActiveConsoleSessionId() };
     (id != u32::MAX).then_some(id)
+}
+
+/// The session `pid` runs in; `None` if the process is gone.
+pub fn process_session(pid: u32) -> Option<u32> {
+    let mut session = 0u32;
+    // SAFETY: `session` is a valid out-pointer for the duration of the call.
+    unsafe { ProcessIdToSessionId(pid, &mut session) }.ok()?;
+    Some(session)
 }
 
 /// The user logged in to `session`, if any.

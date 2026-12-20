@@ -35,6 +35,9 @@ mode for when the internet is down.**
 - **Local fallback mode.** When the server cannot be reached, a teacher switches a room's profile directly over
   the school network (encrypted, mutually authenticated channel on port 11500). The switch is undone and
   written to the audit log when the server is back.
+- **Stopped programs.** Every program an agent closes is reported to the server with the time and the account
+  that ran it (kept on the computer while it is offline). The teacher sees them per room or per computer in
+  the console (**Stopped programs…**), or with `guardian-cli kills`.
 - **Accounts and roles.** Administrators manage everything; teachers control only their rooms.
 
 ## Quick Start

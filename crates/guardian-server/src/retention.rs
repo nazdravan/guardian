@@ -13,9 +13,11 @@ pub struct RetentionReport {
     pub codes: u64,
     /// Expired sessions.
     pub sessions: u64,
+    /// Closed-program rows older than the retention period.
+    pub kills: u64,
 }
 
-/// Deletes finished commands and audit entries older than `settings.retention_days`,
+/// Deletes finished commands, audit entries and closed-program rows older than `settings.retention_days`,
 /// expired or used-up codes and expired sessions, then reclaims free pages.
 /// Commands with a target still `pending`/`delivered` are kept.
 pub async fn run_once(db: &Db, now: i64) -> Result<RetentionReport, DbError> {
@@ -34,6 +36,11 @@ pub async fn run_once(db: &Db, now: i64) -> Result<RetentionReport, DbError> {
     .await?
     .rows_affected();
     let audit = sqlx::query("DELETE FROM audit_log WHERE at < ?")
+        .bind(cutoff)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    let kills = sqlx::query("DELETE FROM kill_log WHERE minute < ?")
         .bind(cutoff)
         .execute(&mut *tx)
         .await?
@@ -57,5 +64,6 @@ pub async fn run_once(db: &Db, now: i64) -> Result<RetentionReport, DbError> {
         audit,
         codes,
         sessions,
+        kills,
     })
 }

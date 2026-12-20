@@ -24,7 +24,7 @@ console all call it).
 | `lib.rs` | `start()`, `ServerHandle` (`local_addr`, `bootstrap_code`, `cert_sha256`, `state`, `shutdown`), background tasks |
 | `config.rs` | `ServerConfig` (data dir, listen, TLS mode, timeouts, auth rate), `TlsMode` |
 | `db/` | `Db { read, write }`, migrations, one file per table group |
-| `batch.rs` | `Batcher`: command results + audit entries written every 500 ms or 100 items, one transaction per batch |
+| `batch.rs` | `Batcher`: command results, audit entries and `kill_log` rows written every 500 ms or 100 items, one transaction per batch |
 | `auth.rs` | argon2id, session tokens, `Caller`, per-IP `RateLimiter`, login/password rules |
 | `state.rs` | `AppState` and the hooks `policy_changed`, `trust_changed`, `computer_revoked`, command delivery/results/expiry |
 | `hub.rs` | connected agents (`Hub`), `HubEvent` bus for `Watch`, `build_agent_state`, `build_trust` |
@@ -36,12 +36,14 @@ console all call it).
 | `testing.rs` | feature `testing`: `TestServer`, `SimAgent` |
 | `main.rs`, `service_windows.rs` | binary, clap options, Windows service |
 
-## Database (`migrations/0001_init.sql`)
+## Database (`migrations/0001_init.sql`, `0002_kill_log.sql`)
 
 Tables: `users`, `sessions`, `profiles`, `profile_apps`, `rooms`, `user_rooms`, `settings` (single row:
 `default_profile_id`, `retention_days`, `state_version`), `computers`, `consoles`, `enroll_codes`,
 `commands` (payload = encoded `CommandEnvelope`), `command_targets` (status `pending`, `delivered`, `ok`,
-`failed`, `no_user`, `unsupported`, `expired`), `audit_log`. All times are Unix seconds.
+`failed`, `no_user`, `unsupported`, `expired`), `audit_log`, `kill_log` (programs the agents closed:
+`computer_id`, `seq`, `minute`, `name`, `user`, `count`; key `(computer_id, seq)`, deleted with the computer).
+All times are Unix seconds.
 
 IO rules: one writer connection, a 4-connection read-only pool, `journal_mode=WAL`, `synchronous=NORMAL`,
 `busy_timeout=5000`, `auto_vacuum=INCREMENTAL`, `foreign_keys=ON`. `last_seen` is written on connect, on
@@ -66,6 +68,7 @@ is "Lecție". With no user yet, a one-time **bootstrap code** is generated and l
 | `Admin.*` | admin |
 | `Control.SetRoomProfile`, `Control.SendCommand` | admin, or a teacher for their rooms (every target must be in them) |
 | `Control.GetCommand` | admin, or the teacher who sent it |
+| `Control.ListKills` | admin; a teacher for computers now in their rooms (the rows follow the computer's current room) |
 | `Watch.Watch` | any user; teachers see only their rooms, admins also see computers without a room |
 
 Validation: logins `[a-z0-9._-]` 3–32; passwords ≥ 8; room/profile names 1–64, unique; app names
@@ -107,6 +110,13 @@ Every binary message is one protobuf frame (`AgentFrame` / `ServerFrame`), at mo
    `source = 'local'`, the action's own time, `target = computer:<id>`, texts cut to 200 characters; the server
    answers `LocalAuditAck{up_to_seq}` once they are queued for writing. A lost ack makes the agent send them
    again (possible duplicate rows).
+
+9. `KillReport{entries}`: programs the agent closed (`KillEntry{seq, minute_unix, name, user, count}`). At most
+   1000 entries per frame; names and users trimmed and cut to 200 characters; the minute rounded down to a
+   multiple of 60; entries with seq 0 or above `i64::MAX`, an empty name or count 0 are skipped. Rows go to
+   `kill_log` (one per `(computer_id, seq)`; a resend replaces the count, so resends never double anything);
+   the server answers `KillReportAck{up_to_seq}` (the highest seq in the frame, skipped ones included) only
+   after the rows are written. Rows of a computer revoked meanwhile are dropped.
 
 `AgentState.exception_profile_id` tells the agent it has its own profile (a local room switch must not
 override it), and `Computer.public_key` (Admin and `Watch`) gives consoles the agents' keys for the local
@@ -165,7 +175,7 @@ contain `listening on <addr>`, `certificate sha256: <hex>` and, until the first 
 
 ## Retention
 
-Daily (first run one minute after start): finished commands and audit entries older than
+Daily (first run one minute after start): finished commands, audit entries and `kill_log` rows older than
 `retention_days` (default 90), expired or used-up codes, expired sessions; then `PRAGMA
 incremental_vacuum`. Commands with a `pending`/`delivered` target are kept.
 

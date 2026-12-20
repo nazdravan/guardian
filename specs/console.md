@@ -13,6 +13,7 @@ described in [`agent.md`](agent.md). The UI is in English.
 | `fleet` | `Fleet`: rooms, computers, profiles built from `Watch` events; `RoomView`, `ComputerView`, `connection_text` | no |
 | `connect_info` | `AgentTarget`, the Windows/Linux enrollment commands, LAN fallback addresses, the "no agent yet" rule | no |
 | `embedded` | `start_embedded` (the `guardian-server` library in process), `EmbeddedState`, data-dir ACL | no |
+| `kills` | the "Stopped programs" query (`KillsQuery`, `Period`) and local times (`chrono`) | no |
 | `instance` | single instance: `console.lock` taken with `File::try_lock` | no |
 | `firewall` | the Windows Firewall rule (`netsh`, elevated through `Start-Process -Verb RunAs` when needed) | no |
 | `backend` | a thread with its own tokio runtime: `Action` in, `Event` out; connection, login, `Watch`, admin calls | no |
@@ -86,8 +87,19 @@ are hidden and the banner says changes are undone when the server is back. See
   twice).
 - **Overview** (everyone): rooms by name with "n/m online", the active profile switch, computers (online first).
   Admins also see "Not in a room".
+- **Stopped programs** (everyone, not in fallback mode) — the programs the agents closed, newest first: time in
+  the console's local time zone ("14:05" today, "Wed 16 Dec 14:05" this week, a full date before), computer,
+  program, user ("—" when unknown) and **Starts** `×count` per minute (starts, not processes: the agent counts
+kills less than 3 s apart once; the header's hover text says so); filters **Computer** (all / one) and **Period**
+  (last hour, today (default), last 7 days, everything kept), **Refresh**, and a refresh every 30 s while shown
+  (`Control.ListKills`, at most 2000 rows; rows follow the computer's current room). Shown:
+  - as a tab next to **Overview** (teachers see the tab bar too), with a **Room** filter (all rooms, each room,
+    "Not in a room" for admins);
+  - in a window from **Stopped programs…** on each room card and on "Not in a room", from a computer's name in
+    the overview, and from **Stopped programs…** on each row of the Computers tab. The server has no "without
+    a room" filter, so "Not in a room" asks for every computer and keeps the unassigned ones.
 - **Admin tabs:** Rooms (add, rename, delete) · Profiles (mode in words, application list, new/delete) ·
-  Computers (room, exception, rename, revoke) · Users (add, role, rooms, disable/enable, reset password) ·
+  Computers (room, exception, stopped programs, rename, revoke) · Users (add, role, rooms, disable/enable, reset password) ·
   Settings (default profile, retention days; the console's mode, port, fingerprint, data dir; **Change mode…**).
 - **Connection info…:** a room code (50 uses, 1 day) or a single-computer code (15 min), then the exact
   commands with **Copy**:
@@ -129,7 +141,8 @@ deleting a room or profile, revoking a computer, disabling a user, changing the 
 `cargo test -p guardian-console --features testing`:
 - `settings`, `fleet`, `connect_info`, `logging`, `binary` — pure;
 - `backend_conn`, `backend_actions`, `embedded` — `RealBackend` against `TestServer` / the embedded server;
-- `ui_main`, `ui_admin` — `egui_kittest` with `FakeBackend`, headless. kittest also fails on missing glyphs;
+- `ui_main`, `ui_admin`, `ui_kills` — `egui_kittest` with `FakeBackend`, headless. kittest also fails on
+  missing glyphs;
 - `real_embedded` (Unix) — the embedded server and the real `guardian-agent` (enroll, run); on Linux a copy of
   `sleep` named `guardian-test-game` is killed under "Lecție" and lives under "Liber". Needs
   `cargo build --workspace --bins`.

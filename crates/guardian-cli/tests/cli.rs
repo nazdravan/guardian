@@ -153,6 +153,52 @@ async fn send_message_to_room_reports_command_id() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn kills_lists_closed_programs() {
+    let s = TestServer::start().await;
+    let cli = Cli::new(&s);
+    cli.init(&s).await;
+    cli.ok(&["room", "add", "Sala 12"]).await;
+    let out = cli
+        .ok(&["code", "agent", "--room", "Sala 12", "--uses", "5"])
+        .await;
+    let code = out.lines().next().unwrap().trim().to_string();
+    let mut agent = SimAgent::enroll(&s, &code, &[]).await.unwrap();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let minute = i64::try_from(now / 60 * 60).unwrap();
+    agent
+        .send_kills(vec![guardian_proto::v1::KillEntry {
+            seq: 1,
+            minute_unix: minute,
+            name: "roblox.exe".into(),
+            user: "elev".into(),
+            count: 12,
+        }])
+        .await;
+    loop {
+        match agent.next_frame(Duration::from_secs(3)).await {
+            Some(ServerFrame {
+                msg: Some(server_frame::Msg::KillReportAck(_)),
+            }) => break,
+            Some(_) => {}
+            None => panic!("no ack"),
+        }
+    }
+    let out = cli.ok(&["kills", "--room", "Sala 12"]).await;
+    assert!(
+        out.contains("roblox.exe") && out.contains("elev") && out.contains("×12"),
+        "{out}"
+    );
+    let rows: serde_json::Value =
+        serde_json::from_str(&cli.ok(&["--json", "kills"]).await).unwrap();
+    assert_eq!(rows[0]["program"], "roblox.exe");
+    assert_eq!(rows[0]["count"], 12);
+    assert_eq!(rows[0]["minute"], minute);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn errors_exit_nonzero() {
     let s = TestServer::start().await;
     let cli = Cli::new(&s);

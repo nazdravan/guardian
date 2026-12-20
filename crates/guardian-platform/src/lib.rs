@@ -99,6 +99,12 @@ pub trait Platform: Send + Sync + 'static {
     fn trusted_roots(&self) -> TrustedRoots;
     /// Hostname, OS, agent version, LAN addresses.
     fn system_info(&self, agent_version: &str) -> SystemInfo;
+    /// The account that runs `pid` (Linux: the owner of `/proc/<pid>`; Windows:
+    /// the user of the process's session). `None` when unknown or a system
+    /// account without a user session.
+    fn process_user(&self, _pid: u32) -> Option<String> {
+        None
+    }
     /// The active local graphical session, if a user is logged in.
     fn active_session(&self) -> Result<Option<UserSession>, PlatformError>;
     /// Starts `exe args` as the session's user; returns its PID.

@@ -63,6 +63,10 @@ impl Platform for Linux {
         }
     }
 
+    fn process_user(&self, pid: u32) -> Option<String> {
+        procs::owner(pid)
+    }
+
     fn active_session(&self) -> Result<Option<UserSession>, PlatformError> {
         session::active()
     }

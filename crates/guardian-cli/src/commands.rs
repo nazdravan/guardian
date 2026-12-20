@@ -15,8 +15,8 @@ use tonic::transport::Channel;
 
 use crate::session::{self, Session};
 use crate::{
-    Cli, Cmd, CodeCmd, CommandCmd, ComputerCmd, ConsoleCmd, ModeArg, ProfileCmd, RoleArg, RoomCmd,
-    SendArgs, SendWhat, SettingsCmd, UserCmd,
+    Cli, Cmd, CodeCmd, CommandCmd, ComputerCmd, ConsoleCmd, KillsArgs, ModeArg, ProfileCmd,
+    RoleArg, RoomCmd, SendArgs, SendWhat, SettingsCmd, UserCmd,
 };
 
 type R<T = ()> = anyhow::Result<T>;
@@ -37,6 +37,13 @@ fn read_secret(prompt: &str) -> R<String> {
         bail!("no password given on stdin");
     }
     Ok(line)
+}
+
+fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_secs()).unwrap_or(0))
+        .unwrap_or(0)
 }
 
 /// `YYYY-MM-DD HH:MM:SS UTC`.
@@ -333,6 +340,7 @@ pub async fn run(cli: Cli) -> R {
         Cmd::Console(c) => console(&ctx, c).await,
         Cmd::Send(a) => send(&ctx, a).await,
         Cmd::Command(CommandCmd::Show { id }) => command_show(&ctx, &id).await,
+        Cmd::Kills(k) => kills(&ctx, k).await,
         Cmd::Watch => watch(&ctx).await,
         Cmd::Settings(c) => settings(&ctx, c).await,
     }
@@ -792,6 +800,54 @@ async fn send(ctx: &Ctx, a: SendArgs) -> R {
         .map_err(status)?
         .into_inner();
     println!("{}", r.command_id);
+    Ok(())
+}
+
+async fn kills(ctx: &Ctx, k: KillsArgs) -> R {
+    let room_id = match &k.room {
+        Some(r) => ctx.room(r).await?.id,
+        None => 0,
+    };
+    let since_unix = if k.hours == 0 {
+        0
+    } else {
+        now_unix() - i64::from(k.hours) * 3600
+    };
+    let rows = ctx
+        .control()
+        .list_kills(pb::ListKillsRequest {
+            computer_id: k.computer.unwrap_or(0),
+            room_id,
+            since_unix,
+            limit: k.limit,
+        })
+        .await
+        .map_err(status)?
+        .into_inner()
+        .kills;
+    let computers = ctx.snapshot().await?.computers;
+    let cname = |id: u64| {
+        computers
+            .iter()
+            .find(|c| c.id == id)
+            .map_or_else(|| id.to_string(), |c| c.name.clone())
+    };
+    if ctx.json {
+        return print_json(&json!(rows.iter().map(|r| json!({
+            "minute": r.minute_unix, "computer_id": r.computer_id, "computer": cname(r.computer_id),
+            "program": r.name, "user": r.user, "count": r.count,
+        })).collect::<Vec<_>>()));
+    }
+    for r in &rows {
+        println!(
+            "{}\t{}\t{}\t{}\t×{}",
+            fmt_time(r.minute_unix),
+            cname(r.computer_id),
+            r.name,
+            if r.user.is_empty() { "-" } else { &r.user },
+            r.count
+        );
+    }
     Ok(())
 }
 

@@ -139,6 +139,8 @@ fn active_fallback_shows_banner_and_hides_admin_tabs() {
     assert!(h.query_by_label("Connection info…").is_none());
     assert!(h.query_by_label("Change password…").is_none());
     h.get_by_label("Signed in locally as prof");
+    // Stopped programs live on the server.
+    assert!(h.query_by_label("Stopped programs…").is_none());
 }
 
 #[test]

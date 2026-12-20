@@ -51,7 +51,7 @@ impl<B: Backend> ConsoleApp<B> {
         };
         egui::Grid::new("admin-computers")
             .striped(true)
-            .num_columns(7)
+            .num_columns(8)
             .spacing([16.0, 4.0])
             .show(ui, |ui| {
                 for h in [
@@ -60,6 +60,7 @@ impl<B: Backend> ConsoleApp<B> {
                     "Exception",
                     "Connection",
                     "System",
+                    "",
                     "",
                     "",
                 ] {
@@ -100,6 +101,18 @@ impl<B: Backend> ConsoleApp<B> {
                     }
                     ui.label(&c.connection);
                     ui.label(format!("{} {}", c.os, c.agent_version).trim().to_string());
+                    if row_button(
+                        ui,
+                        "Stopped programs…",
+                        &format!("Stopped programs on {}", c.name),
+                    )
+                    .clicked()
+                        && let Some(a) = self
+                            .kills
+                            .open(super::kills::Scope::computer(c.room_id, c.id))
+                    {
+                        self.backend.send(a);
+                    }
                     if row_button(ui, "Rename…", &format!("Rename {}", c.name)).clicked() {
                         self.admin.rename_pc = Some((c.id, c.name.clone()));
                     }

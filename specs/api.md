@@ -41,6 +41,7 @@ room), `INVALID_ARGUMENT` (validation, with the field in the message), `NOT_FOUN
 | `SetRoomProfile{room_id, profile_id}` → `Room` | admin, or a teacher of the room | the room's active profile; pushed to its agents at once |
 | `SendCommand{room_id \| computers, command, ttl_seconds}` → `{command_id}` | admin, or a teacher of every target | one-shot commands (`message`, `program_start`, `site_open`, `shutdown`, `restart`); agents report no capabilities before stage 4, so targets answer `RESULT_UNSUPPORTED` |
 | `GetCommand{command_id}` → `CommandStatus` | admin, or the sender | per-computer results |
+| `ListKills{computer_id, room_id, since_unix, limit}` → `KillList{kills}` | admin; a teacher for computers now in their rooms | programs the agents closed: `Kill{computer_id, minute_unix, name, user, count}`, one row per computer, minute, program and user (`count` = starts closed: the agent counts kills of the same program and user less than 3 s apart once), newest first; `0` = any computer / room / time; limit default 500, max 5000. Another teacher's computer or room → `PERMISSION_DENIED`; an admin asking for an unknown computer → `NOT_FOUND` |
 
 ## `Watch`
 
@@ -57,7 +58,7 @@ One protobuf frame per binary message (`AgentFrame` from the agent, `ServerFrame
 2. `Hello{computer_id, protocol_version: 1, capabilities, info}` → `Challenge{nonce}` →
    `ChallengeResponse{signature}` (ed25519 over `"guardian/v1/agent-auth" ‖ nonce ‖ computer_id`).
 3. `Welcome{state, pending, consoles, users}`, then pushes: `State` (higher `version`), `TrustUpdate`, `Command`;
-   the agent sends `CommandResult` and, after local fallback mode, `LocalAudit` (answered by `LocalAuditAck`).
+   the agent sends `CommandResult`, `KillReport{entries}` (closed programs, answered by `KillReportAck`) and, after local fallback mode, `LocalAudit` (answered by `LocalAuditAck`).
 4. Errors: `ServerError{code}` with `invalid_code`, `unauthorized`, `protocol`, `rate_limited`, `revoked`.
 
 The local channel between consoles and agents (`local.proto`: `LocalRequest`, `LocalReply`, discovery) is in
@@ -66,4 +67,6 @@ The local channel between consoles and agents (`local.proto`: `LocalRequest`, `L
 ## CLI
 
 `guardian-cli` wraps the gRPC API for scripts (`guardian-cli --help`): `init`, `login`, `logout`, `whoami`,
-`passwd`, `user`, `room`, `profile`, `computer`, `code`, `console`, `send`, `command`, `watch`, `settings`.
+`passwd`, `user`, `room`, `profile`, `computer`, `code`, `console`, `send`, `command`, `kills`, `watch`,
+`settings`. `guardian-cli kills [--computer ID] [--room R] [--hours 24] [--limit 500]` prints time (UTC),
+computer, program, user and `×count`; `--hours 0` = everything kept.

@@ -108,6 +108,10 @@ impl Platform for Windows {
         }
     }
 
+    fn process_user(&self, pid: u32) -> Option<String> {
+        ffi_session::process_session(pid).and_then(ffi_session::session_user)
+    }
+
     fn active_session(&self) -> Result<Option<UserSession>, PlatformError> {
         session::active()
     }

@@ -98,6 +98,10 @@ impl AgentPaths {
     pub fn local(&self) -> PathBuf {
         self.data.join("local.pb")
     }
+    /// Closed programs the server has not acked yet.
+    pub fn kills(&self) -> PathBuf {
+        self.data.join("kills.pb")
+    }
     /// The local whitelist.
     pub fn whitelist(&self) -> PathBuf {
         self.data.join("whitelist.txt")

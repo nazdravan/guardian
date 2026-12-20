@@ -4,6 +4,7 @@ pub mod codes;
 pub mod commands;
 pub mod computers;
 pub mod consoles;
+pub mod kills;
 pub mod profiles;
 pub mod rooms;
 pub mod sessions;

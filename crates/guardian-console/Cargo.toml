@@ -15,6 +15,7 @@ path = "src/main.rs"
 testing = []
 
 [dependencies]
+chrono.workspace = true
 clap.workspace = true
 gethostname.workspace = true
 if-addrs.workspace = true

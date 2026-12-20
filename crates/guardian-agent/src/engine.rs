@@ -20,6 +20,7 @@ use guardian_proto::v1::AgentState;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
+use crate::kills::KillLog;
 use crate::store::{DEFAULT_PROFILE, load_whitelist};
 
 /// The profile to enforce and the state version it came from.
@@ -134,6 +135,7 @@ struct Shared {
     reconciles: AtomicU64,
     worker_pid: Mutex<Option<u32>>,
     denied: Mutex<HashSet<(String, Option<PathBuf>)>>,
+    kill_log: Mutex<Option<Arc<KillLog>>>,
 }
 
 /// Handle to the enforcement task. Cheap to clone.
@@ -185,9 +187,15 @@ impl Judge {
         {
             return;
         }
+        let log = self.shared.kill_log.lock().ok().and_then(|g| g.clone());
+        // Asked before the kill: afterwards the process is gone.
+        let user = log.as_ref().and_then(|_| self.platform.process_user(p.pid));
         match self.platform.kill(p) {
             Ok(()) => {
                 self.shared.kills.fetch_add(1, Ordering::Relaxed);
+                if let Some(log) = log {
+                    log.record(&p.name, user.as_deref(), unix_ms());
+                }
                 tracing::info!(
                     "killed {} (pid {}) under profile {:?}",
                     p.name,
@@ -226,6 +234,13 @@ impl Judge {
     }
 }
 
+fn unix_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
 const MODE_EVENTS: u8 = 0;
 const MODE_POLLING: u8 = 1;
 
@@ -243,6 +258,7 @@ impl Engine {
             reconciles: AtomicU64::new(0),
             worker_pid: Mutex::new(None),
             denied: Mutex::new(HashSet::new()),
+            kill_log: Mutex::new(None),
         });
         let (tx, rx) = mpsc::unbounded_channel();
         let task = tokio::spawn(run(
@@ -263,6 +279,13 @@ impl Engine {
     /// Switches profile and rescans at once.
     pub fn set_policy(&self, p: Policy) {
         let _ = self.tx.send(Cmd::Policy(p));
+    }
+
+    /// Where closed programs are noted (`None` = nowhere).
+    pub fn set_kill_log(&self, log: Option<Arc<KillLog>>) {
+        if let Ok(mut g) = self.shared.kill_log.lock() {
+            *g = log;
+        }
     }
 
     /// The worker's PID, which is never killed.

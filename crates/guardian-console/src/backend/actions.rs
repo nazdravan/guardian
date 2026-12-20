@@ -9,8 +9,8 @@ use guardian_proto::v1::auth_client::AuthClient;
 use guardian_proto::v1::control_client::ControlClient;
 use guardian_proto::v1::{
     ChangePasswordRequest, ComputerIdRequest, CreateEnrollCodeRequest, CreateRoomRequest,
-    CreateUserRequest, Empty, EnrollCodeKind, IdRequest, RenameRoomRequest, SetRoomProfileRequest,
-    SetUserRoomsRequest, UpdateComputerRequest, UpdateUserRequest,
+    CreateUserRequest, Empty, EnrollCodeKind, IdRequest, ListKillsRequest, RenameRoomRequest,
+    SetRoomProfileRequest, SetUserRoomsRequest, UpdateComputerRequest, UpdateUserRequest,
 };
 
 use super::errors::status_text;
@@ -212,6 +212,18 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
                 done("Settings saved".into());
                 core.emit(Event::Settings(r.into_inner()));
             }
+            Err(st) => fail(st),
+        },
+        Action::LoadKills(q) => match ControlClient::new(a)
+            .list_kills(ListKillsRequest {
+                computer_id: q.computer_id,
+                room_id: q.room_id,
+                since_unix: q.since_unix,
+                limit: crate::kills::LIMIT,
+            })
+            .await
+        {
+            Ok(r) => core.emit(Event::Kills(q, r.into_inner().kills)),
             Err(st) => fail(st),
         },
         Action::ChangePassword { old, new } => match AuthClient::new(a)
