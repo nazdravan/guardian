@@ -7,9 +7,9 @@ use guardian_proto::v1 as pb;
 use guardian_proto::v1::admin_server::Admin;
 use guardian_proto::v1::{
     ComputerIdRequest, ComputerList, ConsoleList, CreateEnrollCodeRequest, CreateRoomRequest,
-    CreateUserRequest, Empty, EnrollCode, IdRequest, ProfileList, RenameRoomRequest, Room,
-    RoomList, SetUserRoomsRequest, Settings, UpdateComputerRequest, UpdateUserRequest, User,
-    UserList,
+    CreateUserRequest, Empty, EnrollCode, IdRequest, LocalWhitelistInfo, ProfileList,
+    RenameRoomRequest, Room, RoomList, SetLocalWhitelistRequest, SetUserRoomsRequest, Settings,
+    UpdateComputerRequest, UpdateUserRequest, User, UserList,
 };
 use tonic::{Request, Response, Status};
 
@@ -242,6 +242,20 @@ impl Admin for AdminSvc {
 
     async fn revoke_console(&self, req: Request<IdRequest>) -> Result<Response<Empty>, Status> {
         self.revoke_console_impl(req).await
+    }
+
+    async fn get_local_whitelist(
+        &self,
+        req: Request<ComputerIdRequest>,
+    ) -> Result<Response<LocalWhitelistInfo>, Status> {
+        self.get_local_whitelist_impl(req).await
+    }
+
+    async fn set_local_whitelist(
+        &self,
+        req: Request<SetLocalWhitelistRequest>,
+    ) -> Result<Response<LocalWhitelistInfo>, Status> {
+        self.set_local_whitelist_impl(req).await
     }
 
     async fn get_settings(&self, req: Request<Empty>) -> Result<Response<Settings>, Status> {

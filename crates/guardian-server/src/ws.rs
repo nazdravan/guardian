@@ -253,6 +253,7 @@ async fn run(socket: WebSocket, state: Arc<AppState>, peer: SocketAddr) {
     if ok {
         tracing::info!("computer {id} connected from {peer}");
         state.hub.emit(HubEvent::ComputerChanged(id));
+        state.push_local_whitelist(id).await;
         connection_loop(&state, id, &mut sink, &mut stream, &mut rx).await;
     }
     let _ = sink.close().await;
@@ -311,6 +312,9 @@ async fn connection_loop(
                             if send(sink, &ack).await.is_err() {
                                 return;
                             }
+                        }
+                        Ok(AgentFrame { msg: Some(agent_frame::Msg::LocalWhitelist(w)) }) => {
+                            state.whitelist_from_agent(id, &w).await;
                         }
                         Ok(_) => tracing::debug!("computer {id}: ignoring unexpected frame"),
                         Err(e) => {

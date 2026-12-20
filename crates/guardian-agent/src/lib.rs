@@ -10,6 +10,7 @@ pub mod engine;
 pub mod kills;
 mod listener;
 pub mod local;
+pub mod local_whitelist;
 pub mod store;
 pub mod worker;
 

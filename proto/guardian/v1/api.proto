@@ -114,6 +114,10 @@ service Admin {
   rpc RevokeConsole(IdRequest) returns (Empty);
   rpc GetSettings(Empty) returns (Settings);
   rpc UpdateSettings(Settings) returns (Settings);
+  // A computer's local whitelist (whitelist.txt), as last reported by its agent.
+  rpc GetLocalWhitelist(ComputerIdRequest) returns (LocalWhitelistInfo);
+  // Replaces it: sent now if the computer is online, else when it connects.
+  rpc SetLocalWhitelist(SetLocalWhitelistRequest) returns (LocalWhitelistInfo);
 }
 
 message UserList {
@@ -206,6 +210,31 @@ message ConsoleList {
 message Settings {
   int64 default_profile_id = 1;
   uint32 retention_days = 2;
+}
+
+message SetLocalWhitelistRequest {
+  uint64 computer_id = 1;
+  // Program names (3-64 characters of letters, digits, space, '.', '_', '-'),
+  // at most 2000; sorted and lowercased by the server.
+  repeated string apps = 2;
+}
+
+message LocalWhitelistInfo {
+  uint64 computer_id = 1;
+  // Whether the agent ever reported its list (older agents do not).
+  bool reported = 2;
+  // The list on the computer, as last reported.
+  repeated string apps = 3;
+  // When it was last reported (Unix seconds); 0 = never.
+  int64 reported_at_unix = 4;
+  // A change not applied by the computer yet.
+  bool pending = 5;
+  repeated string pending_apps = 6;
+  // Why the last change could not be written on the computer; empty = none.
+  string error = 7;
+  bool online = 8;
+  // Online and the agent can apply changes (`local.whitelist` capability).
+  bool editable_now = 9;
 }
 
 // ---- Control ----

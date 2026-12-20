@@ -126,6 +126,7 @@ pub struct EngineStats {
 
 enum Cmd {
     Policy(Policy),
+    ReloadWhitelist,
     Stop,
 }
 
@@ -281,6 +282,11 @@ impl Engine {
         let _ = self.tx.send(Cmd::Policy(p));
     }
 
+    /// Reads the local whitelist again and rescans at once.
+    pub fn reload_whitelist(&self) {
+        let _ = self.tx.send(Cmd::ReloadWhitelist);
+    }
+
     /// Where closed programs are noted (`None` = nowhere).
     pub fn set_kill_log(&self, log: Option<Arc<KillLog>>) {
         if let Ok(mut g) = self.shared.kill_log.lock() {
@@ -413,6 +419,12 @@ async fn run(
             cmd = rx.recv() => match cmd {
                 Some(Cmd::Policy(p)) => {
                     judge.policy = p;
+                    reconcile(judge.clone()).await;
+                }
+                Some(Cmd::ReloadWhitelist) => {
+                    wl_mtime = mtime(&whitelist_path);
+                    judge.whitelist = load_whitelist(&whitelist_path);
+                    tracing::info!("local whitelist reloaded ({} entries)", judge.whitelist.len());
                     reconcile(judge.clone()).await;
                 }
                 Some(Cmd::Stop) | None => return,

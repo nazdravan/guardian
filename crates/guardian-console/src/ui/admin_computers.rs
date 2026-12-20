@@ -51,7 +51,7 @@ impl<B: Backend> ConsoleApp<B> {
         };
         egui::Grid::new("admin-computers")
             .striped(true)
-            .num_columns(8)
+            .num_columns(9)
             .spacing([16.0, 4.0])
             .show(ui, |ui| {
                 for h in [
@@ -60,6 +60,7 @@ impl<B: Backend> ConsoleApp<B> {
                     "Exception",
                     "Connection",
                     "System",
+                    "",
                     "",
                     "",
                     "",
@@ -111,6 +112,11 @@ impl<B: Backend> ConsoleApp<B> {
                             .kills
                             .open(super::kills::Scope::computer(c.room_id, c.id))
                     {
+                        self.backend.send(a);
+                    }
+                    if row_button(ui, "Whitelist…", &format!("Whitelist of {}", c.name)).clicked()
+                    {
+                        let a = self.whitelist.open(c.id, &c.name);
                         self.backend.send(a);
                     }
                     if row_button(ui, "Rename…", &format!("Rename {}", c.name)).clicked() {

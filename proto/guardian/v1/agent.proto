@@ -41,6 +41,7 @@ message AgentFrame {
     CommandResult command_result = 4;
     LocalAudit local_audit = 5;
     KillReport kill_report = 6;
+    LocalWhitelist local_whitelist = 7;
   }
 }
 
@@ -78,6 +79,25 @@ message KillReport {
 // The server stored every entry with seq <= up_to_seq.
 message KillReportAck {
   uint64 up_to_seq = 1;
+}
+
+// The computer's local whitelist (whitelist.txt): sent after Welcome, whenever
+// the file changes and as the answer to SetLocalWhitelist.
+message LocalWhitelist {
+  // Normalized program names, sorted.
+  repeated string apps = 1;
+  // The SetLocalWhitelist this answers; empty when not an answer.
+  string applied_id = 2;
+  // Why that SetLocalWhitelist could not be written; empty on success.
+  string error = 3;
+}
+
+// Replace the names in whitelist.txt (its leading comments are kept). The agent
+// answers with LocalWhitelist{applied_id = id}.
+message SetLocalWhitelist {
+  // UUID.
+  string id = 1;
+  repeated string apps = 2;
 }
 
 message Enrolled {
@@ -125,6 +145,8 @@ message ServerFrame {
     Welcome trust_update = 7;
     LocalAuditAck local_audit_ack = 8;
     KillReportAck kill_report_ack = 9;
+    // Only to agents announcing the `local.whitelist` capability.
+    SetLocalWhitelist set_local_whitelist = 10;
   }
 }
 

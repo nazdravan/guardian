@@ -457,3 +457,113 @@ async fn enroll_removes_the_previous_state_and_seen_ids() {
     assert!(!paths.state().exists());
     assert!(!paths.seen().exists());
 }
+
+#[tokio::test]
+async fn the_local_whitelist_is_reported_and_set_from_the_console() {
+    use guardian_proto::v1::control_client::ControlClient;
+    use guardian_proto::v1::{LocalWhitelistInfo, SetLocalWhitelistRequest, SetRoomProfileRequest};
+    let (s, t, _d, paths, f, id) = setup().await;
+    std::fs::write(paths.whitelist(), "# mine\nnotepad.exe\n").unwrap();
+    let mut a = AdminClient::new(s.grpc().await);
+    let h = run(opts(&paths, &f)).await.unwrap();
+    online(&h).await;
+
+    async fn info(
+        a: &mut AdminClient<tonic::transport::Channel>,
+        t: &str,
+        id: u64,
+    ) -> LocalWhitelistInfo {
+        a.get_local_whitelist(req(t, ComputerIdRequest { id }))
+            .await
+            .unwrap()
+            .into_inner()
+    }
+    async fn wait_for(
+        a: &mut AdminClient<tonic::transport::Channel>,
+        t: &str,
+        id: u64,
+        within: Duration,
+        f: impl Fn(&LocalWhitelistInfo) -> bool,
+    ) -> LocalWhitelistInfo {
+        let end = Instant::now() + within;
+        loop {
+            let i = info(a, t, id).await;
+            if f(&i) || Instant::now() > end {
+                return i;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    // Reported after connecting.
+    let i = wait_for(&mut a, &t, id, Duration::from_secs(3), |i| i.reported).await;
+    assert_eq!(i.apps, ["notepad.exe"]);
+    assert!(i.editable_now);
+
+    // Exam mode: only the profile's apps (none) and the local whitelist run.
+    let computer = a
+        .list_computers(req(&t, Empty {}))
+        .await
+        .unwrap()
+        .into_inner()
+        .computers
+        .into_iter()
+        .find(|c| c.id == id)
+        .unwrap();
+    let exam = a
+        .list_profiles(req(&t, Empty {}))
+        .await
+        .unwrap()
+        .into_inner()
+        .profiles
+        .into_iter()
+        .find(|p| p.name == "Examen")
+        .unwrap();
+    ControlClient::new(s.grpc().await)
+        .set_room_profile(req(
+            &t,
+            SetRoomProfileRequest {
+                room_id: computer.room_id,
+                profile_id: exam.id,
+            },
+        ))
+        .await
+        .unwrap();
+    assert!(
+        until(Duration::from_secs(3), || h.status().profile_name
+            == "Examen")
+        .await
+    );
+    let calc = f.spawn("calc.exe", r"C:\Users\elev\calc.exe");
+    assert!(until(Duration::from_secs(2), || !f.is_running(calc)).await);
+
+    // Set from the console: written (comments kept), reported back, applied at once.
+    a.set_local_whitelist(req(
+        &t,
+        SetLocalWhitelistRequest {
+            computer_id: id,
+            apps: vec!["calc.exe".into(), "notepad.exe".into()],
+        },
+    ))
+    .await
+    .unwrap();
+    let i = wait_for(&mut a, &t, id, Duration::from_secs(3), |i| !i.pending).await;
+    assert!(!i.pending && i.error.is_empty(), "{i:?}");
+    assert_eq!(i.apps, ["calc.exe", "notepad.exe"]);
+    assert_eq!(
+        std::fs::read_to_string(paths.whitelist()).unwrap(),
+        "# mine\ncalc.exe\nnotepad.exe\n"
+    );
+    let calc = f.spawn("calc.exe", r"C:\Users\elev\calc.exe");
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert!(f.is_running(calc), "calc.exe is whitelisted now");
+
+    // Edited on the computer: reported within a few seconds.
+    std::fs::write(paths.whitelist(), "paint.exe\n").unwrap();
+    let i = wait_for(&mut a, &t, id, Duration::from_secs(8), |i| {
+        i.apps == ["paint.exe"]
+    })
+    .await;
+    assert_eq!(i.apps, ["paint.exe"]);
+    h.shutdown().await;
+}

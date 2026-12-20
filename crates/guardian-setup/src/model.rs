@@ -1,11 +1,9 @@
 //! Pure logic: where things go on Windows, which agent fits this computer,
 //! the local whitelist, and the secret type. No OS calls.
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use guardian_core::enforce::{Os, ProcessInfo};
-use guardian_core::policy::{AppName, AppNameError};
 use guardian_core::protected::is_protected;
 use guardian_core::trusted::TrustedRoots;
 use serde::Serialize;
@@ -192,76 +190,7 @@ pub fn firewall_args(name: &str, port: u16, proto: &str) -> Vec<String> {
     ]
 }
 
-/// The agent's local `whitelist.txt`: names (one per line) and the comment
-/// lines at the top, which are kept.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Whitelist {
-    names: BTreeSet<AppName>,
-    header: Vec<String>,
-}
-
-impl Whitelist {
-    /// Reads the text the agent reads (BOM, CRLF, `#` comments); bad lines
-    /// become warnings.
-    pub fn parse(text: &str) -> (Whitelist, Vec<String>) {
-        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-        let mut w = Whitelist::default();
-        let mut warnings = Vec::new();
-        let mut in_header = true;
-        for raw in text.lines() {
-            let line = raw.trim();
-            if line.is_empty() {
-                continue;
-            }
-            if line.starts_with('#') {
-                if in_header {
-                    w.header.push(line.to_string());
-                }
-                continue;
-            }
-            in_header = false;
-            match AppName::parse(line) {
-                Ok(a) => {
-                    w.names.insert(a);
-                }
-                Err(e) => warnings.push(format!("skipping {line:?}: {e}")),
-            }
-        }
-        (w, warnings)
-    }
-
-    /// Adds a program name; `Ok(false)` if it was there.
-    pub fn add(&mut self, name: &str) -> Result<bool, AppNameError> {
-        Ok(self.names.insert(AppName::parse(name)?))
-    }
-
-    /// Removes a program name; `false` if it was not there.
-    pub fn remove(&mut self, name: &str) -> bool {
-        match AppName::parse(name) {
-            Ok(a) => self.names.remove(&a),
-            Err(_) => false,
-        }
-    }
-
-    /// The names, sorted.
-    pub fn names(&self) -> Vec<String> {
-        self.names.iter().map(|a| a.as_str().to_string()).collect()
-    }
-
-    /// The file's text: the header comments, then one name per line.
-    pub fn render(&self) -> String {
-        let mut out = String::new();
-        for h in &self.header {
-            out.push_str(h);
-            out.push('\n');
-        }
-        for n in &self.names {
-            out.push_str(n.as_str());
-            out.push('\n');
-        }
-        out
-    }
-}
+pub use guardian_core::whitelist::Whitelist;
 
 /// The comment written at the top of a generated whitelist.
 pub const GENERATED_HEADER: &str =
@@ -271,10 +200,7 @@ pub const GENERATED_HEADER: &str =
 /// process except those started from a user profile (`C:\Users\…`) and those
 /// the agent protects anyway.
 pub fn generated_whitelist(procs: &[ProcessInfo], roots: &TrustedRoots) -> Whitelist {
-    let mut w = Whitelist {
-        header: vec![GENERATED_HEADER.to_string()],
-        ..Whitelist::default()
-    };
+    let mut w = Whitelist::with_header(vec![GENERATED_HEADER.to_string()]);
     for p in procs {
         let from_profile = p.exe_path.as_ref().is_some_and(|e| {
             let s = e.to_string_lossy().replace('/', "\\").to_lowercase();

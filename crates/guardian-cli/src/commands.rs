@@ -699,6 +699,77 @@ async fn computer(ctx: &Ctx, c: ComputerCmd) -> R {
                 .map_err(status)?;
             println!("computer {id} revoked");
         }
+        ComputerCmd::Whitelist {
+            id,
+            add,
+            remove,
+            set,
+        } => {
+            let mut info = a
+                .get_local_whitelist(pb::ComputerIdRequest { id })
+                .await
+                .map_err(status)?
+                .into_inner();
+            let change = match set {
+                Some(names) => Some(names),
+                None if add.is_empty() && remove.is_empty() => None,
+                None => {
+                    // On top of the change still waiting, if any.
+                    let mut names = if info.pending {
+                        info.pending_apps.clone()
+                    } else {
+                        info.apps.clone()
+                    };
+                    let gone: Vec<String> =
+                        remove.iter().map(|r| r.trim().to_lowercase()).collect();
+                    names.retain(|n| !gone.contains(n));
+                    names.extend(add);
+                    Some(names)
+                }
+            };
+            if let Some(apps) = change {
+                info = a
+                    .set_local_whitelist(pb::SetLocalWhitelistRequest {
+                        computer_id: id,
+                        apps,
+                    })
+                    .await
+                    .map_err(status)?
+                    .into_inner();
+            }
+            if ctx.json {
+                return print_json(&json!({
+                    "computer_id": info.computer_id, "reported": info.reported, "apps": info.apps,
+                    "reported_at": info.reported_at_unix, "pending": info.pending,
+                    "pending_apps": info.pending_apps, "error": info.error, "online": info.online,
+                }));
+            }
+            if info.reported {
+                println!(
+                    "computer {id}: {} programs (reported {})",
+                    info.apps.len(),
+                    fmt_time(info.reported_at_unix)
+                );
+                for n in &info.apps {
+                    println!("  {n}");
+                }
+            } else {
+                println!("computer {id}: the agent has not reported its whitelist yet");
+            }
+            if info.pending {
+                println!(
+                    "waiting for the computer to apply {} programs{}:",
+                    info.pending_apps.len(),
+                    if info.online { "" } else { " (offline)" }
+                );
+                for n in &info.pending_apps {
+                    println!("  {n}");
+                }
+            }
+            if !info.error.is_empty() {
+                println!("last change failed on the computer: {}", info.error);
+            }
+        }
     }
     Ok(())
 }

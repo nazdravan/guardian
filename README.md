@@ -38,6 +38,9 @@ mode for when the internet is down.**
 - **Stopped programs.** Every program an agent closes is reported to the server with the time and the account
   that ran it (kept on the computer while it is offline). The teacher sees them per room or per computer in
   the console (**Stopped programs…**), or with `guardian-cli kills`.
+- **Per-computer whitelist.** Each computer can allow extra programs in exam (whitelist) mode
+  (`whitelist.txt`); administrators see and edit it from the console (**Whitelist…** in the Computers tab), even
+  for computers that are off — the change is applied when they connect.
 - **Accounts and roles.** Administrators manage everything; teachers control only their rooms.
 
 ## Quick Start

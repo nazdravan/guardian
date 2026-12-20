@@ -61,6 +61,10 @@ pub const FILES_COLLECT: FeatureSpec = spec(
     false,
 );
 
+/// Capability (not a command): the agent reports its local whitelist and
+/// applies `SetLocalWhitelist`.
+pub const LOCAL_WHITELIST_CAP: &str = "local.whitelist";
+
 /// Every feature.
 pub const ALL_FEATURES: &[FeatureSpec] = &[
     MESSAGE,

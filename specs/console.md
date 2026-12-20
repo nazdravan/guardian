@@ -99,8 +99,14 @@ kills less than 3 s apart once; the header's hover text says so); filters **Comp
     the overview, and from **Stopped programs…** on each row of the Computers tab. The server has no "without
     a room" filter, so "Not in a room" asks for every computer and keeps the unassigned ones.
 - **Admin tabs:** Rooms (add, rename, delete) · Profiles (mode in words, application list, new/delete) ·
-  Computers (room, exception, stopped programs, rename, revoke) · Users (add, role, rooms, disable/enable, reset password) ·
+  Computers (room, exception, stopped programs, whitelist, rename, revoke) · Users (add, role, rooms, disable/enable, reset password) ·
   Settings (default profile, retention days; the console's mode, port, fingerprint, data dir; **Change mode…**).
+- **Whitelist…** (admin, each row of the Computers tab; `ui/whitelist.rs`): the computer's local
+  `whitelist.txt` — programs allowed there in whitelist mode on top of the profile's list. Shows how many
+  programs the computer reported and when, an editor with one program per line (bad lines named in red, **Save**
+  only when changed and valid, **Undo changes**, **Refresh**), "waiting for the computer to apply the change"
+  (or "offline; it applies it when it connects", or "agent too old") and the last error from the computer.
+  `GetLocalWhitelist` again every 3 s while a change waits, else every 30 s. Closed on logout and in fallback mode.
 - **Connection info…:** a room code (50 uses, 1 day) or a single-computer code (15 min), then the exact
   commands with **Copy**:
   - Windows: `guardian-agent.exe enroll --server wss://<host>:<port> [--cert-sha256 <pin>] --code <code>` and
@@ -141,7 +147,7 @@ deleting a room or profile, revoking a computer, disabling a user, changing the 
 `cargo test -p guardian-console --features testing`:
 - `settings`, `fleet`, `connect_info`, `logging`, `binary` — pure;
 - `backend_conn`, `backend_actions`, `embedded` — `RealBackend` against `TestServer` / the embedded server;
-- `ui_main`, `ui_admin`, `ui_kills` — `egui_kittest` with `FakeBackend`, headless. kittest also fails on
+- `ui_main`, `ui_admin`, `ui_kills`, `ui_whitelist` — `egui_kittest` with `FakeBackend`, headless. kittest also fails on
   missing glyphs;
 - `real_embedded` (Unix) — the embedded server and the real `guardian-agent` (enroll, run); on Linux a copy of
   `sleep` named `guardian-test-game` is killed under "Lecție" and lives under "Liber". Needs

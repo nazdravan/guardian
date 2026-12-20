@@ -199,6 +199,61 @@ async fn kills_lists_closed_programs() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn computer_whitelist_shows_and_changes_the_list() {
+    let s = TestServer::start().await;
+    let cli = Cli::new(&s);
+    cli.init(&s).await;
+    let out = cli.ok(&["code", "agent"]).await;
+    let code = out.lines().next().unwrap().trim().to_string();
+    let mut agent = SimAgent::enroll(&s, &code, &["local.whitelist"])
+        .await
+        .unwrap();
+    let id = agent.id().to_string();
+    let out = cli.ok(&["computer", "whitelist", &id]).await;
+    assert!(out.contains("not reported"), "{out}");
+    agent.send_local_whitelist(&["notepad.exe"], "", "").await;
+    let mut out = String::new();
+    for _ in 0..50 {
+        out = cli.ok(&["computer", "whitelist", &id]).await;
+        if out.contains("notepad.exe") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(
+        out.contains("1 programs") && out.contains("notepad.exe"),
+        "{out}"
+    );
+    let out = cli
+        .ok(&[
+            "computer",
+            "whitelist",
+            &id,
+            "--add",
+            "Calc.exe",
+            "--remove",
+            "notepad.exe",
+        ])
+        .await;
+    assert!(
+        out.contains("waiting for the computer to apply 1 programs"),
+        "{out}"
+    );
+    assert!(out.contains("calc.exe"), "{out}");
+    let v: serde_json::Value = serde_json::from_str(
+        &cli.ok(&["--json", "computer", "whitelist", &id, "--set"])
+            .await,
+    )
+    .unwrap();
+    assert_eq!(v["pending"], true);
+    assert_eq!(v["pending_apps"], serde_json::json!([]));
+    cli.run(&["computer", "whitelist", &id, "--add", "a/b"], None)
+        .await
+        .failure()
+        .stderr(predicate::str::contains("a/b"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn errors_exit_nonzero() {
     let s = TestServer::start().await;
     let cli = Cli::new(&s);

@@ -10,6 +10,7 @@ pub mod rooms;
 pub mod sessions;
 pub mod settings;
 pub mod users;
+pub mod whitelist;
 
 use std::path::Path;
 use std::time::Duration;

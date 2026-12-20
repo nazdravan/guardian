@@ -13,8 +13,8 @@ use guardian_core::keys::{AuthContext, KeyPair};
 use guardian_core::random::random_bytes;
 use guardian_proto::v1::{
     AgentFrame, AgentState, ChallengeResponse, CommandEnvelope, CommandResult, Enroll, Hello,
-    KillEntry, KillReport, LocalAudit, LocalAuditEntry, ServerFrame, SystemInfo, Welcome,
-    agent_frame, server_frame,
+    KillEntry, KillReport, LocalAudit, LocalAuditEntry, LocalWhitelist, ServerFrame,
+    SetLocalWhitelist, SystemInfo, Welcome, agent_frame, server_frame,
 };
 use prost::Message as _;
 use tokio::sync::{mpsc, watch};
@@ -78,6 +78,8 @@ pub enum ConnEvent {
     LocalAuditAck(u64),
     /// The server stored the kill journal up to this `seq`.
     KillReportAck(u64),
+    /// A console replaced the local whitelist.
+    SetLocalWhitelist(SetLocalWhitelist),
 }
 
 /// Where and how to connect.
@@ -258,6 +260,7 @@ enum Outgoing {
     Result(CommandResult),
     LocalAudit(Vec<LocalAuditEntry>),
     Kills(Vec<KillEntry>),
+    Whitelist(LocalWhitelist),
 }
 
 enum Ended {
@@ -291,6 +294,7 @@ async fn session(
                     Outgoing::Kills(entries) => {
                         agent_frame::Msg::KillReport(KillReport { entries })
                     }
+                    Outgoing::Whitelist(w) => agent_frame::Msg::LocalWhitelist(w),
                 };
                 if let Err(e) = send(&mut ws, msg).await {
                     return Ended::Lost(e.to_string());
@@ -309,6 +313,7 @@ async fn session(
                             Some(server_frame::Msg::Command(c)) => ConnEvent::Command(c),
                             Some(server_frame::Msg::LocalAuditAck(a)) => ConnEvent::LocalAuditAck(a.up_to_seq),
                             Some(server_frame::Msg::KillReportAck(a)) => ConnEvent::KillReportAck(a.up_to_seq),
+                            Some(server_frame::Msg::SetLocalWhitelist(w)) => ConnEvent::SetLocalWhitelist(w),
                             Some(server_frame::Msg::Error(e)) if e.code == "revoked" => return Ended::Revoked,
                             Some(server_frame::Msg::Error(e)) => return Ended::Lost(format!("{}: {}", e.code, e.message)),
                             Some(_) | None => continue,
@@ -427,6 +432,12 @@ impl Connection {
     /// Queues one kill report (sent on the current or next connection).
     pub fn send_kills(&self, entries: Vec<KillEntry>) {
         let _ = self.results.send(Outgoing::Kills(entries));
+    }
+
+    /// Reports the local whitelist (`applied_id`/`error`: the answer to a
+    /// `SetLocalWhitelist`).
+    pub fn send_whitelist(&self, w: LocalWhitelist) {
+        let _ = self.results.send(Outgoing::Whitelist(w));
     }
 
     /// When the current authenticated connection began.

@@ -8,8 +8,8 @@ use std::time::Duration;
 use guardian_core::keys::{KeyPair, PublicKey};
 use guardian_platform::Platform;
 use guardian_proto::v1::{
-    AgentState, CommandEnvelope, CommandResult, LocalReply, LocalRequest, LocalStore, ResultStatus,
-    StoredState,
+    AgentState, CommandEnvelope, CommandResult, LocalReply, LocalRequest, LocalStore,
+    LocalWhitelist, ResultStatus, StoredState,
 };
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
@@ -20,12 +20,14 @@ use crate::engine::{Engine, EngineConfig, EngineMode, Policy};
 use crate::kills::KillLog;
 use crate::listener::{Listener, LocalOptions, LocalService};
 use crate::local;
+use crate::local_whitelist::WhitelistSync;
 use crate::store::{self, SeenIds, StoreError};
 use crate::worker::{WorkerManager, WorkerOptions};
 
-/// Features this agent supports (stage 4 adds them).
-pub const CAPABILITIES: &[&str] = &[];
-/// How often new kill journal entries are sent and `kills.pb` is written.
+/// Features this agent supports (stage 4 adds the commands).
+pub const CAPABILITIES: &[&str] = &[guardian_core::feature::LOCAL_WHITELIST_CAP];
+/// How often new kill journal entries are sent, `kills.pb` is written and
+/// `whitelist.txt` is checked for changes to report.
 const KILLS_EVERY: Duration = Duration::from_secs(5);
 /// The agent's version, sent to the server.
 pub const AGENT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -342,6 +344,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         );
     }
     engine.set_kill_log(Some(kill_log.clone()));
+    let whitelist = Arc::new(WhitelistSync::new(&opts.paths.whitelist()));
     let (tx, mut rx) = mpsc::channel(64);
     let conn = Arc::new(Connection::spawn(
         ConnConfig {
@@ -370,6 +373,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         let conn = conn.clone();
         let paths = opts.paths.clone();
         let kill_log = kill_log.clone();
+        let whitelist = whitelist.clone();
         async move {
             let mut kills_tick = tokio::time::interval(KILLS_EVERY);
             kills_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -381,6 +385,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
                             for report in kill_log.take_unsent() {
                                 conn.send_kills(report);
                             }
+                            report_whitelist(&whitelist, &conn);
                         }
                         save_kills(&kill_log);
                         continue;
@@ -394,6 +399,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
                     conn: &conn,
                     paths: &paths,
                     kill_log: &kill_log,
+                    whitelist: &whitelist,
                 };
                 handle_event(ev, &ctx, &mut seen);
             }
@@ -520,6 +526,45 @@ struct EventCtx<'a> {
     conn: &'a Connection,
     paths: &'a AgentPaths,
     kill_log: &'a KillLog,
+    whitelist: &'a WhitelistSync,
+}
+
+/// Sends the local whitelist if it changed since it was last sent.
+fn report_whitelist(w: &WhitelistSync, conn: &Connection) {
+    if let Some(apps) = w.changed() {
+        conn.send_whitelist(LocalWhitelist {
+            apps,
+            ..Default::default()
+        });
+    }
+}
+
+/// Writes the names a console sent and answers with what the file holds now.
+fn apply_whitelist(
+    set: guardian_proto::v1::SetLocalWhitelist,
+    w: &WhitelistSync,
+    engine: &Engine,
+    conn: &Connection,
+) {
+    let (apps, error) = match w.apply(&set.apps) {
+        Ok(apps) => {
+            tracing::info!(
+                "local whitelist set from the console ({} programs)",
+                apps.len()
+            );
+            engine.reload_whitelist();
+            (apps, String::new())
+        }
+        Err(e) => {
+            tracing::warn!("cannot set the local whitelist: {e}");
+            (w.current(), e)
+        }
+    };
+    conn.send_whitelist(LocalWhitelist {
+        apps,
+        applied_id: set.id,
+        error,
+    });
 }
 
 fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
@@ -530,6 +575,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
         conn,
         paths,
         kill_log,
+        whitelist,
     } = *cx;
     match ev {
         ConnEvent::Online { welcome } => {
@@ -559,6 +605,8 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
             for report in kill_log.take_all() {
                 conn.send_kills(report);
             }
+            whitelist.reset();
+            report_whitelist(whitelist, conn);
             if let Some(st) = welcome.state {
                 // Forced: after a local switch the same version must apply again.
                 apply_state(st, computer_id, live, engine, paths, true);
@@ -588,6 +636,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
             save(paths, &stored);
         }
         ConnEvent::Command(cmd) => answer(&cmd, conn, paths, seen),
+        ConnEvent::SetLocalWhitelist(set) => apply_whitelist(set, whitelist, engine, conn),
         ConnEvent::Offline { .. } => with(live, |l| l.online = false),
         ConnEvent::Revoked => {
             tracing::warn!("revoked: keeping the last policy");

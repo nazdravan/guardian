@@ -57,7 +57,10 @@ async fn reopening_runs_no_new_migrations_and_keeps_data() {
         .fetch_one(&db.read)
         .await
         .unwrap();
-    assert_eq!(m, 2, "0001_init and 0002_kill_log, each run once");
+    assert_eq!(
+        m, 3,
+        "0001_init, 0002_kill_log and 0003_local_whitelist, each run once"
+    );
 }
 
 #[tokio::test]

@@ -30,7 +30,7 @@ Cargo workspace at the repo root (`Cargo.toml`, `crates/*`, `proto/`), Rust edit
 | Crate | What |
 |---|---|
 | `crates/guardian-proto` | `proto/guardian/v1/*.proto` compiled with `protox` in `build.rs` (no `protoc`) |
-| `crates/guardian-core` | policy, local fallback rules, protected processes, kill/allow decision, ed25519 keys, codes, feature registry |
+| `crates/guardian-core` | policy, local fallback rules, protected processes, kill/allow decision, ed25519 keys, codes, feature registry, the local `whitelist.txt` format |
 | `crates/guardian-server` | server library + `guardian-server` binary; feature `testing` = `TestServer`, `SimAgent` |
 | `crates/guardian-client` | TLS with certificate pin, gRPC channel, token interceptor, WebSocket connector |
 | `crates/guardian-local` | local fallback channel: Noise IK over TCP with the ed25519 keys, signed UDP discovery |

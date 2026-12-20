@@ -10,7 +10,8 @@ use guardian_proto::v1::control_client::ControlClient;
 use guardian_proto::v1::{
     ChangePasswordRequest, ComputerIdRequest, CreateEnrollCodeRequest, CreateRoomRequest,
     CreateUserRequest, Empty, EnrollCodeKind, IdRequest, ListKillsRequest, RenameRoomRequest,
-    SetRoomProfileRequest, SetUserRoomsRequest, UpdateComputerRequest, UpdateUserRequest,
+    SetLocalWhitelistRequest, SetRoomProfileRequest, SetUserRoomsRequest, UpdateComputerRequest,
+    UpdateUserRequest,
 };
 
 use super::errors::status_text;
@@ -224,6 +225,28 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
             .await
         {
             Ok(r) => core.emit(Event::Kills(q, r.into_inner().kills)),
+            Err(st) => fail(st),
+        },
+        Action::LoadWhitelist { computer_id } => match AdminClient::new(a)
+            .get_local_whitelist(ComputerIdRequest { id: computer_id })
+            .await
+        {
+            Ok(r) => core.emit(Event::Whitelist(r.into_inner())),
+            Err(st) => fail(st),
+        },
+        Action::SaveWhitelist { computer_id, apps } => match AdminClient::new(a)
+            .set_local_whitelist(SetLocalWhitelistRequest { computer_id, apps })
+            .await
+        {
+            Ok(r) => {
+                let info = r.into_inner();
+                done(if info.online {
+                    "Whitelist sent to the computer".into()
+                } else {
+                    "Whitelist saved; the computer applies it when it connects".into()
+                });
+                core.emit(Event::Whitelist(info));
+            }
             Err(st) => fail(st),
         },
         Action::ChangePassword { old, new } => match AuthClient::new(a)

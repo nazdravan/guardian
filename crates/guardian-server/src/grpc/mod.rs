@@ -12,6 +12,7 @@ use crate::state::AppState;
 pub mod admin;
 mod admin_computers;
 mod admin_users;
+mod admin_whitelist;
 pub mod auth;
 pub mod commands;
 pub mod control;

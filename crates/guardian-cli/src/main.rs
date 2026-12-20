@@ -185,6 +185,20 @@ pub enum ComputerCmd {
     Except { id: u64, profile: String },
     /// Revoke a computer (it must enroll again).
     Revoke { id: u64 },
+    /// Show or change the computer's local whitelist (whitelist.txt; used in
+    /// whitelist mode on top of the profile's list).
+    Whitelist {
+        id: u64,
+        /// Programs to add.
+        #[arg(long, num_args = 1..)]
+        add: Vec<String>,
+        /// Programs to remove.
+        #[arg(long, num_args = 1..)]
+        remove: Vec<String>,
+        /// Replace the whole list (no names = empty it).
+        #[arg(long, num_args = 0.., conflicts_with_all = ["add", "remove"])]
+        set: Option<Vec<String>>,
+    },
 }
 
 /// `code …`

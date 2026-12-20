@@ -563,6 +563,21 @@ impl SimAgent {
             }));
     }
 
+    /// Reports the local whitelist (`applied_id`: the change it answers).
+    pub async fn send_local_whitelist(&mut self, apps: &[&str], applied_id: &str, error: &str) {
+        let _ = self
+            .out
+            .send(sim::Out::Frame(guardian_proto::v1::AgentFrame {
+                msg: Some(guardian_proto::v1::agent_frame::Msg::LocalWhitelist(
+                    guardian_proto::v1::LocalWhitelist {
+                        apps: apps.iter().map(|a| a.to_string()).collect(),
+                        applied_id: applied_id.into(),
+                        error: error.into(),
+                    },
+                )),
+            }));
+    }
+
     /// Stops answering pings (to test the idle timeout).
     pub fn go_silent(&self) {
         let _ = self.out.send(sim::Out::Silence);

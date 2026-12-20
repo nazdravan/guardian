@@ -29,20 +29,23 @@ console all call it).
 | `state.rs` | `AppState` and the hooks `policy_changed`, `trust_changed`, `computer_revoked`, command delivery/results/expiry |
 | `hub.rs` | connected agents (`Hub`), `HubEvent` bus for `Watch`, `build_agent_state`, `build_trust` |
 | `ws.rs` | `/agent/ws`: enrollment, challenge handshake, connection loop |
-| `grpc/` | `Auth`, `Admin` (+ `admin_users`, `admin_computers`), `Control` (+ `commands`), `Watch` |
+| `grpc/` | `Auth`, `Admin` (+ `admin_users`, `admin_computers`, `admin_whitelist`), `Control` (+ `commands`), `Watch` |
 | `tls.rs` | certificate from files or self-signed (rcgen), SHA-256 pin |
 | `net.rs` | one listener: optional TLS (ALPN `h2` + `http/1.1`), hyper-util auto (HTTP/2 for gRPC, HTTP/1.1 upgrade for WebSocket) |
 | `retention.rs` | daily pruning |
 | `testing.rs` | feature `testing`: `TestServer`, `SimAgent` |
 | `main.rs`, `service_windows.rs` | binary, clap options, Windows service |
 
-## Database (`migrations/0001_init.sql`, `0002_kill_log.sql`)
+## Database (`migrations/0001_init.sql`, `0002_kill_log.sql`, `0003_local_whitelist.sql`)
 
 Tables: `users`, `sessions`, `profiles`, `profile_apps`, `rooms`, `user_rooms`, `settings` (single row:
 `default_profile_id`, `retention_days`, `state_version`), `computers`, `consoles`, `enroll_codes`,
 `commands` (payload = encoded `CommandEnvelope`), `command_targets` (status `pending`, `delivered`, `ok`,
 `failed`, `no_user`, `unsupported`, `expired`), `audit_log`, `kill_log` (programs the agents closed:
-`computer_id`, `seq`, `minute`, `name`, `user`, `count`; key `(computer_id, seq)`, deleted with the computer).
+`computer_id`, `seq`, `minute`, `name`, `user`, `count`; key `(computer_id, seq)`, deleted with the computer),
+`local_whitelist` (one row per computer, deleted with it: `apps` as last reported (`NULL` = never),
+`reported_at`, the console's change not applied yet `pending` + `pending_id`, and `error`; lists are names
+joined by `\n`).
 All times are Unix seconds.
 
 IO rules: one writer connection, a 4-connection read-only pool, `journal_mode=WAL`, `synchronous=NORMAL`,
@@ -117,6 +120,13 @@ Every binary message is one protobuf frame (`AgentFrame` / `ServerFrame`), at mo
    `kill_log` (one per `(computer_id, seq)`; a resend replaces the count, so resends never double anything);
    the server answers `KillReportAck{up_to_seq}` (the highest seq in the frame, skipped ones included) only
    after the rows are written. Rows of a computer revoked meanwhile are dropped.
+
+10. `LocalWhitelist{apps, applied_id, error}`: the agent's `whitelist.txt` (after Welcome, when the file changes,
+   and as the answer to `SetLocalWhitelist`). Bad names are skipped, at most 2000 kept, stored as
+   `local_whitelist.apps`. When `applied_id` is the waiting change's id, the change is over (`pending` cleared,
+   `error` stored). `SetLocalWhitelist` (Admin RPC) stores the change with a new UUID and audits it
+   (`SetLocalWhitelist`, `computer:<id>`); the frame `SetLocalWhitelist{id, apps}` is queued at once if the
+   agent is online with the `local.whitelist` capability, and again after every Welcome while it waits.
 
 `AgentState.exception_profile_id` tells the agent it has its own profile (a local room switch must not
 override it), and `Computer.public_key` (Admin and `Watch`) gives consoles the agents' keys for the local

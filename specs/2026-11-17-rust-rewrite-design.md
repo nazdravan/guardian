@@ -155,7 +155,7 @@ trait Feature: Send + Sync {
 - **Profil implicit al școlii**: pentru calculatoarele care nu sunt încă într-o sală. Implicit „Lecție" (alegerea mea: fail-secure, nu „Liber").
 - **Politica efectivă** a unui calculator = excepția lui, altfel profilul activ al sălii, altfel profilul implicit. O calculează `guardian-core` (aceeași funcție pe server, în agent și în consolă).
 - Agentul primește politica efectivă **și toate profilurile** (sunt mici), ca modul local să poată comuta între ele fără server.
-- **`whitelist.txt` local** rămâne, ca supliment pe calculator în modul whitelist: îl generează `guardian-setup` la instalare din procesele care rulează atunci (drivere, utilitare ale calculatorului), editabil local. Lista proceselor de sistem protejate e în `guardian-core` și se aplică în ambele moduri.
+- **`whitelist.txt` local** rămâne, ca supliment pe calculator în modul whitelist: îl generează `guardian-setup` la instalare din procesele care rulează atunci (drivere, utilitare ale calculatorului), editabil local. *Notă 2026-12-19:* agentul îl raportează serverului, iar adminul îl vede și îl editează din consolă (Computers → **Whitelist…**); o modificare pentru un calculator oprit așteaptă pe server până se conectează. Calculatorul rămâne locul unde stă lista (și editările din `guardian-setup` ajung la server). Lista proceselor de sistem protejate e în `guardian-core` și se aplică în ambele moduri.
 
 ### 8.4 Starea vs. comenzile
 

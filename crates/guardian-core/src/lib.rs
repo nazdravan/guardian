@@ -11,3 +11,4 @@ pub mod policy;
 pub mod protected;
 pub mod random;
 pub mod trusted;
+pub mod whitelist;

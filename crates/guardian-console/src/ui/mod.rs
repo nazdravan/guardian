@@ -14,6 +14,7 @@ mod login;
 mod rooms;
 mod setup;
 mod status;
+mod whitelist;
 
 use std::time::{Duration, Instant};
 
@@ -179,6 +180,7 @@ pub struct ConsoleApp<B: Backend> {
     fb: fallback::FallbackUi,
     kills: kills::KillsUi,
     kills_tab: kills::KillsUi,
+    whitelist: whitelist::WhitelistUi,
 }
 
 impl<B: Backend> std::fmt::Debug for ConsoleApp<B> {
@@ -231,6 +233,7 @@ impl<B: Backend> ConsoleApp<B> {
             fb: fallback::FallbackUi::default(),
             kills: kills::KillsUi::default(),
             kills_tab: kills::KillsUi::default(),
+            whitelist: whitelist::WhitelistUi::default(),
         }
     }
 
@@ -269,6 +272,7 @@ impl<B: Backend> ConsoleApp<B> {
             Event::LoggedOut { reason } => {
                 self.kills.close();
                 self.kills_tab.close();
+                self.whitelist.close();
                 self.user = None;
                 self.fleet = Fleet::default();
                 self.logout_reason = reason;
@@ -316,6 +320,7 @@ impl<B: Backend> ConsoleApp<B> {
                 self.kills.set_rows(q, rows.clone());
                 self.kills_tab.set_rows(q, rows);
             }
+            Event::Whitelist(info) => self.whitelist.set_info(info),
         }
     }
 
@@ -612,6 +617,11 @@ impl<B: Backend> ConsoleApp<B> {
         if self.fb.is_active() {
             self.kills.close();
         } else if let Some(a) = self.kills.window(ui.ctx(), &self.fleet) {
+            self.backend.send(a);
+        }
+        if self.fb.is_active() || !self.is_admin() {
+            self.whitelist.close();
+        } else if let Some(a) = self.whitelist.window(ui.ctx()) {
             self.backend.send(a);
         }
         let admin = self

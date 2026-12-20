@@ -339,6 +339,68 @@ impl AppState {
         up_to
     }
 
+    /// Sends the waiting local whitelist change to the computer, if it is
+    /// online and can apply it.
+    pub async fn push_local_whitelist(&self, computer_id: u64) {
+        let can = self
+            .hub
+            .capabilities(computer_id)
+            .is_some_and(|c| c.contains(guardian_core::feature::LOCAL_WHITELIST_CAP));
+        if !can {
+            return;
+        }
+        match crate::db::whitelist::get(&self.db, computer_id).await {
+            Ok(row) => {
+                if let Some((id, apps)) = row.pending {
+                    let f = guardian_proto::v1::ServerFrame {
+                        msg: Some(guardian_proto::v1::server_frame::Msg::SetLocalWhitelist(
+                            guardian_proto::v1::SetLocalWhitelist { id, apps },
+                        )),
+                    };
+                    if !self.hub.send(computer_id, f) {
+                        tracing::warn!("computer {computer_id}: cannot queue the whitelist change");
+                    }
+                }
+            }
+            Err(e) => tracing::error!("computer {computer_id}: reading the whitelist: {e}"),
+        }
+    }
+
+    /// Stores the local whitelist an agent reported (bad names skipped, at most
+    /// [`guardian_core::whitelist::MAX_NAMES`]).
+    pub async fn whitelist_from_agent(
+        &self,
+        computer_id: u64,
+        w: &guardian_proto::v1::LocalWhitelist,
+    ) {
+        let mut apps: Vec<String> = w
+            .apps
+            .iter()
+            .filter_map(|n| guardian_core::policy::AppName::parse(n).ok())
+            .map(|a| a.as_str().to_string())
+            .take(guardian_core::whitelist::MAX_NAMES)
+            .collect();
+        apps.sort();
+        apps.dedup();
+        let applied: String = w.applied_id.chars().take(64).collect();
+        let error = cut(&w.error);
+        if !error.is_empty() {
+            tracing::warn!("computer {computer_id}: whitelist change failed: {error}");
+        }
+        if let Err(e) = crate::db::whitelist::reported(
+            &self.db,
+            computer_id,
+            &apps,
+            &applied,
+            &error,
+            crate::db::now_unix(),
+        )
+        .await
+        {
+            tracing::error!("computer {computer_id}: storing the whitelist: {e}");
+        }
+    }
+
     /// Queues an audit entry for an action through the server.
     pub fn audit(&self, actor: Option<i64>, action: &str, target: String, detail: String) {
         self.batcher.audit(crate::batch::AuditEntry {

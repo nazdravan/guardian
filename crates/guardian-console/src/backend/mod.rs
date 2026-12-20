@@ -13,7 +13,9 @@ use std::time::Duration;
 
 use futures_util::FutureExt;
 use guardian_client::Authed;
-use guardian_proto::v1::{CachedUser, EnrollCode, Kill, Profile, Role, Settings, User, WatchEvent};
+use guardian_proto::v1::{
+    CachedUser, EnrollCode, Kill, LocalWhitelistInfo, Profile, Role, Settings, User, WatchEvent,
+};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tonic::transport::Channel;
@@ -161,6 +163,18 @@ pub enum Action {
     SaveSettings(Settings),
     /// Fetch the programs the agents closed.
     LoadKills(KillsQuery),
+    /// Fetch a computer's local whitelist (admin).
+    LoadWhitelist {
+        /// Computer.
+        computer_id: u64,
+    },
+    /// Replace a computer's local whitelist (admin).
+    SaveWhitelist {
+        /// Computer.
+        computer_id: u64,
+        /// Program names.
+        apps: Vec<String>,
+    },
     /// Change the signed-in user's password.
     ChangePassword {
         /// Current password.
@@ -273,6 +287,8 @@ pub enum Event {
     Code(EnrollCode),
     /// Closed programs for this query, newest first.
     Kills(KillsQuery, Vec<Kill>),
+    /// A computer's local whitelist.
+    Whitelist(LocalWhitelistInfo),
     /// A short confirmation.
     Done(String),
     /// Something failed.

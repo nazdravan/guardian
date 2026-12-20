@@ -13,7 +13,7 @@ worker). Without arguments it opens a window; with a command it works as a comma
 
 | Module | What |
 |---|---|
-| `model` | pure: the architecture to install (`os_arch`), the file layout (`layout`, `WinPath`), `Sysnative` mapping, `netsh` arguments, the local `whitelist.txt` (`Whitelist`, `generated_whitelist`), `Secret` |
+| `model` | pure: the architecture to install (`os_arch`), the file layout (`layout`, `WinPath`), `Sysnative` mapping, `netsh` arguments, the local `whitelist.txt` (`Whitelist` from `guardian_core::whitelist`, `generated_whitelist`), `Secret` |
 | `host` | the `Host` trait (services, child programs, processes, firewall, elevation); `UnsupportedHost` off Windows |
 | `fake` (feature `testing`) | `FakeHost`: a temporary directory for the drives, services and rules in memory, a simulated `guardian-agent.exe` |
 | `winhost` | `WinHost`: `windows-service`, `netsh`, `guardian-platform` (processes, elevation, `AttachConsole`) |
@@ -44,7 +44,7 @@ The architecture comes from `PROCESSOR_ARCHITEW6432`, else `PROCESSOR_ARCHITECTU
 | `update` | yes | stops the service, replaces agent and worker with the bundled ones (old ones kept as `*.old`), starts it; if it does not start within 30 s the service is stopped again (its recovery actions may have restarted it) and the old binaries come back and are started |
 | `uninstall --yes [--purge]` | yes | removes the service, the firewall rule and `Program Files\Guardian`; `--purge` also the data (enrollment, key, whitelist) |
 | `reenroll (--code C \| --code-file F) [--server S] [--cert-sha256 H]` | yes | stops the service, sets `agent.key`, `agent.toml`, `state.pb`, `seen.txt`, `local.pb` aside (`*.bak`), enrolls again and starts the service (§10.3); if the enrollment fails the old identity is put back and the service restarted |
-| `whitelist list` / `add NAME` / `remove NAME` | add/remove | the local whitelist (the agent re-reads it at its next scan) |
+| `whitelist list` / `add NAME` / `remove NAME` | add/remove | the local whitelist (the agent re-reads it at its next scan and reports it to the server; admins can also edit it from the console) |
 | `processes` | no | running program names |
 | `service start` / `stop` / `restart` | yes | the `GuardianAgent` service |
 | `logs [--lines N]`, `version` | no | CLI only |

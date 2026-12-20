@@ -20,7 +20,8 @@ on one handle; `events.rs` — ETW via `ferrisetw`; `session.rs` + `ffi_session.
 `windows/ffi_*.rs`; Linux has none.
 
 `guardian-agent` modules: `config.rs` (`AgentConfig`, `AgentPaths`), `store.rs` (atomic writes, key, state,
-`SeenIds`, local whitelist), `kills.rs` (closed programs), `engine.rs` (enforcement), `conn.rs` (enroll + WebSocket with backoff), `agent.rs`
+`SeenIds`, local whitelist), `local_whitelist.rs` (`WhitelistSync`: reports `whitelist.txt` to the server,
+writes the console's changes), `kills.rs` (closed programs), `engine.rs` (enforcement), `conn.rs` (enroll + WebSocket with backoff), `agent.rs`
 (`run`, `AgentHandle`, state/command rules), `worker.rs` (`WorkerManager`), `local.rs` (local fallback rules,
 switch and journal), `listener.rs` (the local fallback listener), `main.rs`, `service_windows.rs`. Local fallback
 mode is described in [`local-fallback.md`](local-fallback.md).
@@ -111,6 +112,15 @@ keystroke, and helper or child processes of the same program. Only the log line 
   written if it changed (also on shutdown). On every new connection all unacked entries are sent again.
 - `KillReportAck{up_to_seq}` deletes the entries up to that seq. Offline the journal keeps growing; at most 5000
   entries, the oldest dropped first. Names and users are cut to 200 characters.
+
+## Local whitelist from the console (`local_whitelist.rs`)
+
+The agent announces the `local.whitelist` capability. After every Welcome, and every 5 s when the names in
+`whitelist.txt` differ from what was last sent (edits by `guardian-setup` or by hand included), it sends
+`LocalWhitelist{apps}`. `SetLocalWhitelist{id, apps}` replaces the names in the file (atomic write; the leading
+`#` comments are kept, a new file gets a "edited from Guardian Console" header), the engine reloads it at once
+(`Engine::reload_whitelist`) and the agent answers `LocalWhitelist{apps, applied_id: id}`, or with `error` and
+the unchanged names when the file cannot be written. The list counts only in whitelist mode.
 
 ## Worker (`worker.rs`, `guardian-worker`)
 
