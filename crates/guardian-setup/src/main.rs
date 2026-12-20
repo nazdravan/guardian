@@ -84,6 +84,19 @@ fn cli(h: &dyn Host, args: Vec<OsString>) -> ExitCode {
     ExitCode::from(u8::try_from(code).unwrap_or(1))
 }
 
+/// wgpu options that ask for the integrated GPU. egui-wgpu asks for the discrete one by default; a
+/// console has no use for it, and on laptops with a discrete GPU its driver can lose the device
+/// (seen: NVIDIA MX150 + NVK, `VK_ERROR_DEVICE_LOST` and a garbled window). `WGPU_POWER_PREF`
+/// (`low`/`high`/`none`) still overrides.
+fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
+    let mut options = eframe::egui_wgpu::WgpuConfiguration::default();
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_setup {
+        setup.power_preference = eframe::wgpu::PowerPreference::from_env()
+            .unwrap_or(eframe::wgpu::PowerPreference::LowPower);
+    }
+    options
+}
+
 fn window(h: Arc<dyn Host>) -> ExitCode {
     let options = |renderer| eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -91,6 +104,7 @@ fn window(h: Arc<dyn Host>) -> ExitCode {
             .with_inner_size([820.0, 600.0])
             .with_min_inner_size([640.0, 460.0]),
         renderer,
+        wgpu_options: wgpu_options(),
         ..Default::default()
     };
     let run = |renderer| {

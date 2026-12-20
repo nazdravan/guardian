@@ -30,6 +30,35 @@ fn dialog(text: &str) {
         .show();
 }
 
+/// The renderer to try first and the fallback. `GUARDIAN_RENDERER=gl|wgpu` picks the first one; by default
+/// OpenGL on Linux (wgpu on Vulkan garbled the window on a laptop with an NVIDIA GPU under NVK) and wgpu
+/// elsewhere (on Windows it can fall back to WARP on a PC without a GPU driver, where OpenGL does not start).
+fn renderers() -> (eframe::Renderer, eframe::Renderer) {
+    let gl_first = match std::env::var("GUARDIAN_RENDERER") {
+        Ok(v) if v.eq_ignore_ascii_case("gl") => true,
+        Ok(v) if v.eq_ignore_ascii_case("wgpu") => false,
+        _ => cfg!(target_os = "linux"),
+    };
+    if gl_first {
+        (eframe::Renderer::Glow, eframe::Renderer::Wgpu)
+    } else {
+        (eframe::Renderer::Wgpu, eframe::Renderer::Glow)
+    }
+}
+
+/// wgpu options that ask for the integrated GPU. egui-wgpu asks for the discrete one by default; a
+/// console has no use for it, and on laptops with a discrete GPU its driver can lose the device
+/// (seen: NVIDIA MX150 + NVK, `VK_ERROR_DEVICE_LOST` and a garbled window). `WGPU_POWER_PREF`
+/// (`low`/`high`/`none`) still overrides.
+fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
+    let mut options = eframe::egui_wgpu::WgpuConfiguration::default();
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_setup {
+        setup.power_preference = eframe::wgpu::PowerPreference::from_env()
+            .unwrap_or(eframe::wgpu::PowerPreference::LowPower);
+    }
+    options
+}
+
 fn native_options(renderer: eframe::Renderer) -> eframe::NativeOptions {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Guardian Console")
@@ -43,6 +72,7 @@ fn native_options(renderer: eframe::Renderer) -> eframe::NativeOptions {
     eframe::NativeOptions {
         viewport,
         renderer,
+        wgpu_options: wgpu_options(),
         ..Default::default()
     }
 }
@@ -111,18 +141,13 @@ fn main() -> ExitCode {
             ConsoleSettings::default()
         }
     };
-    let force_gl = std::env::var("GUARDIAN_RENDERER").is_ok_and(|v| v.eq_ignore_ascii_case("gl"));
-    let first = if force_gl {
-        eframe::Renderer::Glow
-    } else {
-        eframe::Renderer::Wgpu
-    };
+    let (first, second) = renderers();
     let result = match run(first, settings_path.clone(), settings.clone()) {
-        Err(e) if !force_gl => {
-            tracing::warn!("the wgpu renderer failed ({e}); trying OpenGL");
-            run(eframe::Renderer::Glow, settings_path, settings)
+        Err(e) => {
+            tracing::warn!("the {first} renderer failed ({e}); trying {second}");
+            run(second, settings_path, settings)
         }
-        other => other,
+        ok => ok,
     };
     match result {
         Ok(()) => {

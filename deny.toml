@@ -30,6 +30,8 @@ allow = [
     "Zlib",
     "Unicode-3.0",
     "CDLA-Permissive-2.0",
+    # clipboard-win, error-code: the console's clipboard on Windows (eframe "clipboard").
+    "BSL-1.0",
 ]
 confidence-threshold = 0.9
 # egui's bundled fonts (Ubuntu, Noto, emoji-icon-font): permissive font licenses,

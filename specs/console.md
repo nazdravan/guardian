@@ -103,6 +103,17 @@ shows the server's answer ("You are not allowed to do that."). Confirmations, al
 answer: switching a room to a `free` profile ("All N computers in <room> will run anything. Continue?"),
 deleting a room or profile, revoking a computer, disabling a user, changing the console's mode.
 
+## Rendering and clipboard
+
+- Renderer: OpenGL (`glow`) first on Linux, like furnica (wgpu on Vulkan garbled the window and lost the device
+  on a laptop with an NVIDIA MX150 under NVK, `VK_ERROR_DEVICE_LOST`); wgpu first elsewhere (on Windows it falls
+  back to WARP on a PC without a GPU driver, where OpenGL does not start). The other one is tried when the first
+  fails; `GUARDIAN_RENDERER=gl|wgpu` picks the first. wgpu asks for the **integrated** GPU
+  (`PowerPreference::LowPower`; `WGPU_POWER_PREF=low|high|none` overrides); `guardian-setup` uses the same
+  options (wgpu first, `GUARDIAN_RENDERER=gl` forces OpenGL).
+- eframe is built with its `clipboard` feature (it is off with `default-features = false`); without it copy and
+  paste did nothing in any text field. On GNOME Wayland arboard logs that it falls back to the X11 clipboard.
+
 ## Known limitations
 
 - `Watch` does not send profile edits: another admin's profile changes appear when the Profiles tab is opened
@@ -110,8 +121,7 @@ deleting a room or profile, revoking a computer, disabling a user, changing the 
 - One-shot commands (message, shutdown, …) have no buttons yet, online or in fallback mode: agents report no
   capabilities until stage 4, and each feature brings its own button then.
 - After the server returns the console can take up to 30 s (its reconnect backoff) to leave fallback mode.
-- The window was opened on macOS only (wgpu renderer, embedded server running); it has not been seen on
-  Windows.
+- The window was opened on macOS and on Linux (Fedora, GNOME Wayland); it has not been seen on Windows.
 - The `●` glyph is not in egui's bundled fonts, so the online dot is drawn as a shape.
 
 ## Tests
