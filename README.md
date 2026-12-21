@@ -114,9 +114,11 @@ Windows release binaries are built for `x86_64-pc-windows-msvc` (server, CLI, 64
 | [`specs/console.md`](specs/console.md) | the teacher's console |
 | [`specs/local-fallback.md`](specs/local-fallback.md) | local fallback mode |
 | [`specs/setup.md`](specs/setup.md) | `guardian-setup` on Windows |
+| [`specs/mobile.md`](specs/mobile.md) | the Android app |
 | [`specs/api.md`](specs/api.md) | the gRPC API reference |
 
-Guardian 3.0 does not work with 2.x agents, servers or the Android app; the Android app comes back after 3.0. The
+Guardian 3.0 does not work with 2.x agents, servers or the 2.x Android app. The Android app in `mobile/` is
+rewritten for 3.0 ([`specs/mobile.md`](specs/mobile.md)) and is not in the release archive yet. The
 2.x video walkthrough (in Romanian) is still on [YouTube](https://www.youtube.com/watch?v=CkksD9YpDVw).
 
 ## License

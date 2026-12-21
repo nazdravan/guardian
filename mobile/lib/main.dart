@@ -1,164 +1,66 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'screens/home_screen.dart';
-import 'screens/settings_screen.dart';
-import 'screens/system_screen.dart';
-import 'screens/computers_screen.dart';
-import 'services/settings_service.dart';
+
+import 'screens/connect_screen.dart';
+import 'screens/home_shell.dart';
+import 'state/fleet.dart';
+import 'state/session.dart';
+import 'ui/common.dart';
 
 void main() {
-  runApp(const ProcSentinelApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  final session = Session();
+  final fleet = Fleet(session);
+  session.start();
+  runApp(GuardianApp(session: session, fleet: fleet));
 }
 
-class ProcSentinelApp extends StatelessWidget {
-  const ProcSentinelApp({super.key});
+class GuardianApp extends StatefulWidget {
+  const GuardianApp({super.key, required this.session, required this.fleet});
+
+  final Session session;
+  final Fleet fleet;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Guardian',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2D3748),
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF2D3748),
-          foregroundColor: Colors.white,
-          elevation: 2,
-        ),
-      ),
-      home: const MainNavigation(),
-      debugShowCheckedModeBanner: false,
-    );
-  }
+  State<GuardianApp> createState() => _GuardianAppState();
 }
 
-class MainNavigation extends StatefulWidget {
-  const MainNavigation({super.key});
-
-  @override
-  State<MainNavigation> createState() => _MainNavigationState();
-}
-
-class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObserver {
-  int _currentIndex = 0;
-  final SettingsService _settingsService = SettingsService();
-  bool _powerEnabled = true;
-  bool _isConnected = false;
-  Timer? _statusTimer;
-
-  final List<Widget> _screens = [
-    const HomeScreen(),
-    const SystemScreen(),
-    const ComputersScreen(),
-    const SettingsScreen(),
-  ];
-
+class _GuardianAppState extends State<GuardianApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _settingsService.addListener(_checkStatus);
-    _checkStatus();
-    _statusTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-      _checkStatus();
-    });
   }
 
   @override
   void dispose() {
-    _settingsService.removeListener(_checkStatus);
     WidgetsBinding.instance.removeObserver(this);
-    _statusTimer?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _checkStatus();
-    }
-  }
-
-  Future<void> _checkStatus() async {
-    try {
-      final serverAddress = await _settingsService.getServerAddress();
-      final connected = await _settingsService.testConnection(serverAddress);
-
-      bool power = true;
-      if (connected) {
-        final systems = await _settingsService.getClientData();
-        final powerSystem = systems.firstWhere(
-          (system) => system['name'] == 'power',
-          orElse: () => {'name': 'power', 'status': true},
-        );
-        power = powerSystem['status'] ?? true;
-      }
-
-      if (mounted) {
-        setState(() {
-          _isConnected = connected;
-          _powerEnabled = power;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isConnected = false;
-          _powerEnabled = true;
-        });
-      }
-    }
+    // Back in front: do not wait for the backoff.
+    if (state == AppLifecycleState.resumed) widget.fleet.retryNow();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-          if (index == 1) {
-            _checkStatus();
-          }
-        },
-        items: [
-          BottomNavigationBarItem(
-            icon: Icon(
-              _isConnected ? Icons.security : Icons.cloud_off,
-              color: _currentIndex == 0
-                  ? null
-                  : (_isConnected ? null : Colors.red.shade300),
-            ),
-            label: 'Dashboard',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(
-              Icons.power_settings_new,
-              color: _powerEnabled ? Colors.green : Colors.red,
-            ),
-            label: 'System',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.computer),
-            label: 'Computers',
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.settings),
-            label: 'Settings',
-          ),
-        ],
-        selectedItemColor: const Color(0xFF2D3748),
-        unselectedItemColor: Colors.grey,
+    return AppScope(
+      session: widget.session,
+      fleet: widget.fleet,
+      child: MaterialApp(
+        title: 'Guardian',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        home: ListenableBuilder(
+          listenable: widget.session,
+          builder: (context, _) => switch (widget.session.phase) {
+            Phase.starting => const Scaffold(body: Center(child: CircularProgressIndicator())),
+            Phase.server || Phase.login => const ConnectScreen(),
+            Phase.ready => const HomeShell(),
+          },
+        ),
       ),
     );
   }

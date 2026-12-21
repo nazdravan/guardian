@@ -1,16 +1,15 @@
-# procsentinel_mobile
+# Guardian for Android
 
-A new Flutter project.
+The Guardian 3.0 app for teachers and administrators: rooms and their profile, stopped programs (and allowing
+them), each computer's local whitelist, and for administrators profiles, users, enrollment codes and server
+settings. It talks gRPC over TLS to `guardian-server`, trusting the server's own certificate by its SHA-256
+fingerprint.
 
-## Getting Started
+Details: [`../specs/mobile.md`](../specs/mobile.md).
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+flutter analyze
+flutter test
+bash build.sh        # → ../dist/guardian.apk
+tool/gen-proto.sh    # after a change in ../proto
+```

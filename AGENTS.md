@@ -15,12 +15,13 @@ written in Rust (branch `rust-rewrite`; the 2.x Go code was removed in stage 3c 
   computers, users, enrollment, local fallback mode
 - **Setup** (`guardian-setup`) — Windows installer/diagnostics for the agent, window + command line
 - **CLI** (`guardian-cli`) — the gRPC API for scripts
-- **Mobile** (`mobile/`, Flutter) — the 2.x Android app; it does not work with 3.0 and is not in the release
-  archive until it is rewritten
+- **Mobile** (`mobile/`, Flutter) — the Android app, rewritten for 3.0: the gRPC API over pinned TLS (rooms,
+  profile switch, stopped programs, local whitelist, admin screens); not in the release archive yet
 
 Design: [`specs/2026-11-17-rust-rewrite-design.md`](specs/2026-11-17-rust-rewrite-design.md). Per component:
 [`specs/server.md`](specs/server.md), [`specs/agent.md`](specs/agent.md), [`specs/console.md`](specs/console.md),
-[`specs/local-fallback.md`](specs/local-fallback.md), [`specs/setup.md`](specs/setup.md), API reference
+[`specs/local-fallback.md`](specs/local-fallback.md), [`specs/setup.md`](specs/setup.md),
+[`specs/mobile.md`](specs/mobile.md), API reference
 [`specs/api.md`](specs/api.md). Plans in `specs/plans/`.
 
 ## Workspace
@@ -64,6 +65,21 @@ cargo deny check
 - Scripts: `bash scripts/test-package.sh` (archive layout), `python3 -I scripts/check-workflows.py`,
   `bash scripts/check-no-go.sh --docs`, `bash scripts/check-docs.sh` (links and the landing page's i18n keys).
 
+## Android app (`mobile/`)
+
+Flutter (Dart ≥ 3.9), Material 3. `lib/gen/` is generated from `proto/guardian/v1/{api,common}.proto` by
+`mobile/tool/gen-proto.sh` (`protoc` + `protoc-gen-dart` from `dart pub global activate protoc_plugin`; commit
+the result, never edit it); a proto change needs it rerun. Layers and screens: [`specs/mobile.md`](specs/mobile.md).
+
+```sh
+cd mobile
+flutter analyze                 # no issues allowed
+flutter test                    # rules, every screen on a fake API; live test skipped
+GUARDIAN_TEST_SERVER=127.0.0.1:18443 GUARDIAN_TEST_CODE=<bootstrap code> flutter test test/live_server_test.dart
+GUARDIAN_SCREENSHOTS=/some/dir flutter test test/ui_test.dart   # PNG of every screen
+bash build.sh                   # release APK → dist/guardian.apk
+```
+
 ## Rules
 
 - The `.proto` files are the contract: field numbers never change.
@@ -75,7 +91,7 @@ cargo deny check
 - Dependencies must pass `cargo deny` (no GPL/MPL).
 - System tools (`netsh`, `icacls`, `powershell`, …) are started by absolute path under `%SystemRoot%\System32`.
 - **Update the specs with the code:** after any change, update the matching file in `specs/` (`server.md`,
-  `agent.md`, `console.md`, `local-fallback.md`, `setup.md`, `api.md`) and this `AGENTS.md` (file structure,
+  `agent.md`, `console.md`, `local-fallback.md`, `setup.md`, `mobile.md`, `api.md`) and this `AGENTS.md` (file structure,
   commands, build output paths).
 
 ## Release

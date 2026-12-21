@@ -1,0 +1,84 @@
+# Guardian 3.0 for Android (`mobile/`, Flutter)
+
+The 2.x app (REST to the Go server: one global blacklist/whitelist, a power switch, lock per computer) was
+rewritten for the 3.0 server. It talks the same gRPC API as the console and the CLI ([`api.md`](api.md)) and
+shows what the console shows a teacher or an administrator, on a phone. The UI is in English, like the console.
+It is not in the release archive yet (`scripts/test-package.sh` still refuses `.apk`, and `check-workflows.py`
+still refuses Flutter in the workflows): build it with `mobile/build.sh`.
+
+## Layers (`mobile/lib`)
+
+| Path | What |
+|---|---|
+| `gen/guardian/v1/` | `api.proto` + `common.proto` compiled with `protoc-gen-dart` (`tool/gen-proto.sh`; generated, not edited, excluded from `flutter analyze`) |
+| `api/tls.dart` | `PinnedCredentials`: TLS that trusts **only** the certificate whose SHA-256 (of the DER) is the pin, whatever its chain or name, like `guardian-client`'s `PinVerifier`; `probeCertificate` reads the server's certificate before it is trusted |
+| `api/client.dart` | `GuardianApi`: one `ClientChannel` and the `Auth`, `Admin`, `Control`, `Watch` stubs; the token goes into `authorization: Bearer …` through an interceptor; `describeError` turns gRPC codes into words (a pin mismatch is named) |
+| `logic/rules.dart` | pure rules mirrored from `guardian-core` / `guardian-console`: program names (`[A-Za-z0-9 ._-]`, 3–64, lowercased), `allowPlan` / `profilePlan` (the console's `kills::allow_plan` / `profile_plan`), `ServerAddress` (port 8443 when missing, `http://` refused), pins, the enrollment commands (`connect_info.rs`), login and password rules |
+| `logic/time.dart` | `Period` (last hour, today, last 7 days, everything kept) and local times ("14:05", "Wed 16 Dec 14:05", …) |
+| `state/session.dart` | `Session`: server, pin, token and user in `SharedPreferencesAsync` (app-private storage); `Init`, `Login`, `Logout`, `ChangePassword`, `WhoAmI`; every call goes through `call`, and `UNAUTHENTICATED` sends the user back to sign-in with the reason |
+| `state/fleet.dart` | `Fleet`: rooms, computers and profiles from `Watch.Watch` (snapshot, then changes); reconnects with backoff 1 s → 30 s keeping the last state, and at once when the app comes back to the front; admins reload profiles with `Admin.ListProfiles` (`Watch` does not stream profile edits) |
+| `ui/` | theme (Material 3, green seed, light/dark from the system), shared widgets, the program-list editor |
+| `screens/` | the screens below |
+
+## Connecting
+
+1. **Server address** (`192.168.1.10`, `server:8443`, `https://…`) and an optional **certificate SHA-256**.
+2. The app opens a TLS connection and reads the certificate: with a pin typed, it must match; a certificate
+   trusted by the phone's authorities is used without a pin; otherwise **Trust this server?** shows the
+   fingerprint in groups of four, to compare with "Certificate SHA-256" in the console. Trusting saves it as the
+   pin; from then on any other certificate is refused and the error says the fingerprint changed.
+3. **Sign in** (login, password), or on a brand-new server **Create the administrator** with the bootstrap code
+   from the server log (`Auth.Init`).
+
+The session (7 days on the server) is kept until sign-out. With a saved session the app opens at once with the
+last known user and reconnects in the background; the banner above the tab bar says "Reconnecting… (attempt N).
+Showing the last state." with **Retry**.
+
+## Screens
+
+Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
+
+- **Rooms:** a card per room: "n of m online" with a bar, the active profile (icon and colour by mode) and
+  **Switch** (a sheet of profiles with their mode and program count). A free profile asks "All N computers in
+  <room> will run any program. Continue?" (No is the safe answer). Admins also see "Not in a room", **New room**
+  and **Add computers**. A room opens its page: profile, **Stopped programs**, **Add computers** (admins),
+  rename/delete (admins), computers online first.
+- **Computer:** status, effective profile, **Stopped programs**; admins: **Local whitelist**, room and exception
+  profile (sheets), rename, revoke (confirmed). Details: hostname, OS, agent version, addresses, last seen, id.
+- **Stopped** (`Control.ListKills`, at most 2000 rows): filter chips room / computer / period (today by
+  default), grouped by day, newest first, `×count` when a program was started more than once in a minute;
+  pull to refresh and every 30 s while shown and the app is in front. Tapping a row: **Only <computer>**; for
+  admins **Allow on <computer>** (reads the whitelist, `allowPlan`, `SetLocalWhitelist`; a computer that never
+  reported its list gets an error, not a blind overwrite) and **Allow in profile <profile>** when its profile
+  allows only listed programs (re-read with `ListProfiles` so an edit made meanwhile is kept); for a blocked or
+  free profile the sheet explains why allowing does not apply.
+- **Local whitelist** (admins): what the computer reported and when, the program list (add several at once,
+  remove, search), **Undo changes** / **Save**, "waiting for the computer…" / "offline; it applies when it
+  connects" / "agent too old" and the computer's last error; re-read every 3 s while a change waits, else 30 s.
+  Leaving with unsaved changes asks first.
+- **Computers** (admins): search by name or address, online only, by room.
+- **More:** the account; admins: **Profiles** (mode in words, programs, where each is used; create, edit,
+  delete), **Users** (create; role, a teacher's rooms, enable/disable, reset password), **Add computers** (a
+  room code — 50 uses, 1 day — or one computer — 15 min — and the Windows and Linux commands with Copy, with the
+  pin), **Consoles** (console codes for local fallback mode, revoke), **Server settings** (school default
+  profile, days of history); **Change password**, **Sign out**, **Change server**, the app version.
+
+## Not on the phone
+
+- Local fallback mode (Noise IK to the agents while the server is down) stays in the console.
+- One-shot commands (message, shutdown, …): no button, as in the console, until agents report capabilities.
+
+## Tests (`cd mobile && flutter test`)
+
+- `rules_test.dart` — names, allow plans, addresses, pins, commands, times.
+- `ui_test.dart` — every screen with `fake_api.dart` (the four services answering from memory): sign-in errors,
+  switching a room to a free profile (confirmation), stopped programs for a teacher (no Allow) and an admin
+  (Allow on a computer), the whitelist editor and its save, computers, profiles, users, enrollment commands.
+  `GUARDIAN_SCREENSHOTS=<dir>` also saves each screen as a PNG.
+- `live_server_test.dart` — against a real `guardian-server` (skipped without `GUARDIAN_TEST_SERVER=host:port`;
+  `GUARDIAN_TEST_CODE` = the bootstrap code on a fresh data dir): certificate probe, a wrong pin refused and
+  named, `Init`/`Login`, `Watch` snapshot and a room change, `SetRoomProfile`, `UpdateProfile`, `ListKills`,
+  `GetLocalWhitelist` (`NOT_FOUND`), `CreateEnrollCode`, `Logout`.
+
+`flutter analyze` must report no issues. After a `.proto` change run `tool/gen-proto.sh` (needs `protoc` and
+`protoc-gen-dart`).

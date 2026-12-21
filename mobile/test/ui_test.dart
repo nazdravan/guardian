@@ -1,0 +1,233 @@
+// Every screen rendered with FakeData. With GUARDIAN_SCREENSHOTS=<dir> each
+// screen is also saved as a PNG (real Roboto and Material icons).
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:procsentinel_mobile/api/client.dart';
+import 'package:procsentinel_mobile/main.dart';
+import 'package:procsentinel_mobile/state/fleet.dart';
+import 'package:procsentinel_mobile/state/session.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import 'fake_api.dart';
+
+final _shots = Platform.environment['GUARDIAN_SCREENSHOTS'];
+final _root = GlobalKey();
+
+Future<void> _fonts() async {
+  final flutter = Platform.environment['FLUTTER_ROOT'];
+  if (flutter == null) return;
+  final dir = '$flutter/bin/cache/artifacts/material_fonts';
+  Future<void> load(String family, List<String> files) async {
+    final l = FontLoader(family);
+    for (final f in files) {
+      final file = File('$dir/$f');
+      if (!file.existsSync()) return;
+      l.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
+    }
+    await l.load();
+  }
+
+  await load('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']);
+  await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
+  // No mono font in the Flutter cache: Roboto stands in.
+  await load('monospace', ['Roboto-Regular.ttf']);
+}
+
+Future<void> _shot(WidgetTester tester, String name) async {
+  await tester.pumpAndSettle();
+  final dir = _shots;
+  if (dir == null) return;
+  final b = _root.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  await tester.runAsync(() async {
+    final img = await b.toImage(pixelRatio: 2);
+    final png = await img.toByteData(format: ui.ImageByteFormat.png);
+    File('$dir/$name.png')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(png!.buffer.asUint8List());
+  });
+}
+
+Future<(Session, Fleet, FakeData)> _app(
+  WidgetTester tester, {
+  required bool admin,
+  bool signedIn = true,
+}) async {
+  tester.view.physicalSize = const Size(412 * 2, 870 * 2);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  SharedPreferencesAsyncPlatform.instance = InMemorySharedPreferencesAsync.empty();
+  final prefs = SharedPreferencesAsync();
+  final me = admin
+      ? User(id: Int64(1), login: 'admin', role: Role.ROLE_ADMIN, active: true)
+      : User(
+          id: Int64(2),
+          login: 'prof.ionescu',
+          role: Role.ROLE_TEACHER,
+          active: true,
+          roomIds: [Int64(10)],
+        );
+  final d = FakeData();
+  if (!admin) {
+    d.rooms.removeWhere((r) => r.id != 10);
+    d.computers.removeWhere((c) => c.roomId != 10);
+    d.kills.removeWhere((k) => k.computerId > 200);
+  }
+  await prefs.setString('server', 'https://192.168.1.10:8443');
+  await prefs.setString(
+    'cert_sha256',
+    'e0796b1c4064a8647647d1827f5851f77a58e47b93801d8c92ae42a355f4e84a',
+  );
+  if (signedIn) {
+    await prefs.setString('token', 't');
+    await prefs.setString('login', me.login);
+    await prefs.setInt('user_id', me.id.toInt());
+    await prefs.setInt('role', me.role.value);
+  }
+  final session = Session(prefs: prefs, connect: (a, pin) => fakeApi(a, pin, d, me));
+  final fleet = Fleet(session);
+  await tester.runAsync(() async {
+    await session.start();
+    // The Watch snapshot and WhoAmI arrive on the real event loop.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  });
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _root,
+      child: GuardianApp(session: session, fleet: fleet),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (session, fleet, d);
+}
+
+Future<void> _end(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 1));
+}
+
+void main() {
+  setUpAll(_fonts);
+
+  testWidgets('sign-in screen', (tester) async {
+    await _app(tester, admin: false, signedIn: false);
+    expect(find.text('Sign in'), findsWidgets);
+    expect(find.text('https://192.168.1.10:8443'), findsOneWidget);
+    await _shot(tester, '01-sign-in');
+    await tester.enterText(find.widgetWithText(TextField, 'Login'), 'prof.ionescu');
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'bad');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Wrong login or password.'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'good-password');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rooms'), findsWidgets);
+    await _end(tester);
+  });
+
+  testWidgets('teacher: rooms, switch profile, stopped programs', (tester) async {
+    final (_, _, d) = await _app(tester, admin: false);
+    expect(find.text('Sala 12 · Informatică'), findsOneWidget);
+    expect(find.text('6 of 8 online'), findsOneWidget);
+    expect(find.text('Computers'), findsNothing); // admin tab
+    await _shot(tester, '02-teacher-rooms');
+
+    await tester.tap(find.text('Switch'));
+    await tester.pumpAndSettle();
+    await _shot(tester, '03-switch-profile');
+    await tester.tap(find.text('Liber'));
+    await tester.pumpAndSettle();
+    expect(find.text('Let them run anything?'), findsOneWidget);
+    await tester.tap(find.text('Switch to Liber'));
+    await tester.pumpAndSettle();
+    expect(d.setRoomProfile.single.profileId, Int64(1));
+
+    await tester.tap(find.text('Stopped'));
+    await tester.pumpAndSettle();
+    expect(find.text('steam.exe'), findsWidgets);
+    await _shot(tester, '04-stopped');
+    await tester.tap(find.text('roblox.exe'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Allow on'), findsNothing); // teachers cannot
+    await _end(tester);
+  });
+
+  testWidgets('admin: room, computer, allow, whitelist', (tester) async {
+    final (_, _, d) = await _app(tester, admin: true);
+    await _shot(tester, '05-admin-rooms');
+    await tester.tap(find.text('Sala 12 · Informatică'));
+    await tester.pumpAndSettle();
+    await _shot(tester, '06-room');
+    await tester.tap(find.text('pc-01'));
+    await tester.pumpAndSettle();
+    expect(find.text('Local whitelist'), findsOneWidget);
+    await _shot(tester, '07-computer');
+    await tester.tap(find.text('Local whitelist'));
+    await tester.pumpAndSettle();
+    expect(find.text('scratch.exe'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Add programs'), 'Code.exe, gimp.exe');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await _shot(tester, '08-whitelist');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(d.setWhitelist.single.apps, ['code.exe', 'gimp.exe', 'notepad.exe', 'scratch.exe']);
+    expect(find.textContaining('Waiting for the computer'), findsOneWidget);
+    await _end(tester);
+  });
+
+  testWidgets('admin: allow a stopped program on its computer', (tester) async {
+    final (_, _, d) = await _app(tester, admin: true);
+    await tester.tap(find.text('Stopped'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('firefox.exe'));
+    await tester.pumpAndSettle();
+    expect(find.text('Allow in profile Examen'), findsOneWidget);
+    await _shot(tester, '09-allow');
+    await tester.tap(find.text('Allow on lab-linux'));
+    await tester.pumpAndSettle();
+    expect(d.setWhitelist.single.apps, ['firefox.exe', 'notepad.exe', 'scratch.exe']);
+    await _end(tester);
+  });
+
+  testWidgets('admin: computers, more, profiles, users, enroll', (tester) async {
+    await _app(tester, admin: true);
+    await tester.tap(find.text('Computers'));
+    await tester.pumpAndSettle();
+    expect(find.text('lab-linux'), findsOneWidget);
+    await _shot(tester, '10-computers');
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await _shot(tester, '11-more');
+    await tester.tap(find.text('Profiles'));
+    await tester.pumpAndSettle();
+    await _shot(tester, '12-profiles');
+    await tester.tap(find.text('Examen'));
+    await tester.pumpAndSettle();
+    await _shot(tester, '13-profile-edit');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Users'));
+    await tester.pumpAndSettle();
+    expect(find.text('prof.ionescu'), findsOneWidget);
+    await _shot(tester, '14-users');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add computers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create code'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('--cert-sha256 e0796b1c'), findsOneWidget);
+    await _shot(tester, '15-enroll');
+    await _end(tester);
+  });
+}

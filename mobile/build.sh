@@ -1,16 +1,7 @@
 #!/usr/bin/env bash
+# Release APK → ../dist/guardian.apk (signed with ANDROID_KEYSTORE_* when set, else the debug key).
+set -euo pipefail
+cd "$(dirname "$0")"
 mkdir -p ../dist
-flutter clean
-
 flutter build apk --release
 cp build/app/outputs/flutter-apk/app-release.apk ../dist/guardian.apk
-
-# flutter build web --release
-# cp -r build/web ../bin/web
-
-# flutter build windows --release
-# cp build/windows/runner/Release/procsentinel.exe ../release/guardian.exe
-
-# flutter build linux --release
-# cp build/linux/x64/release/bundle/procsentinel ../release/guardian
-
