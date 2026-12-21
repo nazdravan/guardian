@@ -13,6 +13,7 @@ use guardian_core::enforce::{Os, ProcessInfo};
 use guardian_core::trusted::TrustedRoots;
 use guardian_proto::v1::SystemInfo;
 
+pub mod documents;
 #[cfg(feature = "testing")]
 pub mod fake;
 pub mod ipc;
@@ -115,6 +116,10 @@ pub trait Platform: Send + Sync + 'static {
         exe: &Path,
         args: &[String],
     ) -> Result<u32, PlatformError>;
+    /// The Documents folder of the session's user (it may not exist yet).
+    fn documents_dir(&self, _s: &UserSession) -> Result<std::path::PathBuf, PlatformError> {
+        Err(PlatformError::Unsupported)
+    }
     /// Powers the computer off after `countdown_seconds` (0 = now): schedules
     /// it with the system's `shutdown` and returns.
     fn power_off(&self, _countdown_seconds: u32) -> Result<(), PlatformError> {

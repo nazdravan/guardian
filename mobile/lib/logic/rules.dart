@@ -239,3 +239,39 @@ const shutdownTtlSeconds = 30;
   ),
   _ => (text: 'Unknown', done: true, ok: false),
 };
+
+// ---- Collect works (Control.SendCommand with a CollectWorksCmd) ----
+
+/// How long a collection may wait for computers (they upload with rclone).
+const collectTtlSeconds = 3600;
+
+/// One computer's answer to "Collect works", in words; [done] when it will not
+/// change; [files] uploaded, when known.
+({String text, bool done, bool ok, int files}) collectResult(ComputerResult r) =>
+    switch (r.status) {
+      ResultStatus.RESULT_OK => (
+        text: r.detail.isEmpty ? 'Uploaded' : _cap(r.detail),
+        done: true,
+        ok: true,
+        files: int.tryParse(r.detail.split(' ').first) ?? 0,
+      ),
+      ResultStatus.RESULT_DELIVERED => (text: 'Uploading…', done: false, ok: false, files: 0),
+      ResultStatus.RESULT_PENDING ||
+      ResultStatus.RESULT_EXPIRED => (text: 'Offline, skipped', done: true, ok: false, files: 0),
+      ResultStatus.RESULT_NO_USER => (text: 'Nobody signed in', done: true, ok: false, files: 0),
+      ResultStatus.RESULT_UNSUPPORTED => (
+        text: 'Agent too old: update it',
+        done: true,
+        ok: false,
+        files: 0,
+      ),
+      ResultStatus.RESULT_FAILED => (
+        text: r.detail.isEmpty ? 'Failed' : 'Failed: ${r.detail}',
+        done: true,
+        ok: false,
+        files: 0,
+      ),
+      _ => (text: 'Unknown', done: true, ok: false, files: 0),
+    };
+
+String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

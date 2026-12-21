@@ -51,6 +51,10 @@ message RestartCmd {
   uint32 countdown_seconds = 1;
 }
 
+// Upload the Documents folder of the signed-in user to the works storage
+// (only what is new or changed). Needs WorksStorage from the server.
+message CollectWorksCmd {}
+
 // File commands are added in stage 4 as new variants.
 message Command {
   oneof kind {
@@ -59,6 +63,7 @@ message Command {
     SiteOpenCmd site_open = 3;
     ShutdownCmd shutdown = 4;
     RestartCmd restart = 5;
+    CollectWorksCmd collect_works = 6;
   }
 }
 

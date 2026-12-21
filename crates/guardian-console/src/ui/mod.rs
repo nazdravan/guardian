@@ -91,6 +91,9 @@ struct Admin {
     users: Vec<User>,
     school: Option<Settings>,
     retention: String,
+    works: Option<guardian_proto::v1::WorksStorageInfo>,
+    works_config: String,
+    works_path: String,
     code: Option<EnrollCode>,
     code_room: Option<i64>,
     new_room: String,
@@ -112,6 +115,9 @@ impl Default for Admin {
             users: Vec::new(),
             school: None,
             retention: String::new(),
+            works: None,
+            works_config: String::new(),
+            works_path: String::new(),
             code: None,
             code_room: None,
             new_room: String::new(),
@@ -317,6 +323,11 @@ impl<B: Backend> ConsoleApp<B> {
             Event::Settings(st) => {
                 self.admin.retention = st.retention_days.to_string();
                 self.admin.school = Some(st);
+            }
+            Event::WorksStorage(w) => {
+                self.admin.works_path = w.path.clone();
+                self.admin.works_config.clear();
+                self.admin.works = Some(w);
             }
             Event::Code(c) => self.admin.code = Some(c),
             Event::Kills(q, rows) => {
@@ -642,7 +653,10 @@ impl<B: Backend> ConsoleApp<B> {
                             match tab {
                                 Tab::Profiles => self.backend.send(Action::LoadProfiles),
                                 Tab::Users => self.backend.send(Action::LoadUsers),
-                                Tab::Settings => self.backend.send(Action::LoadSettings),
+                                Tab::Settings => {
+                                    self.backend.send(Action::LoadSettings);
+                                    self.backend.send(Action::LoadWorksStorage);
+                                }
                                 _ => {}
                             }
                         }
@@ -672,6 +686,9 @@ impl<B: Backend> ConsoleApp<B> {
                     }
                     if let Some(c) = picked.shutdown {
                         self.pending_shutdown = Some((c, false));
+                    }
+                    if let Some((room_id, name)) = picked.collect {
+                        self.backend.send(Action::CollectWorks { room_id, name });
                     }
                     if let Some(room_id) = picked.let_start {
                         self.backend.send(Action::SetRoomPower {

@@ -339,6 +339,57 @@ impl AppState {
         up_to
     }
 
+    /// Sends the works storage (remote + this computer's folder) to the
+    /// computer, if it is online and can collect works.
+    pub async fn push_works_storage(&self, computer_id: u64) {
+        let can = self
+            .hub
+            .capabilities(computer_id)
+            .is_some_and(|c| c.contains(guardian_core::feature::FILES_COLLECT.name));
+        if !can {
+            return;
+        }
+        let frame = async {
+            let (config, path) = crate::db::settings::works(&self.db).await?;
+            let row = crate::db::computers::get(&self.db, computer_id).await?;
+            let name = row
+                .map(|r| {
+                    if r.name.is_empty() {
+                        r.hostname
+                    } else {
+                        r.name
+                    }
+                })
+                .unwrap_or_default();
+            Ok::<_, crate::db::DbError>(guardian_proto::v1::WorksStorage {
+                folder: if config.is_empty() {
+                    String::new()
+                } else {
+                    guardian_core::works::computer_folder(&path, &name)
+                },
+                config,
+            })
+        };
+        match frame.await {
+            Ok(w) => {
+                let f = guardian_proto::v1::ServerFrame {
+                    msg: Some(guardian_proto::v1::server_frame::Msg::WorksStorage(w)),
+                };
+                if !self.hub.send(computer_id, f) {
+                    tracing::warn!("computer {computer_id}: cannot queue the works storage");
+                }
+            }
+            Err(e) => tracing::error!("computer {computer_id}: reading the works storage: {e}"),
+        }
+    }
+
+    /// [`Self::push_works_storage`] to every connected computer.
+    pub async fn push_works_storage_all(&self) {
+        for id in self.hub.online_ids() {
+            self.push_works_storage(id).await;
+        }
+    }
+
     /// Sends the waiting local whitelist change to the computer, if it is
     /// online and can apply it.
     pub async fn push_local_whitelist(&self, computer_id: u64) {

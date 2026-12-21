@@ -35,6 +35,7 @@ fn opts(paths: &AgentPaths, f: &Arc<FakePlatform>) -> AgentOptions {
         worker: None,
         offline_after: guardian_core::local::OFFLINE_AFTER,
         local: None,
+        rclone: None,
     }
 }
 
@@ -770,5 +771,142 @@ async fn a_room_let_start_again_stays_on() {
     assert!(until(Duration::from_secs(2), || h.status().state_version > 0).await);
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(f.power_offs().is_empty());
+    h.shutdown().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn collect_works_uploads_the_documents_with_rclone() {
+    use guardian_platform::UserSession;
+    use guardian_proto::v1::control_client::ControlClient;
+    use guardian_proto::v1::{
+        CollectWorksCmd, GetCommandRequest, SendCommandRequest, SetWorksStorageRequest,
+        send_command_request,
+    };
+    use std::os::unix::fs::PermissionsExt;
+    let (s, t, d, paths, f, id) = setup().await;
+    // A fake rclone: records its arguments and remote, reports two copies.
+    let log = d.path().join("rclone.args");
+    let rclone = d.path().join("rclone");
+    std::fs::write(
+        &rclone,
+        format!(
+            "#!/bin/sh\necho \"$@\" > {log}\necho \"$RCLONE_CONFIG_GUARDIANWORKS_TYPE $RCLONE_CONFIG_GUARDIANWORKS_TOKEN\" >> {log}\n\
+             echo '{{\"level\":\"info\",\"msg\":\"Copied (new)\",\"object\":\"a.odt\"}}' >&2\n\
+             echo '{{\"level\":\"info\",\"msg\":\"Copied (new)\",\"object\":\"b.py\"}}' >&2\n",
+            log = log.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&rclone, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let docs = d.path().join("Documents");
+    std::fs::create_dir_all(&docs).unwrap();
+    f.set_documents(Some(docs.clone()));
+    f.set_session(Some(UserSession {
+        id: "2".into(),
+        user: "elev".into(),
+        uid: Some(1001),
+        env: vec![],
+    }));
+    let mut o = opts(&paths, &f);
+    o.rclone = Some(rclone);
+    let h = run(o).await.unwrap();
+    online(&h).await;
+    let mut a = AdminClient::new(s.grpc().await);
+    let room = a
+        .list_computers(req(&t, Empty {}))
+        .await
+        .unwrap()
+        .into_inner()
+        .computers
+        .into_iter()
+        .find(|c| c.id == id)
+        .unwrap()
+        .room_id;
+    let mut c = ControlClient::new(s.grpc().await);
+    let send = || SendCommandRequest {
+        target: Some(send_command_request::Target::RoomId(room)),
+        command: Some(Command {
+            kind: Some(command::Kind::CollectWorks(CollectWorksCmd {})),
+        }),
+        ttl_seconds: 3600,
+    };
+    // Not set up yet.
+    let err = c.send_command(req(&t, send())).await.unwrap_err();
+    assert_eq!(err.code(), tonic::Code::FailedPrecondition);
+    let info = a
+        .set_works_storage(req(
+            &t,
+            SetWorksStorageRequest {
+                config: "[gdrive]\ntype = drive\ntoken = {\"t\":1}\n".into(),
+                path: "/Lucrari/".into(),
+                clear: false,
+            },
+        ))
+        .await
+        .unwrap()
+        .into_inner();
+    assert!(info.configured);
+    assert_eq!(
+        (info.remote_type.as_str(), info.path.as_str()),
+        ("drive", "Lucrari")
+    );
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let wait = |c: &mut ControlClient<_>, cmd_id: String| {
+        let mut c = c.clone();
+        let t = t.clone();
+        async move {
+            let end = Instant::now() + Duration::from_secs(5);
+            loop {
+                let st = c
+                    .get_command(req(
+                        &t,
+                        GetCommandRequest {
+                            command_id: cmd_id.clone(),
+                        },
+                    ))
+                    .await
+                    .unwrap()
+                    .into_inner();
+                let r = st.results[0].clone();
+                if r.status() != ResultStatus::ResultDelivered || Instant::now() > end {
+                    return r;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        }
+    };
+    let cmd_id = c
+        .send_command(req(&t, send()))
+        .await
+        .unwrap()
+        .into_inner()
+        .command_id;
+    let r = wait(&mut c, cmd_id).await;
+    assert_eq!(
+        (r.status(), r.detail.as_str()),
+        (ResultStatus::ResultOk, "2 files uploaded")
+    );
+    let args = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        args.starts_with(&format!(
+            "copy {} guardianworks:Lucrari/fake-pc ",
+            docs.display()
+        )),
+        "{args}"
+    );
+    assert!(args.contains("drive {\"t\":1}"), "{args}");
+    assert!(!paths.data.join("rclone-works.conf").exists());
+
+    // Nobody signed in.
+    f.set_session(None);
+    let cmd_id = c
+        .send_command(req(&t, send()))
+        .await
+        .unwrap()
+        .into_inner()
+        .command_id;
+    let r = wait(&mut c, cmd_id).await;
+    assert_eq!(r.status(), ResultStatus::ResultNoUser);
     h.shutdown().await;
 }

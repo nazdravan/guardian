@@ -80,6 +80,8 @@ pub enum ConnEvent {
     KillReportAck(u64),
     /// A console replaced the local whitelist.
     SetLocalWhitelist(SetLocalWhitelist),
+    /// Where "Collect works" uploads (kept in memory only).
+    WorksStorage(guardian_proto::v1::WorksStorage),
 }
 
 /// Where and how to connect.
@@ -314,6 +316,7 @@ async fn session(
                             Some(server_frame::Msg::LocalAuditAck(a)) => ConnEvent::LocalAuditAck(a.up_to_seq),
                             Some(server_frame::Msg::KillReportAck(a)) => ConnEvent::KillReportAck(a.up_to_seq),
                             Some(server_frame::Msg::SetLocalWhitelist(w)) => ConnEvent::SetLocalWhitelist(w),
+                            Some(server_frame::Msg::WorksStorage(w)) => ConnEvent::WorksStorage(w),
                             Some(server_frame::Msg::Error(e)) if e.code == "revoked" => return Ended::Revoked,
                             Some(server_frame::Msg::Error(e)) => return Ended::Lost(format!("{}: {}", e.code, e.message)),
                             Some(_) | None => continue,

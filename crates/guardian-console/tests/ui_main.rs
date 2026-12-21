@@ -320,3 +320,14 @@ fn a_kept_off_room_can_be_let_start() {
         }
     )));
 }
+
+#[test]
+fn collect_works_is_sent_for_the_room() {
+    let (mut h, fake) = signed_in(Role::Teacher);
+    h.get_by_label("Collect works").click();
+    h.run();
+    assert!(fake.sent().iter().any(|a| matches!(
+        a,
+        Action::CollectWorks { room_id: 10, name } if name == "Sala 1"
+    )));
+}

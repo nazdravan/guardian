@@ -200,6 +200,27 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('teacher: collect the works of a room', (tester) async {
+    final (_, _, d) = await _app(tester, admin: false);
+    await tester.tap(find.text('Sala 12 · Informatică'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Collect works'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    final sent = d.commands.single;
+    expect(sent.roomId, Int64(10));
+    expect(sent.command.hasCollectWorks(), isTrue);
+    expect(sent.ttlSeconds, 3600);
+    expect(find.text('5 of 8 uploaded (15 files).'), findsOneWidget);
+    expect(find.text('3 files uploaded'), findsNWidgets(5));
+    expect(find.text('Nobody signed in'), findsOneWidget);
+    expect(find.text('Offline, skipped'), findsNWidgets(2));
+    await _shot(tester, '19-collect');
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await _end(tester);
+  });
+
   testWidgets('admin: room, computer, allow, whitelist', (tester) async {
     final (_, _, d) = await _app(tester, admin: true);
     await _shot(tester, '05-admin-rooms');

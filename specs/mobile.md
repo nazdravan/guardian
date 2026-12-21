@@ -55,6 +55,11 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
   <room>" re-reads `GetCommand` every second (at most 20 s, until no computer is "Sent…") and lists each
   computer: Shutting down / Sent… / Offline, skipped / Agent too old: update it / Failed: <reason>
   (`shutdownResult`), with "n of m shutting down."
+- **Collect works** (room page, rooms with computers): `SendCommand{room_id, collect_works, ttl_seconds: 3600}`;
+  an unset storage shows the server's error. "Works of <room>" re-reads `GetCommand` every 2 s while open (until
+  no computer is "Uploading…", at most an hour) with a progress bar, "n of m uploaded (N files)." and each
+  computer: "12 files uploaded" / "Nothing new to upload" / Uploading… / Offline, skipped / Nobody signed in /
+  Agent too old: update it / Failed: <reason> (`collectResult`). The storage itself is set in the console.
 - **Kept off** (`Room.power_off`): the room card shows a "Kept off" chip and the room page a red banner "Kept off:
   a computer started here shuts down as soon as it reaches the server." with **Let them start**
   (`SetRoomPower{power_off: false}`). The state lives only on the server: a computer without the server runs.
@@ -90,7 +95,7 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
 - `ui_test.dart` — every screen with `fake_api.dart` (the four services answering from memory): sign-in errors,
   switching a room to a free profile (confirmation), stopped programs for a teacher (no Allow) and an admin
   (Allow on a computer), the whitelist editor and its save, a teacher shutting a room down (cancel, keep off,
-  each computer's answer, let them start), computers, profiles, users, enrollment commands.
+  each computer's answer, let them start), collecting a room's works, computers, profiles, users, enrollment commands.
   `GUARDIAN_SCREENSHOTS=<dir>` also saves each screen as a PNG.
 - `live_server_test.dart` — against a real `guardian-server` (skipped without `GUARDIAN_TEST_SERVER=host:port`;
   `GUARDIAN_TEST_CODE` = the bootstrap code on a fresh data dir): certificate probe, a wrong pin refused and

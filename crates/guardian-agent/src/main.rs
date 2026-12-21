@@ -154,6 +154,7 @@ pub async fn run_until(
         worker: worker_options(),
         offline_after: guardian_core::local::OFFLINE_AFTER,
         local,
+        rclone: None,
     })
     .await?;
     ready();

@@ -2067,6 +2067,170 @@ class SetLocalWhitelistRequest extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get apps => $_getList(1);
 }
 
+class SetWorksStorageRequest extends $pb.GeneratedMessage {
+  factory SetWorksStorageRequest({
+    $core.String? config,
+    $core.String? path,
+    $core.bool? clear_3,
+  }) {
+    final result = SetWorksStorageRequest._();
+    if (config != null) result.config = config;
+    if (path != null) result.path = path;
+    if (clear_3 != null) result.clear_3 = clear_3;
+    return result;
+  }
+
+  SetWorksStorageRequest._();
+
+  factory SetWorksStorageRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetWorksStorageRequest()..mergeFromBuffer(data, registry);
+  factory SetWorksStorageRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetWorksStorageRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetWorksStorageRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'guardian.v1'),
+      createEmptyInstance: SetWorksStorageRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'config')
+    ..aOS(2, _omitFieldNames ? '' : 'path')
+    ..aOB(3, _omitFieldNames ? '' : 'clear')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetWorksStorageRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetWorksStorageRequest copyWith(void Function(SetWorksStorageRequest) updates) =>
+      super.copyWith((message) => updates(message as SetWorksStorageRequest))
+          as SetWorksStorageRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetWorksStorageRequest() / SetWorksStorageRequest.new instead')
+  static SetWorksStorageRequest create() => SetWorksStorageRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetWorksStorageRequest._();
+  @$core.override
+  SetWorksStorageRequest createEmptyInstance() => SetWorksStorageRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetWorksStorageRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetWorksStorageRequest>(
+          SetWorksStorageRequest.$_createMessage);
+  static SetWorksStorageRequest? _defaultInstance;
+
+  /// rclone remote: "key = value" lines, e.g. `type = drive` and `token = {...}`
+  /// (a `[name]` line and comments are ignored). Empty = keep the stored one.
+  @$pb.TagNumber(1)
+  $core.String get config => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set config($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasConfig() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearConfig() => $_clearField(1);
+
+  /// Folder on the remote; each computer uploads to "<path>/<computer name>".
+  @$pb.TagNumber(2)
+  $core.String get path => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set path($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPath() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPath() => $_clearField(2);
+
+  /// Forget the remote (config and path are ignored).
+  @$pb.TagNumber(3)
+  $core.bool get clear_3 => $_getBF(2);
+  @$pb.TagNumber(3)
+  set clear_3($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasClear_3() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearClear_3() => $_clearField(3);
+}
+
+class WorksStorageInfo extends $pb.GeneratedMessage {
+  factory WorksStorageInfo({
+    $core.bool? configured,
+    $core.String? remoteType,
+    $core.String? path,
+  }) {
+    final result = WorksStorageInfo._();
+    if (configured != null) result.configured = configured;
+    if (remoteType != null) result.remoteType = remoteType;
+    if (path != null) result.path = path;
+    return result;
+  }
+
+  WorksStorageInfo._();
+
+  factory WorksStorageInfo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WorksStorageInfo()..mergeFromBuffer(data, registry);
+  factory WorksStorageInfo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WorksStorageInfo()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'WorksStorageInfo',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'guardian.v1'),
+      createEmptyInstance: WorksStorageInfo.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'configured')
+    ..aOS(2, _omitFieldNames ? '' : 'remoteType')
+    ..aOS(3, _omitFieldNames ? '' : 'path')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WorksStorageInfo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WorksStorageInfo copyWith(void Function(WorksStorageInfo) updates) =>
+      super.copyWith((message) => updates(message as WorksStorageInfo)) as WorksStorageInfo;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use WorksStorageInfo() / WorksStorageInfo.new instead')
+  static WorksStorageInfo create() => WorksStorageInfo._();
+  static $pb.GeneratedMessage $_createMessage() => WorksStorageInfo._();
+  @$core.override
+  WorksStorageInfo createEmptyInstance() => WorksStorageInfo._();
+  @$core.pragma('dart2js:noInline')
+  static WorksStorageInfo getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WorksStorageInfo>(WorksStorageInfo.$_createMessage);
+  static WorksStorageInfo? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get configured => $_getBF(0);
+  @$pb.TagNumber(1)
+  set configured($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasConfigured() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearConfigured() => $_clearField(1);
+
+  /// The remote's `type` (drive, dropbox, webdav, …); empty when not configured.
+  @$pb.TagNumber(2)
+  $core.String get remoteType => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set remoteType($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRemoteType() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRemoteType() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get path => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set path($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPath() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPath() => $_clearField(3);
+}
+
 class LocalWhitelistInfo extends $pb.GeneratedMessage {
   factory LocalWhitelistInfo({
     $fixnum.Int64? computerId,

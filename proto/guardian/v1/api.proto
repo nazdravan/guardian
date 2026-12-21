@@ -120,6 +120,9 @@ service Admin {
   rpc GetLocalWhitelist(ComputerIdRequest) returns (LocalWhitelistInfo);
   // Replaces it: sent now if the computer is online, else when it connects.
   rpc SetLocalWhitelist(SetLocalWhitelistRequest) returns (LocalWhitelistInfo);
+  // Where "Collect works" uploads (an rclone remote); the secret is never returned.
+  rpc GetWorksStorage(Empty) returns (WorksStorageInfo);
+  rpc SetWorksStorage(SetWorksStorageRequest) returns (WorksStorageInfo);
 }
 
 message UserList {
@@ -219,6 +222,23 @@ message SetLocalWhitelistRequest {
   // Program names (3-64 characters of letters, digits, space, '.', '_', '-'),
   // at most 2000; sorted and lowercased by the server.
   repeated string apps = 2;
+}
+
+message SetWorksStorageRequest {
+  // rclone remote: "key = value" lines, e.g. `type = drive` and `token = {...}`
+  // (a `[name]` line and comments are ignored). Empty = keep the stored one.
+  string config = 1;
+  // Folder on the remote; each computer uploads to "<path>/<computer name>".
+  string path = 2;
+  // Forget the remote (config and path are ignored).
+  bool clear = 3;
+}
+
+message WorksStorageInfo {
+  bool configured = 1;
+  // The remote's `type` (drive, dropbox, webdav, …); empty when not configured.
+  string remote_type = 2;
+  string path = 3;
 }
 
 message LocalWhitelistInfo {

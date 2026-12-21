@@ -206,8 +206,13 @@ class _Control extends ControlClient {
               status: !c.online
                   ? ResultStatus.RESULT_PENDING
                   : c.name == 'pc-02'
-                  ? ResultStatus.RESULT_UNSUPPORTED
+                  ? (sent.command.hasCollectWorks()
+                        ? ResultStatus.RESULT_NO_USER
+                        : ResultStatus.RESULT_UNSUPPORTED)
                   : ResultStatus.RESULT_OK,
+              detail: sent.command.hasCollectWorks() && c.online && c.name != 'pc-02'
+                  ? '3 files uploaded'
+                  : '',
             ),
         ],
       ),

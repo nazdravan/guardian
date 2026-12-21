@@ -55,7 +55,7 @@ service only). Every state write is temp file + `sync_all` + `rename`.
    current one is the default, version 0); it is then saved and the engine rescans at once.
 5. `Welcome` and trust updates replace the saved consoles/users.
 6. Commands are deduplicated by id (`SeenIds`, 1000, saved before the command runs, so a shutdown never runs
-   again after the reboot). The agent announces `capabilities = ["local.whitelist", "power.shutdown"]`;
+   again after the reboot). The agent announces `capabilities = ["local.whitelist", "power.shutdown", "files.collect"]`;
    each new command id gets exactly one `CommandResult` (`run_command`):
    - `shutdown{countdown_seconds}` → `Platform::power_off` (countdown capped at 3600): `ok` "shutting down in
      N s" once the system's `shutdown` accepted it, `failed` with its error otherwise. Windows:
@@ -65,6 +65,7 @@ service only). Every state write is temp file + `sync_all` + `rename`.
      command line is built by `guardian_platform::power::shutdown_command`.
    - a command whose `expires_at_unix` has passed (clock skew, a late resend) → `failed` "expired before it
      arrived", nothing runs;
+   - `collect_works` → see "Collect works" below (the result comes when the upload ends);
    - every other command (message, program start, site, restart) → `unsupported`.
    The local fallback channel still runs no commands: it answers `unsupported` and its `Status` reports
    `LOCAL_CAPABILITIES = ["local.whitelist"]`.
@@ -131,6 +132,26 @@ keystroke, and helper or child processes of the same program. Only the log line 
   written if it changed (also on shutdown). On every new connection all unacked entries are sent again.
 - `KillReportAck{up_to_seq}` deletes the entries up to that seq. Offline the journal keeps growing; at most 5000
   entries, the oldest dropped first. Names and users are cut to 200 characters.
+
+## Collect works (`works.rs`)
+
+The agent announces `files.collect`. `WorksStorage{config, folder}` from the server is kept **in memory only**
+(`WorksCtx`); a new one replaces it. `CollectWorksCmd` (deduped and expiry-checked like every command) runs in
+a background task, one at a time ("a collection is already running" otherwise):
+
+1. No storage → `failed` "the works storage is not set up on the server"; no rclone → `failed` "rclone is not
+   installed next to the agent" (`find_rclone`: next to `guardian-agent`, then on Linux `/usr/bin`,
+   `/usr/local/bin`, `/snap/bin`; `AgentOptions.rclone` overrides it in tests).
+2. The signed-in user (`Platform::active_session`; none → `no_user` "nobody is signed in") and their Documents
+   folder (`Platform::documents_dir`; Linux: `XDG_DOCUMENTS_DIR` from `~/.config/user-dirs.dirs` or
+   `~/.configtde/user-dirs.dirs`, else `~/Documents`; Windows: not yet, it answers `failed`). A missing folder →
+   `ok` "nothing to upload: no folder …".
+3. `rclone copy <Documents> guardianworks:<folder> --config <data>/rclone-works.conf --use-json-log --log-level
+   INFO --stats 0 --retries 2 --low-level-retries 5`, the remote given as `RCLONE_CONFIG_GUARDIANWORKS_<KEY>`
+   environment variables (`guardian_core::works::rclone_env`); the config file only catches a refreshed token
+   and is deleted afterwards. Only new or changed files are uploaded; nothing is deleted on either side.
+4. The JSON log on stderr is summarised (`LogSummary`: "Copied…" lines, the last error): `ok` "N files
+   uploaded" / "nothing new to upload", or `failed` with the last error; stopped after 50 min.
 
 ## Local whitelist from the console (`local_whitelist.rs`)
 

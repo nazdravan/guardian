@@ -301,6 +301,8 @@ pub enum SendWhat {
         #[arg(long, default_value_t = 0)]
         countdown: u32,
     },
+    /// Upload the Documents of the signed-in users to the works storage.
+    CollectWorks,
 }
 
 /// `command …`
@@ -322,6 +324,20 @@ pub enum SettingsCmd {
         #[arg(long)]
         retention_days: Option<u32>,
     },
+    /// Show the works storage ("Collect works"); the secret is never shown.
+    Works,
+    /// Set the works storage: an rclone remote ("key = value" lines, e.g. the
+    /// output of `rclone config show NAME`) and the folder on it.
+    WorksSet {
+        /// File with the remote (`-` = stdin); without it the stored one is kept.
+        #[arg(long)]
+        config_file: Option<std::path::PathBuf>,
+        /// Folder on the remote; each computer uploads to FOLDER/<computer name>.
+        #[arg(long)]
+        path: String,
+    },
+    /// Forget the works storage.
+    WorksClear,
 }
 
 /// Writes one line to stdout. A reader that went away (broken pipe) ends the

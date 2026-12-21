@@ -36,8 +36,10 @@ console all call it).
 | `testing.rs` | feature `testing`: `TestServer`, `SimAgent` |
 | `main.rs`, `service_windows.rs` | binary, clap options, Windows service |
 
-## Database (`migrations/0001_init.sql`, `0002_kill_log.sql`, `0003_local_whitelist.sql`, `0004_room_power.sql`)
+## Database (`migrations/0001_init.sql` … `0005_works_storage.sql`)
 
+`settings` also holds the works storage (`works_config`: the rclone remote with its secret, never returned by
+the API; `works_path`, default `Guardian`).
 Tables: `users`, `sessions`, `profiles`, `profile_apps`, `rooms` (with `power_off`: the room is kept off, sent
 as `AgentState.power_off`; changing it bumps `state_version`), `user_rooms`, `settings` (single row:
 `default_profile_id`, `retention_days`, `state_version`), `computers`, `consoles`, `enroll_codes`,
@@ -129,6 +131,10 @@ Every binary message is one protobuf frame (`AgentFrame` / `ServerFrame`), at mo
    (`SetLocalWhitelist`, `computer:<id>`); the frame `SetLocalWhitelist{id, apps}` is queued at once if the
    agent is online with the `local.whitelist` capability, and again after every Welcome while it waits.
 
+11. `WorksStorage{config, folder}` (`AppState::push_works_storage`): to agents with `files.collect`, after every
+   Welcome, to all of them on `SetWorksStorage`, and to one computer when it is renamed. `folder` =
+   `guardian_core::works::computer_folder(works_path, name or hostname)`; `config` empty = not set up.
+
 `AgentState.exception_profile_id` tells the agent it has its own profile (a local room switch must not
 override it), and `Computer.public_key` (Admin and `Watch`) gives consoles the agents' keys for the local
 channel. See [`local-fallback.md`](local-fallback.md).
@@ -142,7 +148,8 @@ The list of peer computers in `Welcome` (spec §9.4) is not sent: nothing consum
 600 s, max 86400 s. Per target: online with the feature → sent (`delivered`); online without it →
 `unsupported`; offline → `pending` (re-checked right after the rows are written, in case the agent
 connected meanwhile). Every 10 s unfinished targets of expired commands become `expired`; an
-agent that comes back later does not get them.
+agent that comes back later does not get them. `collect_works` needs the works storage set up
+(`FAILED_PRECONDITION` otherwise).
 
 ## Watch
 

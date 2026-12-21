@@ -29,6 +29,7 @@ use crate::worker::{WorkerManager, WorkerOptions};
 pub const CAPABILITIES: &[&str] = &[
     guardian_core::feature::LOCAL_WHITELIST_CAP,
     guardian_core::feature::POWER_SHUTDOWN.name,
+    guardian_core::feature::FILES_COLLECT.name,
 ];
 /// What the local fallback channel reports: it runs no commands yet.
 pub const LOCAL_CAPABILITIES: &[&str] = &[guardian_core::feature::LOCAL_WHITELIST_CAP];
@@ -73,6 +74,9 @@ pub struct AgentOptions {
     pub offline_after: Duration,
     /// The local fallback listener (`None` = off).
     pub local: Option<LocalOptions>,
+    /// rclone for "Collect works" (`None` = next to the agent, then the usual
+    /// bins; see [`crate::works::find_rclone`]).
+    pub rclone: Option<std::path::PathBuf>,
 }
 
 impl std::fmt::Debug for AgentOptions {
@@ -383,6 +387,11 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
     let (stop, mut stop_rx) = watch::channel(false);
     let mut seen = SeenIds::load(&opts.paths.seen());
     let powering_off = Arc::new(AtomicBool::new(false));
+    let works = Arc::new(WorksCtx {
+        storage: Mutex::new(None),
+        busy: AtomicBool::new(false),
+        rclone: opts.rclone.clone(),
+    });
     let task = tokio::spawn({
         let live = live.clone();
         let engine = engine.clone();
@@ -392,6 +401,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         let whitelist = whitelist.clone();
         let platform = opts.platform.clone();
         let powering_off = powering_off.clone();
+        let works = works.clone();
         async move {
             let mut kills_tick = tokio::time::interval(KILLS_EVERY);
             kills_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -418,8 +428,9 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
                     paths: &paths,
                     kill_log: &kill_log,
                     whitelist: &whitelist,
-                    platform: platform.as_ref(),
+                    platform: &platform,
                     powering_off: &powering_off,
+                    works: &works,
                 };
                 handle_event(ev, &ctx, &mut seen);
             }
@@ -529,7 +540,7 @@ fn unix_now() -> i64 {
 }
 
 /// Powers off now unless that was already done.
-fn power_off_now(platform: &dyn Platform, powering_off: &AtomicBool, why: &str) {
+fn power_off_now(platform: &Arc<dyn Platform>, powering_off: &AtomicBool, why: &str) {
     if powering_off.load(Ordering::SeqCst) {
         return;
     }
@@ -559,6 +570,14 @@ fn answer(cmd: &CommandEnvelope, cx: &EventCtx<'_>, seen: &mut SeenIds) {
     if let Err(e) = seen.save(&cx.paths.seen()) {
         tracing::warn!("cannot save seen commands: {e}");
     }
+    if matches!(
+        cmd.command.as_ref().and_then(|c| c.kind.as_ref()),
+        Some(command::Kind::CollectWorks(_))
+    ) && !(cmd.expires_at_unix != 0 && cmd.expires_at_unix < unix_now())
+    {
+        start_collect(cmd.id.clone(), cx);
+        return;
+    }
     let already = cx.powering_off.load(Ordering::SeqCst)
         && matches!(
             cmd.command.as_ref().and_then(|c| c.kind.as_ref()),
@@ -567,7 +586,7 @@ fn answer(cmd: &CommandEnvelope, cx: &EventCtx<'_>, seen: &mut SeenIds) {
     let (status, detail) = if already {
         (ResultStatus::ResultOk, "already shutting down".to_string())
     } else {
-        let r = run_command(cmd, cx.platform, unix_now());
+        let r = run_command(cmd, cx.platform.as_ref(), unix_now());
         if r.0 == ResultStatus::ResultOk
             && matches!(
                 cmd.command.as_ref().and_then(|c| c.kind.as_ref()),
@@ -582,6 +601,92 @@ fn answer(cmd: &CommandEnvelope, cx: &EventCtx<'_>, seen: &mut SeenIds) {
         command_id: cmd.id.clone(),
         status: status as i32,
         detail,
+    });
+}
+
+/// "Collect works" state: the storage from the server (memory only) and
+/// whether a collection runs.
+struct WorksCtx {
+    storage: Mutex<Option<guardian_proto::v1::WorksStorage>>,
+    busy: AtomicBool,
+    rclone: Option<std::path::PathBuf>,
+}
+
+/// Uploads the signed-in user's Documents in the background; the result is
+/// sent when rclone is done.
+fn start_collect(id: String, cx: &EventCtx<'_>) {
+    let result = |status: ResultStatus, detail: &str| CommandResult {
+        command_id: id.clone(),
+        status: status as i32,
+        detail: detail.to_string(),
+    };
+    let storage = match cx.works.storage.lock() {
+        Ok(g) => g.clone(),
+        Err(p) => p.into_inner().clone(),
+    };
+    let Some(storage) = storage.filter(|s| !s.config.is_empty()) else {
+        cx.conn.send_result(result(
+            ResultStatus::ResultFailed,
+            "the works storage is not set up on the server",
+        ));
+        return;
+    };
+    let rclone = cx.works.rclone.clone().or_else(|| {
+        let exe = std::env::current_exe().ok();
+        crate::works::find_rclone(exe.as_deref().and_then(std::path::Path::parent))
+    });
+    let Some(rclone) = rclone else {
+        cx.conn.send_result(result(
+            ResultStatus::ResultFailed,
+            "rclone is not installed next to the agent",
+        ));
+        return;
+    };
+    let session = match cx.platform.active_session() {
+        Ok(Some(s)) => s,
+        Ok(None) => {
+            cx.conn
+                .send_result(result(ResultStatus::ResultNoUser, "nobody is signed in"));
+            return;
+        }
+        Err(e) => {
+            cx.conn.send_result(result(
+                ResultStatus::ResultFailed,
+                &format!("cannot find the signed-in user: {e}"),
+            ));
+            return;
+        }
+    };
+    let docs = match cx.platform.documents_dir(&session) {
+        Ok(d) => d,
+        Err(e) => {
+            cx.conn.send_result(result(
+                ResultStatus::ResultFailed,
+                &format!("cannot find the Documents folder of {}: {e}", session.user),
+            ));
+            return;
+        }
+    };
+    if cx.works.busy.swap(true, Ordering::SeqCst) {
+        cx.conn.send_result(result(
+            ResultStatus::ResultFailed,
+            "a collection is already running",
+        ));
+        return;
+    }
+    tracing::info!("collecting works: {} → {}", docs.display(), storage.folder);
+    let conn = cx.conn.clone();
+    let works = cx.works.clone();
+    let data = cx.paths.data.clone();
+    tokio::spawn(async move {
+        let (status, detail) = crate::works::collect(&storage, &docs, &rclone, &data).await;
+        works.busy.store(false, Ordering::SeqCst);
+        tracing::info!("collecting works: {detail}");
+        conn.send_result(CommandResult {
+            command_id: id,
+            status: status as i32,
+            detail,
+        });
     });
 }
 
@@ -627,12 +732,13 @@ struct EventCtx<'a> {
     computer_id: u64,
     live: &'a Mutex<Live>,
     engine: &'a Engine,
-    conn: &'a Connection,
+    conn: &'a Arc<Connection>,
     paths: &'a AgentPaths,
     kill_log: &'a KillLog,
     whitelist: &'a WhitelistSync,
-    platform: &'a dyn Platform,
+    platform: &'a Arc<dyn Platform>,
     powering_off: &'a AtomicBool,
+    works: &'a Arc<WorksCtx>,
 }
 
 /// Sends the local whitelist if it changed since it was last sent.
@@ -684,6 +790,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
         whitelist,
         platform: _,
         powering_off: _,
+        works,
     } = *cx;
     match ev {
         ConnEvent::Online { welcome } => {
@@ -749,6 +856,20 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
         }
         ConnEvent::Command(cmd) => answer(&cmd, cx, seen),
         ConnEvent::SetLocalWhitelist(set) => apply_whitelist(set, whitelist, engine, conn),
+        ConnEvent::WorksStorage(w) => {
+            tracing::info!(
+                "works storage: {}",
+                if w.config.is_empty() {
+                    "not set up".to_string()
+                } else {
+                    format!("uploads to {}", w.folder)
+                }
+            );
+            match works.storage.lock() {
+                Ok(mut g) => *g = Some(w),
+                Err(p) => *p.into_inner() = Some(w),
+            }
+        }
         ConnEvent::Offline { .. } => with(live, |l| l.online = false),
         ConnEvent::Revoked => {
             tracing::warn!("revoked: keeping the last policy");

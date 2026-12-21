@@ -54,7 +54,7 @@ pub const POWER_RESTART: FeatureSpec = spec(
 /// `files.push` (stage 4)
 pub const FILES_PUSH: FeatureSpec =
     spec(0xad82cfb6_0ca9_41ff_8e41_98f9cc4b98cd, "files.push", false);
-/// `files.collect` (stage 4)
+/// `files.collect`: upload the signed-in user's Documents to the works storage
 pub const FILES_COLLECT: FeatureSpec = spec(
     0xdaaf0b70_e7d9_4259_bc9f_1967bf287699,
     "files.collect",
@@ -89,6 +89,7 @@ pub fn feature_of(kind: &Kind) -> &'static FeatureSpec {
         Kind::SiteOpen(_) => &SITE_OPEN,
         Kind::Shutdown(_) => &POWER_SHUTDOWN,
         Kind::Restart(_) => &POWER_RESTART,
+        Kind::CollectWorks(_) => &FILES_COLLECT,
     }
 }
 

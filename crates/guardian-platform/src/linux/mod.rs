@@ -80,6 +80,16 @@ impl Platform for Linux {
         session::spawn(s, exe, args)
     }
 
+    fn documents_dir(&self, s: &UserSession) -> Result<std::path::PathBuf, PlatformError> {
+        let user = match s.uid {
+            Some(uid) => nix::unistd::User::from_uid(nix::unistd::Uid::from_raw(uid)),
+            None => nix::unistd::User::from_name(&s.user),
+        }
+        .map_err(|e| PlatformError::Os(e.to_string()))?
+        .ok_or(PlatformError::NotFound)?;
+        Ok(crate::documents::linux_documents(&user.dir))
+    }
+
     fn power_off(&self, countdown_seconds: u32) -> Result<(), PlatformError> {
         let found = crate::power::LINUX_SHUTDOWN
             .iter()

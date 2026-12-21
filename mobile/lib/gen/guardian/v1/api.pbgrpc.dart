@@ -362,6 +362,21 @@ class AdminClient extends $grpc.Client {
     return $createUnaryCall(_$setLocalWhitelist, request, options: options);
   }
 
+  /// Where "Collect works" uploads (an rclone remote); the secret is never returned.
+  $grpc.ResponseFuture<$0.WorksStorageInfo> getWorksStorage(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getWorksStorage, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.WorksStorageInfo> setWorksStorage(
+    $0.SetWorksStorageRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setWorksStorage, request, options: options);
+  }
+
   // method descriptors
 
   static final _$listUsers = $grpc.ClientMethod<$0.Empty, $0.UserList>(
@@ -454,6 +469,15 @@ class AdminClient extends $grpc.Client {
           '/guardian.v1.Admin/SetLocalWhitelist',
           ($0.SetLocalWhitelistRequest value) => value.writeToBuffer(),
           $0.LocalWhitelistInfo.fromBuffer);
+  static final _$getWorksStorage = $grpc.ClientMethod<$0.Empty, $0.WorksStorageInfo>(
+      '/guardian.v1.Admin/GetWorksStorage',
+      ($0.Empty value) => value.writeToBuffer(),
+      $0.WorksStorageInfo.fromBuffer);
+  static final _$setWorksStorage =
+      $grpc.ClientMethod<$0.SetWorksStorageRequest, $0.WorksStorageInfo>(
+          '/guardian.v1.Admin/SetWorksStorage',
+          ($0.SetWorksStorageRequest value) => value.writeToBuffer(),
+          $0.WorksStorageInfo.fromBuffer);
 }
 
 @$pb.GrpcServiceName('guardian.v1.Admin')
@@ -615,6 +639,20 @@ abstract class AdminServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.SetLocalWhitelistRequest.fromBuffer(value),
         ($0.LocalWhitelistInfo value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.WorksStorageInfo>(
+        'GetWorksStorage',
+        getWorksStorage_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.WorksStorageInfo value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetWorksStorageRequest, $0.WorksStorageInfo>(
+        'SetWorksStorage',
+        setWorksStorage_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.SetWorksStorageRequest.fromBuffer(value),
+        ($0.WorksStorageInfo value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.UserList> listUsers_Pre(
@@ -774,6 +812,21 @@ abstract class AdminServiceBase extends $grpc.Service {
 
   $async.Future<$0.LocalWhitelistInfo> setLocalWhitelist(
       $grpc.ServiceCall call, $0.SetLocalWhitelistRequest request);
+
+  $async.Future<$0.WorksStorageInfo> getWorksStorage_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return getWorksStorage($call, await $request);
+  }
+
+  $async.Future<$0.WorksStorageInfo> getWorksStorage($grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.WorksStorageInfo> setWorksStorage_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.SetWorksStorageRequest> $request) async {
+    return setWorksStorage($call, await $request);
+  }
+
+  $async.Future<$0.WorksStorageInfo> setWorksStorage(
+      $grpc.ServiceCall call, $0.SetWorksStorageRequest request);
 }
 
 @$pb.GrpcServiceName('guardian.v1.Control')

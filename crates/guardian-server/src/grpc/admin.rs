@@ -8,8 +8,9 @@ use guardian_proto::v1::admin_server::Admin;
 use guardian_proto::v1::{
     ComputerIdRequest, ComputerList, ConsoleList, CreateEnrollCodeRequest, CreateRoomRequest,
     CreateUserRequest, Empty, EnrollCode, IdRequest, LocalWhitelistInfo, ProfileList,
-    RenameRoomRequest, Room, RoomList, SetLocalWhitelistRequest, SetUserRoomsRequest, Settings,
-    UpdateComputerRequest, UpdateUserRequest, User, UserList,
+    RenameRoomRequest, Room, RoomList, SetLocalWhitelistRequest, SetUserRoomsRequest,
+    SetWorksStorageRequest, Settings, UpdateComputerRequest, UpdateUserRequest, User, UserList,
+    WorksStorageInfo,
 };
 use tonic::{Request, Response, Status};
 
@@ -258,6 +259,58 @@ impl Admin for AdminSvc {
         self.set_local_whitelist_impl(req).await
     }
 
+    async fn get_works_storage(
+        &self,
+        req: Request<Empty>,
+    ) -> Result<Response<WorksStorageInfo>, Status> {
+        self.admin(&req).await?;
+        Ok(Response::new(works_info(&self.state).await?))
+    }
+
+    async fn set_works_storage(
+        &self,
+        req: Request<SetWorksStorageRequest>,
+    ) -> Result<Response<WorksStorageInfo>, Status> {
+        use guardian_core::works;
+        let c = self.admin(&req).await?;
+        let r = req.into_inner();
+        let (old_config, _) = db::settings::works(&self.state.db).await?;
+        let (config, path) = if r.clear {
+            (String::new(), "Guardian".to_string())
+        } else {
+            let path =
+                works::check_path(&r.path).map_err(|e| Status::invalid_argument(e.to_string()))?;
+            let config = if r.config.trim().is_empty() {
+                if old_config.is_empty() {
+                    return Err(Status::invalid_argument(
+                        "paste the rclone remote (type = …, token = …)",
+                    ));
+                }
+                old_config
+            } else {
+                works::normalize(&r.config).map_err(|e| Status::invalid_argument(e.to_string()))?
+            };
+            (config, path)
+        };
+        db::settings::set_works(&self.state.db, &config, &path).await?;
+        // The secret never goes to the audit log.
+        self.state.audit(
+            Some(c.user_id),
+            "SetWorksStorage",
+            "settings".into(),
+            if config.is_empty() {
+                "cleared".to_string()
+            } else {
+                format!(
+                    "type={} path={path}",
+                    works::remote_type(&config).unwrap_or_default()
+                )
+            },
+        );
+        self.state.push_works_storage_all().await;
+        Ok(Response::new(works_info(&self.state).await?))
+    }
+
     async fn get_settings(&self, req: Request<Empty>) -> Result<Response<Settings>, Status> {
         self.admin(&req).await?;
         Ok(Response::new(db::settings::get(&self.state.db).await?))
@@ -285,4 +338,13 @@ impl Admin for AdminSvc {
         self.state.policy_changed(Scope::All).await;
         Ok(Response::new(db::settings::get(&self.state.db).await?))
     }
+}
+
+async fn works_info(state: &AppState) -> Result<WorksStorageInfo, Status> {
+    let (config, path) = db::settings::works(&state.db).await?;
+    Ok(WorksStorageInfo {
+        configured: !config.is_empty(),
+        remote_type: guardian_core::works::remote_type(&config).unwrap_or_default(),
+        path,
+    })
 }

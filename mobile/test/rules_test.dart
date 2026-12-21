@@ -92,4 +92,14 @@ void main() {
       'Failed: cannot shut down: x',
     );
   });
+
+  test('collect results', () {
+    ComputerResult r(ResultStatus s, [String d = '']) =>
+        ComputerResult(computerId: Int64(1), status: s, detail: d);
+    final ok = collectResult(r(ResultStatus.RESULT_OK, '12 files uploaded'));
+    expect((ok.text, ok.files, ok.ok), ('12 files uploaded', 12, true));
+    expect(collectResult(r(ResultStatus.RESULT_OK, 'nothing new to upload')).files, 0);
+    expect(collectResult(r(ResultStatus.RESULT_DELIVERED)).done, isFalse);
+    expect(collectResult(r(ResultStatus.RESULT_NO_USER)).text, 'Nobody signed in');
+  });
 }

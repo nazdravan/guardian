@@ -45,6 +45,8 @@ pub struct Picked {
     pub shutdown: Option<ShutdownChoice>,
     /// Let a kept-off room start again.
     pub let_start: Option<i64>,
+    /// Upload the room's Documents to the works storage (room id, name).
+    pub collect: Option<(i64, String)>,
 }
 
 /// The red used for "kept off" and the shutdown button.
@@ -110,6 +112,7 @@ fn room_card(
     let mut picked_kills = None;
     let mut shutdown = None;
     let mut let_start = None;
+    let mut collect = None;
     egui::Frame::group(ui.style()).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -144,6 +147,16 @@ fn room_card(
                 ui.add_space(16.0);
                 if ui.button("Stopped programs…").clicked() {
                     picked_kills = Some(Scope::room(r.id));
+                }
+                if !r.computers.is_empty()
+                    && ui
+                        .button("Collect works")
+                        .on_hover_text(
+                            "Upload the Documents folder of every computer here to the works storage",
+                        )
+                        .clicked()
+                {
+                    collect = Some((r.id, r.name.clone()));
                 }
                 if !r.computers.is_empty()
                     && ui
@@ -189,6 +202,7 @@ fn room_card(
         kills: picked_kills,
         shutdown,
         let_start,
+        collect,
     }
 }
 
@@ -217,6 +231,9 @@ pub fn show(ui: &mut egui::Ui, fleet: &Fleet, admin: bool, server: bool) -> Pick
         }
         if p.let_start.is_some() {
             picked.let_start = p.let_start;
+        }
+        if p.collect.is_some() {
+            picked.collect = p.collect;
         }
         ui.add_space(8.0);
     }

@@ -224,3 +224,56 @@ fn change_mode_returns_to_setup() {
     assert!(sent(&fake).iter().any(|a| matches!(a, Action::ForgetMode)));
     h.get_by_label("Welcome to Guardian Console");
 }
+
+#[test]
+fn works_storage_is_set_in_settings() {
+    use guardian_proto::v1::WorksStorageInfo;
+    let (mut h, fake) = signed_in(Role::Admin);
+    open_tab(&mut h, "Settings");
+    assert!(
+        sent(&fake)
+            .iter()
+            .any(|a| matches!(a, Action::LoadWorksStorage))
+    );
+    fake.push(Event::Settings(Settings {
+        default_profile_id: 2,
+        retention_days: 90,
+    }));
+    fake.push(Event::WorksStorage(WorksStorageInfo {
+        configured: false,
+        remote_type: String::new(),
+        path: "Guardian".into(),
+    }));
+    h.run();
+    h.get_by_label("Not set up.");
+    h.get_by_label("rclone remote").focus();
+    h.run();
+    h.get_by_label("rclone remote")
+        .type_text("type = drive\ntoken = {}");
+    h.run();
+    h.get_by_label("Save works storage").click();
+    h.run();
+    assert!(
+        sent(&fake).iter().any(|a| matches!(
+            a,
+            Action::SaveWorksStorage { config, path, clear: false }
+                if config.expose() == "type = drive\ntoken = {}" && path == "Guardian"
+        )),
+        "{:?}",
+        sent(&fake)
+    );
+    fake.push(Event::WorksStorage(WorksStorageInfo {
+        configured: true,
+        remote_type: "drive".into(),
+        path: "Guardian".into(),
+    }));
+    h.run();
+    h.get_by_label_contains("Set up: drive");
+    h.get_by_label("Remove").click();
+    h.run();
+    assert!(
+        sent(&fake)
+            .iter()
+            .any(|a| matches!(a, Action::SaveWorksStorage { clear: true, .. }))
+    );
+}

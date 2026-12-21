@@ -15,6 +15,7 @@ use futures_util::FutureExt;
 use guardian_client::Authed;
 use guardian_proto::v1::{
     CachedUser, EnrollCode, Kill, LocalWhitelistInfo, Profile, Role, Settings, User, WatchEvent,
+    WorksStorageInfo,
 };
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -174,6 +175,24 @@ pub enum Action {
         /// Lifetime (room codes).
         ttl_seconds: u32,
     },
+    /// Upload the Documents of every computer of a room to the works storage.
+    CollectWorks {
+        /// Room.
+        room_id: i64,
+        /// Its name (for the messages).
+        name: String,
+    },
+    /// Fetch the works storage (admin).
+    LoadWorksStorage,
+    /// Set the works storage (admin): an empty `config` keeps the stored remote.
+    SaveWorksStorage {
+        /// rclone remote (`key = value` lines).
+        config: Secret,
+        /// Folder on the remote.
+        path: String,
+        /// Forget the remote.
+        clear: bool,
+    },
     /// Fetch the school settings.
     LoadSettings,
     /// Save the school settings.
@@ -316,6 +335,8 @@ pub enum Event {
     Users(Vec<User>),
     /// School settings (admin).
     Settings(Settings),
+    /// The works storage (admin).
+    WorksStorage(WorksStorageInfo),
     /// A new enrollment code.
     Code(EnrollCode),
     /// Closed programs for this query, newest first.
@@ -486,6 +507,14 @@ impl Core {
         let mut f = lock(&self.fleet);
         f.set_profiles(ps);
         f.clone()
+    }
+
+    pub(crate) fn computer_name(&self, id: u64) -> String {
+        lock(&self.fleet)
+            .computers()
+            .into_iter()
+            .find(|c| c.id == id)
+            .map_or_else(|| format!("computer {id}"), |c| c.name)
     }
 
     pub(crate) fn profile_name(&self, id: i64) -> Option<String> {

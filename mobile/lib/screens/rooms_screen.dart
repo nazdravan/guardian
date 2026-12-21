@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/client.dart';
 import '../state/fleet.dart';
 import '../ui/common.dart';
+import 'collect.dart';
 import 'computer_screen.dart';
 import 'enroll_screen.dart';
 import 'kills_screen.dart';
@@ -448,6 +449,12 @@ class RoomScreen extends StatelessWidget {
                                       ),
                                       icon: const Icon(Icons.add_link_rounded),
                                       label: const Text('Add computers'),
+                                    ),
+                                  if (room != null && pcs.isNotEmpty)
+                                    OutlinedButton.icon(
+                                      onPressed: () => collectWorks(context, room),
+                                      icon: const Icon(Icons.cloud_upload_rounded),
+                                      label: const Text('Collect works'),
                                     ),
                                   if (room != null && pcs.isNotEmpty)
                                     OutlinedButton.icon(

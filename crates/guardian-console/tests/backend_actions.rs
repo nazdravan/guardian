@@ -464,3 +464,70 @@ async fn shutdown_room_keeps_it_off_and_reports_answers() {
     c.fleet_where(|f| f.rooms().first().is_some_and(|r| !r.power_off))
         .await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn collect_works_reports_each_computer() {
+    use guardian_console::settings::Secret;
+    use guardian_proto::v1::{CommandResult, ResultStatus, command};
+    let (s, t, c) = admin_console().await;
+    let (room, code) = room_with_code(&s, &t, "Sala 1").await;
+    let mut agent = SimAgent::enroll(&s, &code, &["files.collect"])
+        .await
+        .unwrap();
+    c.fleet_where(|f| f.totals() == (1, 1)).await;
+    c.b.send(Action::CollectWorks {
+        room_id: room,
+        name: "Sala 1".into(),
+    });
+    let evs = c
+        .until(|e| matches!(e, Event::Error(_) | Event::Done(_)), "result")
+        .await;
+    assert!(
+        matches!(evs.last(), Some(Event::Error(m)) if m.contains("not set up")),
+        "{evs:?}"
+    );
+    c.b.send(Action::SaveWorksStorage {
+        config: Secret::new("type = drive\ntoken = {\"x\":1}"),
+        path: "Lucrari".into(),
+        clear: false,
+    });
+    assert_eq!(done(&c).await, "Works storage saved (drive)");
+    let end = Instant::now() + WAIT;
+    loop {
+        assert!(Instant::now() < end, "the agent never got the storage");
+        if let Some(fr) = agent.next_frame(Duration::from_millis(500)).await
+            && let Some(server_frame::Msg::WorksStorage(w)) = fr.msg
+            && !w.config.is_empty()
+        {
+            assert_eq!(w.config, "type = drive\ntoken = {\"x\":1}\n");
+            assert!(w.folder.starts_with("Lucrari/"), "{}", w.folder);
+            break;
+        }
+    }
+    c.b.send(Action::CollectWorks {
+        room_id: room,
+        name: "Sala 1".into(),
+    });
+    assert_eq!(done(&c).await, "Sala 1: collecting works…");
+    let end = Instant::now() + WAIT;
+    loop {
+        assert!(Instant::now() < end, "no collect command");
+        if let Some(fr) = agent.next_frame(Duration::from_millis(500)).await
+            && let Some(server_frame::Msg::Command(env)) = fr.msg
+        {
+            assert!(matches!(
+                env.command.as_ref().and_then(|c| c.kind.as_ref()),
+                Some(command::Kind::CollectWorks(_))
+            ));
+            agent
+                .send_result(CommandResult {
+                    command_id: env.id,
+                    status: ResultStatus::ResultOk as i32,
+                    detail: "3 files uploaded".into(),
+                })
+                .await;
+            break;
+        }
+    }
+    assert_eq!(done(&c).await, "Sala 1 works: 1 uploaded (3 files)");
+}

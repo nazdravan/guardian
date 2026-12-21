@@ -125,6 +125,7 @@ fn feature_name(c: Option<&pb::Command>) -> &'static str {
         Some(command::Kind::SiteOpen(_)) => "site.open",
         Some(command::Kind::Shutdown(_)) => "power.shutdown",
         Some(command::Kind::Restart(_)) => "power.restart",
+        Some(command::Kind::CollectWorks(_)) => "files.collect",
         None => "?",
     }
 }
@@ -859,6 +860,7 @@ async fn send(ctx: &Ctx, a: SendArgs) -> R {
         SendWhat::Restart { countdown } => command::Kind::Restart(pb::RestartCmd {
             countdown_seconds: countdown,
         }),
+        SendWhat::CollectWorks => command::Kind::CollectWorks(pb::CollectWorksCmd {}),
     };
     let r = ctx
         .control()
@@ -1027,7 +1029,57 @@ fn print_event(as_json: bool, e: &watch_event::Event) -> R {
     Ok(())
 }
 
+async fn works(ctx: &Ctx, c: SettingsCmd) -> R {
+    let mut a = ctx.admin();
+    let info = match c {
+        SettingsCmd::WorksSet { config_file, path } => {
+            let config = match config_file {
+                None => String::new(),
+                Some(f) if f.as_os_str() == "-" => {
+                    let mut s = String::new();
+                    std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)
+                        .map_err(|e| anyhow::anyhow!("reading stdin: {e}"))?;
+                    s
+                }
+                Some(f) => std::fs::read_to_string(&f)
+                    .map_err(|e| anyhow::anyhow!("reading {}: {e}", f.display()))?,
+            };
+            a.set_works_storage(pb::SetWorksStorageRequest {
+                config,
+                path,
+                clear: false,
+            })
+            .await
+        }
+        SettingsCmd::WorksClear => {
+            a.set_works_storage(pb::SetWorksStorageRequest {
+                clear: true,
+                ..Default::default()
+            })
+            .await
+        }
+        _ => a.get_works_storage(Empty {}).await,
+    }
+    .map_err(status)?
+    .into_inner();
+    if ctx.json {
+        return print_json(
+            &json!({"configured": info.configured, "type": info.remote_type, "path": info.path}),
+        );
+    }
+    out!("configured\t{}", if info.configured { "yes" } else { "no" });
+    out!("type\t{}", info.remote_type);
+    out!("folder\t{}", info.path);
+    Ok(())
+}
+
 async fn settings(ctx: &Ctx, c: SettingsCmd) -> R {
+    if matches!(
+        c,
+        SettingsCmd::Works | SettingsCmd::WorksSet { .. } | SettingsCmd::WorksClear
+    ) {
+        return works(ctx, c).await;
+    }
     let mut a = ctx.admin();
     let mut s = a.get_settings(Empty {}).await.map_err(status)?.into_inner();
     if let SettingsCmd::Set {

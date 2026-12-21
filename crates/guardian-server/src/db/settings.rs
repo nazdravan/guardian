@@ -47,3 +47,22 @@ pub async fn state_version(db: &Db) -> Result<u64, DbError> {
         .await?;
     Ok(u64::try_from(v).unwrap_or(0))
 }
+
+/// The works storage: the rclone remote (with its secret) and the folder.
+pub async fn works(db: &Db) -> Result<(String, String), DbError> {
+    Ok(
+        sqlx::query_as("SELECT works_config, works_path FROM settings WHERE id = 1")
+            .fetch_one(&db.read)
+            .await?,
+    )
+}
+
+/// Stores the works storage (the caller has validated it).
+pub async fn set_works(db: &Db, config: &str, path: &str) -> Result<(), DbError> {
+    sqlx::query("UPDATE settings SET works_config = ?, works_path = ? WHERE id = 1")
+        .bind(config)
+        .bind(path)
+        .execute(&db.write)
+        .await?;
+    Ok(())
+}

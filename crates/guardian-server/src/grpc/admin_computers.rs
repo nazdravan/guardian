@@ -123,6 +123,9 @@ impl AdminSvc {
         if u.room_id.is_some() {
             self.state.trust_changed().await;
         }
+        if u.name.is_some() {
+            self.state.push_works_storage(r.id).await;
+        }
         self.state.computer_changed(r.id);
         Ok(Response::new(self.computer_proto(r.id).await?))
     }

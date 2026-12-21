@@ -95,6 +95,11 @@ are hidden and the banner says changes are undone when the server is back. See
   an agent too old); kept off". A kept-off room (`Room.power_off`) shows in red "Kept off: a computer started here
   shuts down as soon as it reaches the server." with **Let them start** (`Action::SetRoomPower{power_off:
   false}`). Kept off lives only on the server: a computer without the server runs.
+  **Collect works** (every room with computers, with the server) sends `Action::CollectWorks{room_id, name}`:
+  `SendCommand{room_id, collect_works, ttl_seconds: 3600}` ("Sala 1: collecting works…"), then `GetCommand`
+  every 2 s (at most 55 min, until no target is `delivered`) and the green message "Sala 1 works: 5 uploaded
+  (37 files), 2 offline, 1 nobody signed in, 1 failed (pc-02: …)" (`collect_summary`). While the storage is not
+  set up the server's `FAILED_PRECONDITION` text shows as the error.
   Admins also see "Not in a room".
 - **Stopped programs** (everyone, not in fallback mode) — the programs the agents closed, newest first: time in
   the console's local time zone ("14:05" today, "Wed 16 Dec 14:05" this week, a full date before), computer,
@@ -121,7 +126,11 @@ kills less than 3 s apart once; the header's hover text says so); filters **Comp
     nothing; the backend refuses too); "In profile" once the profile has the program.
 - **Admin tabs:** Rooms (add, rename, delete) · Profiles (mode in words, application list, new/delete) ·
   Computers (room, exception, stopped programs, whitelist, rename, revoke) · Users (add, role, rooms, disable/enable, reset password) ·
-  Settings (default profile, retention days; the console's mode, port, fingerprint, data dir; **Change mode…**).
+  Settings (default profile, retention days; **Works storage (Collect works)**: "Set up: drive — folder …" or
+  "Not set up.", **Folder**, **rclone remote** (a hidden multi-line field; empty keeps the stored remote), the
+  `rclone authorize "drive"` / `"dropbox"` hint and the advice to use an account only for works, **Save works
+  storage** / **Remove** (`Action::LoadWorksStorage`, `Action::SaveWorksStorage`); the console's mode, port,
+  fingerprint, data dir; **Change mode…**).
 - **Whitelist…** (admin, each row of the Computers tab; `ui/whitelist.rs`): the computer's local
   `whitelist.txt` — programs allowed there in whitelist mode on top of the profile's list. Shows how many
   programs the computer reported and when, an editor with one program per line (bad lines named in red, **Save**

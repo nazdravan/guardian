@@ -100,6 +100,14 @@ message SetLocalWhitelist {
   repeated string apps = 2;
 }
 
+// Where CollectWorks uploads. The agent keeps it in memory only.
+message WorksStorage {
+  // An rclone remote: "key = value" lines (`type` first); empty = not set up.
+  string config = 1;
+  // Folder on the remote for this computer: "<path>/<computer name>".
+  string folder = 2;
+}
+
 message Enrolled {
   uint64 computer_id = 1;
 }
@@ -147,6 +155,8 @@ message ServerFrame {
     KillReportAck kill_report_ack = 9;
     // Only to agents announcing the `local.whitelist` capability.
     SetLocalWhitelist set_local_whitelist = 10;
+    // Only to agents announcing `files.collect`: after Welcome and on changes.
+    WorksStorage works_storage = 11;
   }
 }
 

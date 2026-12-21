@@ -33,6 +33,7 @@ room), `INVALID_ARGUMENT` (validation, with the field in the message), `NOT_FOUN
 | `CreateEnrollCode{kind, room_id, max_uses, ttl_seconds}` → `EnrollCode` | `ENROLL_AGENT` (one computer, or a room code) or `ENROLL_CONSOLE` |
 | `ListConsoles`, `RevokeConsole{id}` | consoles enrolled for local fallback mode |
 | `GetSettings`, `UpdateSettings(Settings{default_profile_id, retention_days})` | school default profile, audit/command retention |
+| `GetWorksStorage()`, `SetWorksStorage{config, path, clear}` → `WorksStorageInfo{configured, remote_type, path}` | admin | where **Collect works** uploads: an rclone remote (`config`: `key = value` lines with `type`, e.g. `type = drive` + `token = {…}`; a `[name]` line and comments are dropped; ≤ 16 KiB; empty = keep the stored one) and a folder (`path`, plain, no `..`). The secret is never returned or audited. Every connected agent with `files.collect` gets `WorksStorage{config, folder: "<path>/<computer name>"}` at once and after each Welcome; a rename sends the new folder |
 | `GetLocalWhitelist(ComputerIdRequest)`, `SetLocalWhitelist{computer_id, apps}` → `LocalWhitelistInfo` | a computer's local `whitelist.txt` (programs allowed there in whitelist mode, on top of the profile's list): `reported`, `apps`, `reported_at_unix` as the agent last reported it; `pending`, `pending_apps` for a change not applied yet; `error` (why the last change failed on the computer); `online`; `editable_now` (online with the `local.whitelist` capability). `Set` validates every name like profile apps (sorted, lowercased, duplicates dropped, at most 2000; a bad name → `INVALID_ARGUMENT`), replaces any change still waiting and sends it now or when the computer connects; unknown computer → `NOT_FOUND` |
 
 ## `Control`
@@ -41,7 +42,7 @@ room), `INVALID_ARGUMENT` (validation, with the field in the message), `NOT_FOUN
 |---|---|---|
 | `SetRoomProfile{room_id, profile_id}` → `Room` | admin, or a teacher of the room | the room's active profile; pushed to its agents at once |
 | `SetRoomPower{room_id, power_off}` → `Room` | admin, or a teacher of the room | keeps the room's computers off (`Room.power_off`, `AgentState.power_off`): an agent powers off whenever it gets that state from the server; the agent never saves it, so without the server a computer runs. Audited `SetRoomPower`, `on`/`off` |
-| `SendCommand{room_id \| computers, command, ttl_seconds}` → `{command_id}` | admin, or a teacher of every target | one-shot commands (`message`, `program_start`, `site_open`, `shutdown`, `restart`); agents run `shutdown` (`power.shutdown`); the other kinds answer `RESULT_UNSUPPORTED` until stage 4 |
+| `SendCommand{room_id \| computers, command, ttl_seconds}` → `{command_id}` | admin, or a teacher of every target | one-shot commands (`message`, `program_start`, `site_open`, `shutdown`, `restart`); agents run `shutdown` (`power.shutdown`) and `collect_works` (`files.collect`; refused with `FAILED_PRECONDITION` while the works storage is not set up; give it a long `ttl_seconds`, e.g. 3600, as a target still uploading when it expires becomes `expired`); the other kinds answer `RESULT_UNSUPPORTED` until stage 4 |
 | `GetCommand{command_id}` → `CommandStatus` | admin, or the sender | per-computer results |
 | `ListKills{computer_id, room_id, since_unix, limit}` → `KillList{kills}` | admin; a teacher for computers now in their rooms | programs the agents closed: `Kill{computer_id, minute_unix, name, user, count}`, one row per computer, minute, program and user (`count` = starts closed: the agent counts kills of the same program and user less than 3 s apart once), newest first; `0` = any computer / room / time; limit default 500, max 5000. Another teacher's computer or room → `PERMISSION_DENIED`; an admin asking for an unknown computer → `NOT_FOUND` |
 
@@ -63,7 +64,9 @@ One protobuf frame per binary message (`AgentFrame` from the agent, `ServerFrame
    the agent sends `CommandResult`, `KillReport{entries}` (closed programs, answered by `KillReportAck`),
    `LocalWhitelist{apps, applied_id, error}` (its `whitelist.txt` after Welcome, on every change and as the
    answer to `SetLocalWhitelist{id, apps}`, which the server sends only to agents with the `local.whitelist`
-   capability) and, after local fallback mode, `LocalAudit` (answered by `LocalAuditAck`).
+   capability) and, after local fallback mode, `LocalAudit` (answered by `LocalAuditAck`). The server also sends
+   `WorksStorage{config, folder}`, only to agents with `files.collect` (after Welcome, when an admin changes it,
+   when the computer is renamed); the agent keeps it in memory only.
 4. Errors: `ServerError{code}` with `invalid_code`, `unauthorized`, `protocol`, `rate_limited`, `revoked`.
 
 The local channel between consoles and agents (`local.proto`: `LocalRequest`, `LocalReply`, discovery) is in
@@ -73,7 +76,8 @@ The local channel between consoles and agents (`local.proto`: `LocalRequest`, `L
 
 `guardian-cli` wraps the gRPC API for scripts (`guardian-cli --help`): `init`, `login`, `logout`, `whoami`,
 `passwd`, `user`, `room`, `profile`, `computer`, `code`, `console`, `send`, `command`, `kills`, `watch`,
-`settings`. `guardian-cli kills [--computer ID] [--room R] [--hours 24] [--limit 500]` prints time (UTC),
+`settings` (`settings works`, `settings works-set --config-file F|- --path P`, `settings works-clear`;
+`send --room R collect-works`). `guardian-cli kills [--computer ID] [--room R] [--hours 24] [--limit 500]` prints time (UTC),
 computer, program, user and `×count`; `--hours 0` = everything kept. `guardian-cli computer whitelist ID
 [--add NAME…] [--remove NAME…] [--set [NAME…]]` shows a computer's local whitelist and changes it (`--add` and
 `--remove` start from the change still waiting, if any; `--set` with no names empties it).

@@ -53,6 +53,8 @@ impl<B: Backend> ConsoleApp<B> {
             ui.label("Loading settings…");
         }
         ui.separator();
+        self.works_storage(ui);
+        ui.separator();
         ui.strong("This console");
         match &self.mode {
             Some(Mode::Remote {
@@ -84,5 +86,71 @@ impl<B: Backend> ConsoleApp<B> {
         if ui.button("Change mode…").clicked() {
             self.admin.confirm = Some(Confirm::ChangeMode);
         }
+    }
+
+    fn works_storage(&mut self, ui: &mut egui::Ui) {
+        ui.strong("Works storage (Collect works)");
+        ui.label(
+            "Collect works uploads the Documents folder of the signed-in user on every computer of \
+             a room to <folder>/<computer name> on this storage, with rclone (only new or changed \
+             files).",
+        );
+        match &self.admin.works {
+            None => {
+                ui.label("Loading…");
+                return;
+            }
+            Some(w) if w.configured => {
+                ui.label(format!("Set up: {} — folder \"{}\"", w.remote_type, w.path));
+            }
+            Some(_) => {
+                ui.label("Not set up.");
+            }
+        }
+        let configured = self.admin.works.as_ref().is_some_and(|w| w.configured);
+        field(ui, "Folder", &mut self.admin.works_path, false);
+        let l = ui.label(if configured {
+            "rclone remote (leave empty to keep the current one)"
+        } else {
+            "rclone remote"
+        });
+        ui.add(
+            egui::TextEdit::multiline(&mut self.admin.works_config)
+                .desired_rows(4)
+                .desired_width(480.0)
+                .hint_text("type = drive\nscope = drive\ntoken = {\"access_token\":…}")
+                .password(true),
+        )
+        .labelled_by(l.id);
+        ui.label(
+            egui::RichText::new(
+                "Google Drive: install rclone on your computer, run  rclone authorize \"drive\"  \
+                 and sign in; paste  type = drive  and  token = <what it prints>. Dropbox: \
+                 rclone authorize \"dropbox\"  and  type = dropbox. Or paste the remote from \
+                 rclone config show. Every computer gets this secret (in memory): use an account \
+                 only for works.",
+            )
+            .small(),
+        );
+        ui.horizontal(|ui| {
+            let can = configured || !self.admin.works_config.trim().is_empty();
+            if ui
+                .add_enabled(can, egui::Button::new("Save works storage"))
+                .clicked()
+            {
+                self.backend.send(Action::SaveWorksStorage {
+                    config: crate::settings::Secret::new(self.admin.works_config.clone()),
+                    path: self.admin.works_path.clone(),
+                    clear: false,
+                });
+            }
+            if configured && ui.button("Remove").clicked() {
+                self.backend.send(Action::SaveWorksStorage {
+                    config: crate::settings::Secret::new(String::new()),
+                    path: String::new(),
+                    clear: true,
+                });
+            }
+        });
     }
 }

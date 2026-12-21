@@ -30,6 +30,7 @@ struct Inner {
     on_spawn: Option<Arc<SpawnHook>>,
     users: BTreeMap<u32, String>,
     power_offs: Vec<u32>,
+    documents: Option<PathBuf>,
     power_off_error: Option<String>,
 }
 
@@ -177,6 +178,11 @@ impl FakePlatform {
         self.with(|i| i.power_offs.clone())
     }
 
+    /// What `documents_dir` answers (`None` = `NotFound`).
+    pub fn set_documents(&self, dir: Option<PathBuf>) {
+        self.with(|i| i.documents = dir);
+    }
+
     /// Makes `power_off` fail with `msg` (`None` = succeed again).
     pub fn fail_power_off(&self, msg: Option<&str>) {
         self.with(|i| i.power_off_error = msg.map(str::to_string));
@@ -275,6 +281,10 @@ impl Platform for FakePlatform {
             h(s, exe, args);
         }
         Ok(pid)
+    }
+
+    fn documents_dir(&self, _s: &UserSession) -> Result<PathBuf, PlatformError> {
+        self.with(|i| i.documents.clone().ok_or(PlatformError::NotFound))
     }
 
     fn power_off(&self, countdown_seconds: u32) -> Result<(), PlatformError> {

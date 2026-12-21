@@ -13,6 +13,7 @@ pub mod local;
 pub mod local_whitelist;
 pub mod store;
 pub mod worker;
+pub mod works;
 
 pub use agent::{
     AGENT_VERSION, AgentError, AgentHandle, AgentOptions, AgentStatus, CAPABILITIES,

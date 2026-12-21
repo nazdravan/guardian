@@ -506,7 +506,47 @@ class RestartCmd extends $pb.GeneratedMessage {
   void clearCountdownSeconds() => $_clearField(1);
 }
 
-enum Command_Kind { message, programStart, siteOpen, shutdown, restart, notSet }
+/// Upload the Documents folder of the signed-in user to the works storage
+/// (only what is new or changed). Needs WorksStorage from the server.
+class CollectWorksCmd extends $pb.GeneratedMessage {
+  factory CollectWorksCmd() => CollectWorksCmd._();
+
+  CollectWorksCmd._();
+
+  factory CollectWorksCmd.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CollectWorksCmd()..mergeFromBuffer(data, registry);
+  factory CollectWorksCmd.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CollectWorksCmd()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'CollectWorksCmd',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'guardian.v1'),
+      createEmptyInstance: CollectWorksCmd.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CollectWorksCmd clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CollectWorksCmd copyWith(void Function(CollectWorksCmd) updates) =>
+      super.copyWith((message) => updates(message as CollectWorksCmd)) as CollectWorksCmd;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CollectWorksCmd() / CollectWorksCmd.new instead')
+  static CollectWorksCmd create() => CollectWorksCmd._();
+  static $pb.GeneratedMessage $_createMessage() => CollectWorksCmd._();
+  @$core.override
+  CollectWorksCmd createEmptyInstance() => CollectWorksCmd._();
+  @$core.pragma('dart2js:noInline')
+  static CollectWorksCmd getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CollectWorksCmd>(CollectWorksCmd.$_createMessage);
+  static CollectWorksCmd? _defaultInstance;
+}
+
+enum Command_Kind { message, programStart, siteOpen, shutdown, restart, collectWorks, notSet }
 
 /// File commands are added in stage 4 as new variants.
 class Command extends $pb.GeneratedMessage {
@@ -516,6 +556,7 @@ class Command extends $pb.GeneratedMessage {
     SiteOpenCmd? siteOpen,
     ShutdownCmd? shutdown,
     RestartCmd? restart,
+    CollectWorksCmd? collectWorks,
   }) {
     final result = Command._();
     if (message != null) result.message = message;
@@ -523,6 +564,7 @@ class Command extends $pb.GeneratedMessage {
     if (siteOpen != null) result.siteOpen = siteOpen;
     if (shutdown != null) result.shutdown = shutdown;
     if (restart != null) result.restart = restart;
+    if (collectWorks != null) result.collectWorks = collectWorks;
     return result;
   }
 
@@ -541,12 +583,13 @@ class Command extends $pb.GeneratedMessage {
     3: Command_Kind.siteOpen,
     4: Command_Kind.shutdown,
     5: Command_Kind.restart,
+    6: Command_Kind.collectWorks,
     0: Command_Kind.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'Command',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'guardian.v1'),
       createEmptyInstance: Command.$_createMessage)
-    ..oo(0, [1, 2, 3, 4, 5])
+    ..oo(0, [1, 2, 3, 4, 5, 6])
     ..aOM<MessageCmd>(1, _omitFieldNames ? '' : 'message', subBuilder: MessageCmd.$_createMessage)
     ..aOM<ProgramStartCmd>(2, _omitFieldNames ? '' : 'programStart',
         subBuilder: ProgramStartCmd.$_createMessage)
@@ -555,6 +598,8 @@ class Command extends $pb.GeneratedMessage {
     ..aOM<ShutdownCmd>(4, _omitFieldNames ? '' : 'shutdown',
         subBuilder: ShutdownCmd.$_createMessage)
     ..aOM<RestartCmd>(5, _omitFieldNames ? '' : 'restart', subBuilder: RestartCmd.$_createMessage)
+    ..aOM<CollectWorksCmd>(6, _omitFieldNames ? '' : 'collectWorks',
+        subBuilder: CollectWorksCmd.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -582,12 +627,14 @@ class Command extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   @$pb.TagNumber(4)
   @$pb.TagNumber(5)
+  @$pb.TagNumber(6)
   Command_Kind whichKind() => _Command_KindByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(1)
   @$pb.TagNumber(2)
   @$pb.TagNumber(3)
   @$pb.TagNumber(4)
   @$pb.TagNumber(5)
+  @$pb.TagNumber(6)
   void clearKind() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -644,6 +691,17 @@ class Command extends $pb.GeneratedMessage {
   void clearRestart() => $_clearField(5);
   @$pb.TagNumber(5)
   RestartCmd ensureRestart() => $_ensure(4);
+
+  @$pb.TagNumber(6)
+  CollectWorksCmd get collectWorks => $_getN(5);
+  @$pb.TagNumber(6)
+  set collectWorks(CollectWorksCmd value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCollectWorks() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCollectWorks() => $_clearField(6);
+  @$pb.TagNumber(6)
+  CollectWorksCmd ensureCollectWorks() => $_ensure(5);
 }
 
 class CommandEnvelope extends $pb.GeneratedMessage {

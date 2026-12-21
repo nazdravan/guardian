@@ -66,6 +66,7 @@ pub fn validate(kind: &command::Kind) -> Result<(), Status> {
                 return Err(bad("countdown must be 0-3600 seconds"));
             }
         }
+        command::Kind::CollectWorks(_) => {}
     }
     Ok(())
 }
@@ -131,6 +132,13 @@ impl ControlSvc {
             .and_then(|c| c.kind.clone())
             .ok_or_else(|| bad("command is required"))?;
         validate(&kind)?;
+        if matches!(kind, command::Kind::CollectWorks(_))
+            && db::settings::works(&self.state.db).await?.0.is_empty()
+        {
+            return Err(Status::failed_precondition(
+                "the works storage is not set up: an administrator sets it in the console (Settings)",
+            ));
+        }
         let ttl = match r.ttl_seconds {
             0 => DEFAULT_TTL,
             t if t > MAX_TTL => return Err(bad("ttl_seconds must be at most 86400")),

@@ -227,6 +227,34 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
             Ok(r) => core.emit(Event::Code(r.into_inner())),
             Err(st) => fail(st),
         },
+        Action::LoadWorksStorage => match admin.get_works_storage(Empty {}).await {
+            Ok(r) => core.emit(Event::WorksStorage(r.into_inner())),
+            Err(st) => fail(st),
+        },
+        Action::SaveWorksStorage {
+            config,
+            path,
+            clear,
+        } => match admin
+            .set_works_storage(guardian_proto::v1::SetWorksStorageRequest {
+                config: config.expose().to_string(),
+                path,
+                clear,
+            })
+            .await
+        {
+            Ok(r) => {
+                let r = r.into_inner();
+                done(if r.configured {
+                    format!("Works storage saved ({})", r.remote_type)
+                } else {
+                    "Works storage removed".to_string()
+                });
+                core.emit(Event::WorksStorage(r));
+            }
+            Err(st) => fail(st),
+        },
+        Action::CollectWorks { room_id, name } => collect_works(&core, a, room_id, &name).await,
         Action::LoadSettings => match admin.get_settings(Empty {}).await {
             Ok(r) => core.emit(Event::Settings(r.into_inner())),
             Err(st) => fail(st),
@@ -461,4 +489,100 @@ async fn shutdown_room(
         m.push_str("; kept off");
     }
     Ok(m)
+}
+
+/// Sends "Collect works" to a room, then follows the answers (every 2 s, at
+/// most 55 min) and reports them: "Sala 1 works: 5 uploaded (37 files), …".
+async fn collect_works(core: &Core, a: Authed, room_id: i64, name: &str) {
+    use guardian_proto::v1::{
+        CollectWorksCmd, Command, GetCommandRequest, ResultStatus, SendCommandRequest, command,
+        send_command_request,
+    };
+    let mut control = ControlClient::new(a);
+    let id = match control
+        .send_command(SendCommandRequest {
+            target: Some(send_command_request::Target::RoomId(room_id)),
+            command: Some(Command {
+                kind: Some(command::Kind::CollectWorks(CollectWorksCmd {})),
+            }),
+            ttl_seconds: 3600,
+        })
+        .await
+    {
+        Ok(r) => r.into_inner().command_id,
+        Err(st) => {
+            core.emit(Event::Error(status_text(&st)));
+            return;
+        }
+    };
+    core.emit(Event::Done(format!("{name}: collecting works…")));
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(55 * 60);
+    let results = loop {
+        match control
+            .get_command(GetCommandRequest {
+                command_id: id.clone(),
+            })
+            .await
+        {
+            Ok(r) => {
+                let results = r.into_inner().results;
+                let busy = results
+                    .iter()
+                    .any(|r| r.status() == ResultStatus::ResultDelivered);
+                if !busy || std::time::Instant::now() > end {
+                    break results;
+                }
+            }
+            Err(st) => {
+                core.emit(Event::Error(status_text(&st)));
+                return;
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    };
+    core.emit(Event::Done(collect_summary(name, &results, |id| {
+        core.computer_name(id)
+    })));
+}
+
+/// "Sala 1 works: 5 uploaded (37 files), 2 offline, 1 nobody signed in, 1
+/// failed (pc-02: …)".
+pub fn collect_summary(
+    name: &str,
+    results: &[guardian_proto::v1::ComputerResult],
+    computer: impl Fn(u64) -> String,
+) -> String {
+    use guardian_proto::v1::ResultStatus as S;
+    let count = |s: S| results.iter().filter(|r| r.status() == s).count();
+    let files: u64 = results
+        .iter()
+        .filter(|r| r.status() == S::ResultOk)
+        .filter_map(|r| r.detail.split_whitespace().next()?.parse::<u64>().ok())
+        .sum();
+    let mut parts = vec![format!("{} uploaded ({files} files)", count(S::ResultOk))];
+    let offline = count(S::ResultPending) + count(S::ResultExpired);
+    if offline > 0 {
+        parts.push(format!("{offline} offline"));
+    }
+    let nobody = count(S::ResultNoUser);
+    if nobody > 0 {
+        parts.push(format!("{nobody} nobody signed in"));
+    }
+    let old = count(S::ResultUnsupported);
+    if old > 0 {
+        parts.push(format!("{old} with an agent too old"));
+    }
+    let busy = count(S::ResultDelivered);
+    if busy > 0 {
+        parts.push(format!("{busy} still uploading"));
+    }
+    let failed: Vec<String> = results
+        .iter()
+        .filter(|r| r.status() == S::ResultFailed)
+        .map(|r| format!("{}: {}", computer(r.computer_id), r.detail))
+        .collect();
+    if !failed.is_empty() {
+        parts.push(format!("{} failed ({})", failed.len(), failed.join("; ")));
+    }
+    format!("{name} works: {}", parts.join(", "))
 }

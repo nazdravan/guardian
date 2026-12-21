@@ -2104,6 +2104,7 @@ dependencies = [
  "guardian-worker",
  "prost",
  "serde",
+ "serde_json",
  "snow",
  "sqlx",
  "tempfile",
