@@ -210,6 +210,7 @@ async fn welcome(
         pending: state.take_pending(id, caps).await,
         consoles,
         users,
+        works_storage: state.works_storage_for(id, caps).await?,
     })
 }
 
@@ -254,7 +255,6 @@ async fn run(socket: WebSocket, state: Arc<AppState>, peer: SocketAddr) {
         tracing::info!("computer {id} connected from {peer}");
         state.hub.emit(HubEvent::ComputerChanged(id));
         state.push_local_whitelist(id).await;
-        state.push_works_storage(id).await;
         connection_loop(&state, id, &mut sink, &mut stream, &mut rx).await;
     }
     let _ = sink.close().await;

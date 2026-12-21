@@ -133,6 +133,9 @@ message Welcome {
   repeated TrustedConsole consoles = 3;
   // Admins plus the teachers of the computer's room.
   repeated AuthorizedUser users = 4;
+  // Set for an agent with the files.collect capability, so the commands in
+  // `pending` (and any sent right after) find it; changes come as works_storage.
+  WorksStorage works_storage = 5;
 }
 
 // Codes: invalid_code, unauthorized, protocol, rate_limited, revoked.

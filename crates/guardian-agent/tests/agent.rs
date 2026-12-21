@@ -909,4 +909,30 @@ async fn collect_works_uploads_the_documents_with_rclone() {
     let r = wait(&mut c, cmd_id).await;
     assert_eq!(r.status(), ResultStatus::ResultNoUser);
     h.shutdown().await;
+
+    // Sent while the computer is off: it comes in Welcome with the storage,
+    // so it does not fail as "not set up".
+    f.set_session(Some(UserSession {
+        id: "2".into(),
+        user: "elev".into(),
+        uid: Some(1001),
+        env: vec![],
+    }));
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let cmd_id = c
+        .send_command(req(&t, send()))
+        .await
+        .unwrap()
+        .into_inner()
+        .command_id;
+    let mut o = opts(&paths, &f);
+    o.rclone = Some(d.path().join("rclone"));
+    let h = run(o).await.unwrap();
+    online(&h).await;
+    let r = wait(&mut c, cmd_id).await;
+    assert_eq!(
+        (r.status(), r.detail.as_str()),
+        (ResultStatus::ResultOk, "2 files uploaded")
+    );
+    h.shutdown().await;
 }

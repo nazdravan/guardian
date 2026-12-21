@@ -612,6 +612,25 @@ struct WorksCtx {
     rclone: Option<std::path::PathBuf>,
 }
 
+/// Keeps the works storage the server sent (in memory only).
+fn set_works_storage(
+    slot: &Mutex<Option<guardian_proto::v1::WorksStorage>>,
+    w: guardian_proto::v1::WorksStorage,
+) {
+    tracing::info!(
+        "works storage: {}",
+        if w.config.is_empty() {
+            "not set up".to_string()
+        } else {
+            format!("uploads to {}", w.folder)
+        }
+    );
+    match slot.lock() {
+        Ok(mut g) => *g = Some(w),
+        Err(p) => *p.into_inner() = Some(w),
+    }
+}
+
 /// Uploads the signed-in user's Documents in the background; the result is
 /// sent when rclone is done.
 fn start_collect(id: String, cx: &EventCtx<'_>) {
@@ -827,6 +846,9 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
                 apply_state(st, computer_id, live, engine, paths, true);
             }
             enforce_power(cx);
+            if let Some(w) = welcome.works_storage {
+                set_works_storage(&cx.works.storage, w);
+            }
             for cmd in &welcome.pending {
                 answer(cmd, cx, seen);
             }
@@ -856,20 +878,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
         }
         ConnEvent::Command(cmd) => answer(&cmd, cx, seen),
         ConnEvent::SetLocalWhitelist(set) => apply_whitelist(set, whitelist, engine, conn),
-        ConnEvent::WorksStorage(w) => {
-            tracing::info!(
-                "works storage: {}",
-                if w.config.is_empty() {
-                    "not set up".to_string()
-                } else {
-                    format!("uploads to {}", w.folder)
-                }
-            );
-            match works.storage.lock() {
-                Ok(mut g) => *g = Some(w),
-                Err(p) => *p.into_inner() = Some(w),
-            }
-        }
+        ConnEvent::WorksStorage(w) => set_works_storage(&works.storage, w),
         ConnEvent::Offline { .. } => with(live, |l| l.online = false),
         ConnEvent::Revoked => {
             tracing::warn!("revoked: keeping the last policy");

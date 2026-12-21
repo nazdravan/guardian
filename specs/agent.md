@@ -136,7 +136,8 @@ keystroke, and helper or child processes of the same program. Only the log line 
 ## Collect works (`works.rs`)
 
 The agent announces `files.collect`. `WorksStorage{config, folder}` from the server is kept **in memory only**
-(`WorksCtx`); a new one replaces it. `CollectWorksCmd` (deduped and expiry-checked like every command) runs in
+(`WorksCtx`); a new one replaces it. It comes in `Welcome.works_storage`, applied before `Welcome.pending`,
+so a collection sent while the computer was off finds it, and as a `WorksStorage` frame on a change. `CollectWorksCmd` (deduped and expiry-checked like every command) runs in
 a background task, one at a time ("a collection is already running" otherwise):
 
 1. No storage → `failed` "the works storage is not set up on the server"; no rclone → `failed` "rclone is not
@@ -147,7 +148,10 @@ a background task, one at a time ("a collection is already running" otherwise):
    `~/.configtde/user-dirs.dirs`, else `~/Documents`; Windows: not yet, it answers `failed`). A missing folder →
    `ok` "nothing to upload: no folder …".
 3. `rclone copy <Documents> guardianworks:<folder> --config <data>/rclone-works.conf --use-json-log --log-level
-   INFO --stats 0 --retries 2 --low-level-retries 5`, the remote given as `RCLONE_CONFIG_GUARDIANWORKS_<KEY>`
+   INFO --stats 0 --max-size 30M --retries 2 --low-level-retries 10` (`works::copy_flags`; files over 30 MB —
+   films, games, ISO images — are skipped so a free 15 GB Google account does not fill up; a `drive` remote also
+   gets `--tpslimit 2`, as Drive takes only about 2 new files a second per account and the whole room uploads to
+   one account at once), the remote given as `RCLONE_CONFIG_GUARDIANWORKS_<KEY>`
    environment variables (`guardian_core::works::rclone_env`); the config file only catches a refreshed token
    and is deleted afterwards. Only new or changed files are uploaded; nothing is deleted on either side.
 4. The JSON log on stderr is summarised (`LogSummary`: "Copied…" lines, the last error): `ok` "N files

@@ -11,6 +11,33 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 
 /// The longest a collection may run.
 pub const MAX_RUN: Duration = Duration::from_secs(50 * 60);
+/// Files bigger than this are skipped (films, games, ISO images would fill a
+/// free 15 GB Google account).
+pub const MAX_FILE_SIZE: &str = "30M";
+
+/// rclone's flags after `copy <src> <dest>`; `remote_type` is the remote's
+/// `type`. Google Drive takes only about 2 new files a second per account and
+/// a whole room uploads to one account at once, so on Drive each computer also
+/// keeps to 2 requests a second and rclone retries a refused request longer.
+pub fn copy_flags(remote_type: &str) -> Vec<&'static str> {
+    let mut flags = vec![
+        "--use-json-log",
+        "--log-level",
+        "INFO",
+        "--stats",
+        "0",
+        "--max-size",
+        MAX_FILE_SIZE,
+        "--retries",
+        "2",
+        "--low-level-retries",
+        "10",
+    ];
+    if remote_type == "drive" {
+        flags.extend(["--tpslimit", "2"]);
+    }
+    flags
+}
 
 /// Where rclone is looked for: next to the agent, then (Linux) the usual bins.
 pub fn find_rclone(exe_dir: Option<&Path>) -> Option<PathBuf> {
@@ -94,6 +121,11 @@ pub async fn collect(
             format!("nothing to upload: no folder {}", docs.display()),
         );
     }
+    let remote_type = pairs
+        .iter()
+        .find(|(k, _)| k == "type")
+        .map(|(_, v)| v.clone())
+        .unwrap_or_default();
     let conf = data_dir.join("rclone-works.conf");
     let dest = format!(
         "{}:{}",
@@ -106,17 +138,7 @@ pub async fn collect(
         .arg(&dest)
         .arg("--config")
         .arg(&conf)
-        .args([
-            "--use-json-log",
-            "--log-level",
-            "INFO",
-            "--stats",
-            "0",
-            "--retries",
-            "2",
-            "--low-level-retries",
-            "5",
-        ])
+        .args(copy_flags(&remote_type))
         .envs(works::rclone_env(&pairs))
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -169,6 +191,16 @@ pub async fn collect(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn copy_flags_skip_big_files_and_pace_drive() {
+        let local = super::copy_flags("local");
+        assert!(local.windows(2).any(|w| w == ["--max-size", "30M"]));
+        assert!(local.windows(2).any(|w| w == ["--low-level-retries", "10"]));
+        assert!(!local.contains(&"--tpslimit"));
+        let drive = super::copy_flags("drive");
+        assert!(drive.windows(2).any(|w| w == ["--tpslimit", "2"]));
+    }
+
     use super::*;
 
     #[test]

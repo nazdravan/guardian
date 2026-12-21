@@ -33,7 +33,7 @@ room), `INVALID_ARGUMENT` (validation, with the field in the message), `NOT_FOUN
 | `CreateEnrollCode{kind, room_id, max_uses, ttl_seconds}` → `EnrollCode` | `ENROLL_AGENT` (one computer, or a room code) or `ENROLL_CONSOLE` |
 | `ListConsoles`, `RevokeConsole{id}` | consoles enrolled for local fallback mode |
 | `GetSettings`, `UpdateSettings(Settings{default_profile_id, retention_days})` | school default profile, audit/command retention |
-| `GetWorksStorage()`, `SetWorksStorage{config, path, clear}` → `WorksStorageInfo{configured, remote_type, path}` | admin | where **Collect works** uploads: an rclone remote (`config`: `key = value` lines with `type`, e.g. `type = drive` + `token = {…}`; a `[name]` line and comments are dropped; ≤ 16 KiB; empty = keep the stored one) and a folder (`path`, plain, no `..`). The secret is never returned or audited. Every connected agent with `files.collect` gets `WorksStorage{config, folder: "<path>/<computer name>"}` at once and after each Welcome; a rename sends the new folder |
+| `GetWorksStorage()`, `SetWorksStorage{config, path, clear}` → `WorksStorageInfo{configured, remote_type, path}` | admin | where **Collect works** uploads: an rclone remote (`config`: `key = value` lines with `type`, e.g. `type = drive` + `token = {…}`; a `[name]` line and comments are dropped; ≤ 16 KiB; empty = keep the stored one) and a folder (`path`, plain, no `..`). The secret is never returned or audited. Every connected agent with `files.collect` gets `WorksStorage{config, folder: "<path>/<computer name>"}` at once and in each Welcome; a rename sends the new folder |
 | `GetLocalWhitelist(ComputerIdRequest)`, `SetLocalWhitelist{computer_id, apps}` → `LocalWhitelistInfo` | a computer's local `whitelist.txt` (programs allowed there in whitelist mode, on top of the profile's list): `reported`, `apps`, `reported_at_unix` as the agent last reported it; `pending`, `pending_apps` for a change not applied yet; `error` (why the last change failed on the computer); `online`; `editable_now` (online with the `local.whitelist` capability). `Set` validates every name like profile apps (sorted, lowercased, duplicates dropped, at most 2000; a bad name → `INVALID_ARGUMENT`), replaces any change still waiting and sends it now or when the computer connects; unknown computer → `NOT_FOUND` |
 
 ## `Control`
@@ -60,13 +60,13 @@ One protobuf frame per binary message (`AgentFrame` from the agent, `ServerFrame
 1. `Enroll{code, public_key, info}` → `Enrolled{computer_id}` (first time only).
 2. `Hello{computer_id, protocol_version: 1, capabilities, info}` → `Challenge{nonce}` →
    `ChallengeResponse{signature}` (ed25519 over `"guardian/v1/agent-auth" ‖ nonce ‖ computer_id`).
-3. `Welcome{state, pending, consoles, users}`, then pushes: `State` (higher `version`), `TrustUpdate`, `Command`;
+3. `Welcome{state, pending, consoles, users, works_storage}` (`works_storage` only for `files.collect`), then pushes: `State` (higher `version`), `TrustUpdate`, `Command`;
    the agent sends `CommandResult`, `KillReport{entries}` (closed programs, answered by `KillReportAck`),
    `LocalWhitelist{apps, applied_id, error}` (its `whitelist.txt` after Welcome, on every change and as the
    answer to `SetLocalWhitelist{id, apps}`, which the server sends only to agents with the `local.whitelist`
    capability) and, after local fallback mode, `LocalAudit` (answered by `LocalAuditAck`). The server also sends
-   `WorksStorage{config, folder}`, only to agents with `files.collect` (after Welcome, when an admin changes it,
-   when the computer is renamed); the agent keeps it in memory only.
+   `WorksStorage{config, folder}`, only to agents with `files.collect` (when an admin changes it, when the
+   computer is renamed; a new connection gets it inside Welcome, before the pending commands); the agent keeps it in memory only.
 4. Errors: `ServerError{code}` with `invalid_code`, `unauthorized`, `protocol`, `rate_limited`, `revoked`.
 
 The local channel between consoles and agents (`local.proto`: `LocalRequest`, `LocalReply`, discovery) is in

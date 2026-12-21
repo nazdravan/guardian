@@ -101,7 +101,7 @@ Every binary message is one protobuf frame (`AgentFrame` / `ServerFrame`), at mo
 4. `ChallengeResponse{signature}` over `"guardian/v1/agent-auth" ‖ nonce ‖ computer_id (u64 LE)`, verified
    strictly; failure → `unauthorized`.
 5. The connection replaces any previous one for that id (the old socket is closed; the computer never
-   appears offline). The server sends `Welcome{state, pending, consoles, users}` first; `pending` holds
+   appears offline). The server sends `Welcome{state, pending, consoles, users, works_storage}` first; `pending` holds
    unexpired commands not yet finished for this computer that its capabilities support — `pending` ones
    and also `delivered` ones (the previous connection may have died before reading them), so **agents
    must dedupe commands by id**. Unsupported pending ones become `unsupported`.
@@ -131,8 +131,8 @@ Every binary message is one protobuf frame (`AgentFrame` / `ServerFrame`), at mo
    (`SetLocalWhitelist`, `computer:<id>`); the frame `SetLocalWhitelist{id, apps}` is queued at once if the
    agent is online with the `local.whitelist` capability, and again after every Welcome while it waits.
 
-11. `WorksStorage{config, folder}` (`AppState::push_works_storage`): to agents with `files.collect`, after every
-   Welcome, to all of them on `SetWorksStorage`, and to one computer when it is renamed. `folder` =
+11. `WorksStorage{config, folder}` (`AppState::works_storage_for` / `push_works_storage`): to agents with
+   `files.collect`, inside every `Welcome` (`works_storage`, so the `pending` commands find it), to all of them on `SetWorksStorage`, and to one computer when it is renamed. `folder` =
    `guardian_core::works::computer_folder(works_path, name or hostname)`; `config` empty = not set up.
 
 `AgentState.exception_profile_id` tells the agent it has its own profile (a local room switch must not
