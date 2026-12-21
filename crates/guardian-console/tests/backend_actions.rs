@@ -409,3 +409,58 @@ async fn allow_in_profile_adds_the_program_to_a_whitelist_profile_only() {
         "{evs:?}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn shutdown_room_keeps_it_off_and_reports_answers() {
+    use guardian_proto::v1::{CommandResult, ResultStatus, command};
+    let (s, t, c) = admin_console().await;
+    let (room, code) = room_with_code(&s, &t, "Sala 1").await;
+    let mut agent = SimAgent::enroll(&s, &code, &["power.shutdown"])
+        .await
+        .unwrap();
+    c.fleet_where(|f| f.totals() == (1, 1)).await;
+    c.b.send(Action::ShutdownRoom {
+        room_id: room,
+        name: "Sala 1".into(),
+        keep_off: true,
+    });
+    let (mut kept_off, mut answered) = (false, false);
+    let end = Instant::now() + WAIT;
+    while !(kept_off && answered) {
+        assert!(
+            Instant::now() < end,
+            "kept off {kept_off}, answered {answered}"
+        );
+        let Some(fr) = agent.next_frame(Duration::from_millis(500)).await else {
+            continue;
+        };
+        match fr.msg {
+            Some(server_frame::Msg::State(st)) if st.power_off => kept_off = true,
+            Some(server_frame::Msg::Command(env)) => {
+                let kind = env.command.as_ref().and_then(|c| c.kind.as_ref());
+                assert!(
+                    matches!(kind, Some(command::Kind::Shutdown(s)) if s.countdown_seconds == 0)
+                );
+                agent
+                    .send_result(CommandResult {
+                        command_id: env.id,
+                        status: ResultStatus::ResultOk as i32,
+                        detail: String::new(),
+                    })
+                    .await;
+                answered = true;
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(done(&c).await, "Sala 1: 1 of 1 shutting down; kept off");
+    c.fleet_where(|f| f.rooms().first().is_some_and(|r| r.power_off))
+        .await;
+    c.b.send(Action::SetRoomPower {
+        room_id: room,
+        power_off: false,
+    });
+    assert_eq!(done(&c).await, "Sala 1: computers can start");
+    c.fleet_where(|f| f.rooms().first().is_some_and(|r| !r.power_off))
+        .await;
+}

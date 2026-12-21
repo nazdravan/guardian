@@ -77,6 +77,23 @@ pub enum Action {
         /// Profile.
         profile_id: i64,
     },
+    /// Shut down every computer of a room now; `keep_off` also keeps the room
+    /// off (`SetRoomPower`) first.
+    ShutdownRoom {
+        /// Room.
+        room_id: i64,
+        /// Its name (for the message).
+        name: String,
+        /// Keep the room off.
+        keep_off: bool,
+    },
+    /// Keep a room's computers off, or let them start again.
+    SetRoomPower {
+        /// Room.
+        room_id: i64,
+        /// Kept off.
+        power_off: bool,
+    },
     /// New room.
     CreateRoom {
         /// Name.

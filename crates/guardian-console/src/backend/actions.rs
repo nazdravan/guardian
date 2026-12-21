@@ -10,8 +10,8 @@ use guardian_proto::v1::control_client::ControlClient;
 use guardian_proto::v1::{
     ChangePasswordRequest, ComputerIdRequest, CreateEnrollCodeRequest, CreateRoomRequest,
     CreateUserRequest, Empty, EnrollCodeKind, IdRequest, ListKillsRequest, RenameRoomRequest,
-    SetLocalWhitelistRequest, SetRoomProfileRequest, SetUserRoomsRequest, UpdateComputerRequest,
-    UpdateUserRequest,
+    SetLocalWhitelistRequest, SetRoomPowerRequest, SetRoomProfileRequest, SetUserRoomsRequest,
+    UpdateComputerRequest, UpdateUserRequest,
 };
 
 use super::errors::status_text;
@@ -77,6 +77,28 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
                     .unwrap_or_else(|| format!("profile {}", r.active_profile_id));
                 done(format!("{}: {p}", r.name));
             }
+            Err(st) => fail(st),
+        },
+        Action::SetRoomPower { room_id, power_off } => match ControlClient::new(a)
+            .set_room_power(SetRoomPowerRequest { room_id, power_off })
+            .await
+        {
+            Ok(r) => {
+                let r = r.into_inner();
+                done(if r.power_off {
+                    format!("{}: kept off", r.name)
+                } else {
+                    format!("{}: computers can start", r.name)
+                });
+            }
+            Err(st) => fail(st),
+        },
+        Action::ShutdownRoom {
+            room_id,
+            name,
+            keep_off,
+        } => match shutdown_room(a, room_id, &name, keep_off).await {
+            Ok(m) => done(m),
             Err(st) => fail(st),
         },
         Action::CreateRoom { name } => match admin.create_room(CreateRoomRequest { name }).await {
@@ -356,4 +378,87 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
         | Action::LeaveFallback
         | Action::Shutdown => {}
     }
+}
+
+/// Keeps the room off when asked, shuts every computer down now, then waits up
+/// to 10 s for their answers: "Sala 1: 5 of 8 shutting down (…)".
+async fn shutdown_room(
+    a: Authed,
+    room_id: i64,
+    name: &str,
+    keep_off: bool,
+) -> Result<String, tonic::Status> {
+    use guardian_proto::v1::{
+        Command, GetCommandRequest, ResultStatus, SendCommandRequest, ShutdownCmd, command,
+        send_command_request,
+    };
+    let mut control = ControlClient::new(a);
+    if keep_off {
+        control
+            .set_room_power(SetRoomPowerRequest {
+                room_id,
+                power_off: true,
+            })
+            .await?;
+    }
+    let id = control
+        .send_command(SendCommandRequest {
+            target: Some(send_command_request::Target::RoomId(room_id)),
+            command: Some(Command {
+                kind: Some(command::Kind::Shutdown(ShutdownCmd {
+                    countdown_seconds: 0,
+                })),
+            }),
+            ttl_seconds: 30,
+        })
+        .await?
+        .into_inner()
+        .command_id;
+    let mut results = Vec::new();
+    for _ in 0..20 {
+        results = control
+            .get_command(GetCommandRequest {
+                command_id: id.clone(),
+            })
+            .await?
+            .into_inner()
+            .results;
+        if !results
+            .iter()
+            .any(|r| r.status() == ResultStatus::ResultDelivered)
+        {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    let ok = results
+        .iter()
+        .filter(|r| r.status() == ResultStatus::ResultOk)
+        .count();
+    let count = |s: ResultStatus| results.iter().filter(|r| r.status() == s).count();
+    let mut notes = Vec::new();
+    let offline = count(ResultStatus::ResultPending) + count(ResultStatus::ResultExpired);
+    if offline > 0 {
+        notes.push(format!("{offline} offline"));
+    }
+    let old = count(ResultStatus::ResultUnsupported);
+    if old > 0 {
+        notes.push(format!("{old} with an agent too old"));
+    }
+    let failed = count(ResultStatus::ResultFailed);
+    if failed > 0 {
+        notes.push(format!("{failed} failed"));
+    }
+    let waiting = count(ResultStatus::ResultDelivered);
+    if waiting > 0 {
+        notes.push(format!("{waiting} not answering yet"));
+    }
+    let mut m = format!("{name}: {ok} of {} shutting down", results.len());
+    if !notes.is_empty() {
+        m.push_str(&format!(" ({})", notes.join(", ")));
+    }
+    if keep_off {
+        m.push_str("; kept off");
+    }
+    Ok(m)
 }

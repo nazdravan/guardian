@@ -27,6 +27,8 @@ pub struct RoomView {
     pub computers: Vec<ComputerView>,
     /// How many are online.
     pub online: usize,
+    /// Kept off: its computers power off whenever they reach the server.
+    pub power_off: bool,
 }
 
 /// A computer as shown.
@@ -222,6 +224,7 @@ impl Fleet {
                     profile: self.profile(r.active_profile_id).cloned(),
                     online: computers.iter().filter(|c| c.online).count(),
                     computers,
+                    power_off: r.power_off,
                 }
             })
             .collect();

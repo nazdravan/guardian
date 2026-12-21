@@ -21,6 +21,19 @@ pub struct ProfileChoice {
     pub computers: usize,
 }
 
+/// "Shut down all…" on a room.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShutdownChoice {
+    /// Room.
+    pub room_id: i64,
+    /// Room name.
+    pub room_name: String,
+    /// Computers online now.
+    pub online: usize,
+    /// Computers in the room.
+    pub computers: usize,
+}
+
 /// What the user picked in the overview.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Picked {
@@ -28,7 +41,14 @@ pub struct Picked {
     pub profile: Option<ProfileChoice>,
     /// Open "Stopped programs" for this scope.
     pub kills: Option<Scope>,
+    /// Shut a room down (asks first).
+    pub shutdown: Option<ShutdownChoice>,
+    /// Let a kept-off room start again.
+    pub let_start: Option<i64>,
 }
+
+/// The red used for "kept off" and the shutdown button.
+pub const POWER_RED: egui::Color32 = egui::Color32::from_rgb(0xb3, 0x26, 0x1e);
 
 /// Draws the computers; with `kills`, a name opens its stopped programs.
 fn computers_table(
@@ -88,6 +108,8 @@ fn room_card(
 ) -> Picked {
     let mut choice = None;
     let mut picked_kills = None;
+    let mut shutdown = None;
+    let mut let_start = None;
     egui::Frame::group(ui.style()).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -123,8 +145,35 @@ fn room_card(
                 if ui.button("Stopped programs…").clicked() {
                     picked_kills = Some(Scope::room(r.id));
                 }
+                if !r.computers.is_empty()
+                    && ui
+                        .button(RichText::new("Shut down all…").color(POWER_RED))
+                        .on_hover_text("Power off every computer of this room now")
+                        .clicked()
+                {
+                    shutdown = Some(ShutdownChoice {
+                        room_id: r.id,
+                        room_name: r.name.clone(),
+                        online: r.online,
+                        computers: r.computers.len(),
+                    });
+                }
             }
         });
+        if kills && r.power_off {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(
+                        "Kept off: a computer started here shuts down as soon as it reaches the server.",
+                    )
+                    .color(POWER_RED)
+                    .strong(),
+                );
+                if ui.button("Let them start").clicked() {
+                    let_start = Some(r.id);
+                }
+            });
+        }
         ui.add_space(4.0);
         if r.computers.is_empty() {
             ui.label("No computers in this room yet — use Connection info… to enroll them.");
@@ -138,6 +187,8 @@ fn room_card(
     Picked {
         profile: choice,
         kills: picked_kills,
+        shutdown,
+        let_start,
     }
 }
 
@@ -160,6 +211,12 @@ pub fn show(ui: &mut egui::Ui, fleet: &Fleet, admin: bool, server: bool) -> Pick
         }
         if p.kills.is_some() {
             picked.kills = p.kills;
+        }
+        if p.shutdown.is_some() {
+            picked.shutdown = p.shutdown;
+        }
+        if p.let_start.is_some() {
+            picked.let_start = p.let_start;
         }
         ui.add_space(8.0);
     }

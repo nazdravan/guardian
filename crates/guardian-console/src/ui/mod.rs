@@ -172,6 +172,8 @@ pub struct ConsoleApp<B: Backend> {
     setup: setup::Setup,
     login: login::Login,
     pending_profile: Option<ProfileChoice>,
+    /// "Shut down all…" waiting for confirmation, with "Keep them off".
+    pending_shutdown: Option<(rooms::ShutdownChoice, bool)>,
     password: PasswordForm,
     tab: Tab,
     admin: Admin,
@@ -226,6 +228,7 @@ impl<B: Backend> ConsoleApp<B> {
             setup: setup::Setup::default(),
             login: login::Login::with_login(settings.login.clone()),
             pending_profile: None,
+            pending_shutdown: None,
             password: PasswordForm::default(),
             tab: Tab::Overview,
             admin: Admin::default(),
@@ -537,6 +540,73 @@ impl<B: Backend> ConsoleApp<B> {
         }
     }
 
+    fn shutdown_confirmation(&mut self, ui: &mut egui::Ui) {
+        let Some((c, mut keep_off)) = self.pending_shutdown.clone() else {
+            return;
+        };
+        let mut answer = None;
+        let modal = egui::Modal::new(ui.scope_id().with("shutdown-room")).show(ui.ctx(), |ui| {
+            ui.set_max_width(440.0);
+            ui.label(RichText::new(format!("Shut down {}?", c.room_name)).strong());
+            ui.add_space(6.0);
+            let offline = c.computers - c.online;
+            let mut text = format!(
+                "{} online {} will power off now. Unsaved work on them is lost.",
+                c.online,
+                if c.online == 1 {
+                    "computer"
+                } else {
+                    "computers"
+                }
+            );
+            if offline > 0 {
+                text.push_str(&format!(" {offline} offline: skipped."));
+            }
+            ui.label(text);
+            ui.add_space(8.0);
+            ui.checkbox(&mut keep_off, "Keep them off");
+            ui.label(
+                RichText::new(
+                    "A computer started later shuts down again as soon as it reaches the server, \
+                     until you let them start. Without the server it runs.",
+                )
+                .small(),
+            );
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                if ui.button("Cancel").clicked() {
+                    answer = Some(false);
+                }
+                let can = c.online > 0 || keep_off;
+                if ui
+                    .add_enabled(
+                        can,
+                        egui::Button::new(RichText::new("Shut down").color(egui::Color32::WHITE))
+                            .fill(rooms::POWER_RED),
+                    )
+                    .clicked()
+                {
+                    answer = Some(true);
+                }
+            });
+        });
+        if modal.should_close() && answer.is_none() {
+            answer = Some(false);
+        }
+        match answer {
+            Some(true) => {
+                self.backend.send(Action::ShutdownRoom {
+                    room_id: c.room_id,
+                    name: c.room_name.clone(),
+                    keep_off,
+                });
+                self.pending_shutdown = None;
+            }
+            Some(false) => self.pending_shutdown = None,
+            None => self.pending_shutdown = Some((c, keep_off)),
+        }
+    }
+
     fn main_screen(&mut self, ui: &mut egui::Ui) {
         egui::Panel::bottom("bottom").show(ui, |ui| {
             ui.add_space(4.0);
@@ -600,6 +670,15 @@ impl<B: Backend> ConsoleApp<B> {
                     {
                         self.backend.send(a);
                     }
+                    if let Some(c) = picked.shutdown {
+                        self.pending_shutdown = Some((c, false));
+                    }
+                    if let Some(room_id) = picked.let_start {
+                        self.backend.send(Action::SetRoomPower {
+                            room_id,
+                            power_off: false,
+                        });
+                    }
                     if let Some(c) = picked.profile {
                         if c.free {
                             self.pending_profile = Some(c);
@@ -615,6 +694,7 @@ impl<B: Backend> ConsoleApp<B> {
             });
         });
         self.profile_confirmation(ui);
+        self.shutdown_confirmation(ui);
         self.admin_confirmation(ui);
         self.password_window(ui);
         self.connect_window(ui);

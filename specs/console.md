@@ -86,6 +86,15 @@ are hidden and the banner says changes are undone when the server is back. See
 - **Sign in** / **Create the administrator account** (embedded first run; passwords of 8+ characters, typed
   twice).
 - **Overview** (everyone): rooms by name with "n/m online", the active profile switch, computers (online first).
+  With the server (not in fallback mode) each room with computers has a red **Shut down all…**: a modal "Shut down
+  <room>?" says how many online computers power off **now** (unsaved work is lost) and how many offline ones are
+  skipped, with **Keep them off** (unchecked) and **Cancel** / **Shut down** (off when none is online and Keep is
+  unchecked). It sends `Action::ShutdownRoom{room_id, name, keep_off}`: `SetRoomPower{power_off: true}` first when
+  kept off, then `SendCommand{room_id, shutdown{0}, ttl_seconds: 30}`, then `GetCommand` every 500 ms (at most
+  10 s, until no target is `delivered`); the green message reads "Sala 1: 5 of 8 shutting down (2 offline, 1 with
+  an agent too old); kept off". A kept-off room (`Room.power_off`) shows in red "Kept off: a computer started here
+  shuts down as soon as it reaches the server." with **Let them start** (`Action::SetRoomPower{power_off:
+  false}`). Kept off lives only on the server: a computer without the server runs.
   Admins also see "Not in a room".
 - **Stopped programs** (everyone, not in fallback mode) — the programs the agents closed, newest first: time in
   the console's local time zone ("14:05" today, "Wed 16 Dec 14:05" this week, a full date before), computer,
@@ -148,9 +157,8 @@ deleting a room or profile, revoking a computer, disabling a user, changing the 
 
 - `Watch` does not send profile edits: another admin's profile changes appear when the Profiles tab is opened
   again (the console reloads profiles on opening it and after its own edits).
-- One-shot commands (message, shutdown, …) have no buttons yet, online or in fallback mode. Agents support
-  `power.shutdown` over the server (the Android app has **Shut down all** for a room and the room's **Kept off**
-  state, `SetRoomPower`); the console gets its buttons with stage 4 and shows no "kept off" mark yet.
+- The other one-shot commands (message, restart, program, site) have no buttons yet, and fallback mode runs no
+  commands; shutting a room down (above) is the only one, with the server.
 - After the server returns the console can take up to 30 s (its reconnect backoff) to leave fallback mode.
 - The window was opened on macOS and on Linux (Fedora, GNOME Wayland); it has not been seen on Windows.
 - The `●` glyph is not in egui's bundled fonts, so the online dot is drawn as a shape.

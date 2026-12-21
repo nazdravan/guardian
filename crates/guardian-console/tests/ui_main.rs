@@ -264,3 +264,59 @@ fn unreachable_server_can_change_mode_without_signing_in() {
     h.run();
     assert!(fake.sent().iter().any(|a| matches!(a, Action::ForgetMode)));
 }
+
+#[test]
+fn shut_down_all_asks_and_can_keep_the_room_off() {
+    let (mut h, fake) = signed_in(Role::Teacher);
+    h.get_by_label("Shut down all…").click();
+    h.run();
+    h.get_by_label_contains("1 online computer will power off now");
+    h.get_by_label_contains("1 offline: skipped");
+    h.get_by_label("Cancel").click();
+    h.run();
+    assert!(fake.sent().is_empty(), "{:?}", fake.sent());
+    assert!(h.query_by_label_contains("will power off now").is_none());
+
+    h.get_by_label("Shut down all…").click();
+    h.run();
+    h.get_by_label("Keep them off").click();
+    h.run();
+    h.get_by_label("Shut down").click();
+    h.run();
+    assert!(
+        fake.sent().iter().any(|a| matches!(
+            a,
+            Action::ShutdownRoom { room_id: 10, name, keep_off: true } if name == "Sala 1"
+        )),
+        "{:?}",
+        fake.sent()
+    );
+}
+
+#[test]
+fn a_kept_off_room_can_be_let_start() {
+    use guardian_proto::v1::{Room, WatchEvent, watch_event};
+    let (mut h, fake) = signed_in(Role::Teacher);
+    assert!(h.query_by_label("Let them start").is_none());
+    let mut f = fleet();
+    f.apply(WatchEvent {
+        event: Some(watch_event::Event::Room(Room {
+            id: 10,
+            name: "Sala 1".into(),
+            active_profile_id: 2,
+            power_off: true,
+        })),
+    });
+    fake.push(Event::Fleet(f));
+    h.run();
+    h.get_by_label_contains("Kept off");
+    h.get_by_label("Let them start").click();
+    h.run();
+    assert!(fake.sent().iter().any(|a| matches!(
+        a,
+        Action::SetRoomPower {
+            room_id: 10,
+            power_off: false
+        }
+    )));
+}
