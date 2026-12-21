@@ -338,6 +338,19 @@ pub enum SettingsCmd {
     },
     /// Forget the works storage.
     WorksClear,
+    /// Agent self-update: the newest signed release on GitHub and the version
+    /// agents are asked to run.
+    AgentUpdate {
+        /// Ask GitHub now.
+        #[arg(long)]
+        check: bool,
+        /// Ask every agent to install this release now (`latest` = the newest).
+        #[arg(long, conflicts_with = "stop")]
+        set: Option<String>,
+        /// Stop asking agents to update.
+        #[arg(long)]
+        stop: bool,
+    },
 }
 
 /// Writes one line to stdout. A reader that went away (broken pipe) ends the

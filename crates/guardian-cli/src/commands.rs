@@ -1078,7 +1078,68 @@ async fn works(ctx: &Ctx, c: SettingsCmd) -> R {
     Ok(())
 }
 
+async fn agent_update(ctx: &Ctx, check: bool, set: Option<String>, stop: bool) -> R {
+    let mut a = ctx.admin();
+    let mut info = if check {
+        a.check_agent_update(Empty {}).await
+    } else {
+        a.get_agent_update(Empty {}).await
+    }
+    .map_err(status)?
+    .into_inner();
+    let version = match (set, stop) {
+        (_, true) => Some(String::new()),
+        (Some(v), _) if v == "latest" => {
+            if info.latest.is_empty() {
+                anyhow::bail!("no signed agent release is known: try --check");
+            }
+            Some(info.latest.clone())
+        }
+        (Some(v), _) => Some(v),
+        (None, false) => None,
+    };
+    if let Some(version) = version {
+        info = a
+            .set_agent_update(pb::SetAgentUpdateRequest { version })
+            .await
+            .map_err(status)?
+            .into_inner();
+    }
+    if ctx.json {
+        return print_json(&json!({
+            "latest": info.latest,
+            "checked_at": info.checked_at_unix,
+            "check_error": info.check_error,
+            "target": info.target,
+        }));
+    }
+    out!("latest\t{}", info.latest);
+    out!(
+        "checked\t{}",
+        if info.checked_at_unix == 0 {
+            "never".to_string()
+        } else {
+            fmt_time(info.checked_at_unix)
+        }
+    );
+    if !info.check_error.is_empty() {
+        out!("check error\t{}", info.check_error);
+    }
+    out!(
+        "target\t{}",
+        if info.target.is_empty() {
+            "-"
+        } else {
+            &info.target
+        }
+    );
+    Ok(())
+}
+
 async fn settings(ctx: &Ctx, c: SettingsCmd) -> R {
+    if let SettingsCmd::AgentUpdate { check, set, stop } = c {
+        return agent_update(ctx, check, set, stop).await;
+    }
     if matches!(
         c,
         SettingsCmd::Works | SettingsCmd::WorksSet { .. } | SettingsCmd::WorksClear

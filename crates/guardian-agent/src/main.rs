@@ -130,13 +130,27 @@ fn worker_options() -> Option<WorkerOptions> {
     })
 }
 
+/// How a run ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunEnd {
+    /// Asked to stop.
+    Stopped,
+    /// A new version was installed (or rolled back): exit with
+    /// [`RESTART_EXIT_CODE`] so systemd / the service manager starts it.
+    Restart,
+}
+
+/// The exit code that asks systemd (`Restart=always`) or the Windows service
+/// manager (restart on non-crash failures) to start the agent again.
+pub const RESTART_EXIT_CODE: u8 = 3;
+
 /// Starts the agent, calls `ready` once the saved state is enforced, and runs
-/// until `stop` resolves.
+/// until `stop` resolves or the agent asks to be restarted.
 pub async fn run_until(
     cli: &Cli,
     ready: impl FnOnce(),
     stop: impl std::future::Future<Output = ()>,
-) -> Result<(), AgentError> {
+) -> Result<RunEnd, AgentError> {
     let paths = cli.paths();
     let port = AgentConfig::load(&paths.config)
         .map(|c| c.local_port())
@@ -155,13 +169,23 @@ pub async fn run_until(
         offline_after: guardian_core::local::OFFLINE_AFTER,
         local,
         rclone: None,
+        update: std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().map(std::path::Path::to_path_buf))
+            .and_then(guardian_agent::update::UpdateOptions::production),
     })
     .await?;
     ready();
-    stop.await;
+    let end = tokio::select! {
+        _ = stop => RunEnd::Stopped,
+        _ = h.restart_requested() => RunEnd::Restart,
+    };
     tracing::info!("shutting down");
     h.shutdown().await;
-    Ok(())
+    if end == RunEnd::Restart {
+        tracing::warn!("exiting to be restarted on the new agent files");
+    }
+    Ok(end)
 }
 
 async fn signal() {
@@ -288,7 +312,8 @@ fn main() -> ExitCode {
                 Err(c) => return c,
             };
             match rt.block_on(run_until(&cli, || {}, signal())) {
-                Ok(()) => ExitCode::SUCCESS,
+                Ok(RunEnd::Stopped) => ExitCode::SUCCESS,
+                Ok(RunEnd::Restart) => ExitCode::from(RESTART_EXIT_CODE),
                 Err(e) => {
                     tracing::error!("{e}");
                     fail(e)

@@ -78,6 +78,8 @@ pub struct AgentOptions {
     /// rclone for "Collect works" (`None` = next to the agent, then the usual
     /// bins; see [`crate::works::find_rclone`]).
     pub rclone: Option<std::path::PathBuf>,
+    /// Self-update from GitHub (`None` = this agent never updates itself).
+    pub update: Option<crate::update::UpdateOptions>,
 }
 
 impl std::fmt::Debug for AgentOptions {
@@ -160,6 +162,7 @@ struct Live {
 
 /// A running agent.
 pub struct AgentHandle {
+    restart: watch::Receiver<bool>,
     live: Arc<Mutex<Live>>,
     engine: Engine,
     conn: Arc<Connection>,
@@ -247,6 +250,18 @@ fn state_of(s: &StoredState) -> AgentState {
 }
 
 impl AgentHandle {
+    /// Resolves when the agent wants to be restarted (a new version was
+    /// installed, or rolled back): stop it and exit.
+    pub async fn restart_requested(&self) {
+        let mut rx = self.restart.clone();
+        let _ = rx.wait_for(|r| *r).await;
+    }
+
+    /// The agent asked to be restarted.
+    pub fn restart_pending(&self) -> bool {
+        *self.restart.borrow()
+    }
+
     /// A snapshot of the agent's status.
     pub fn status(&self) -> AgentStatus {
         let (stored, local, online, revoked) = with(&self.live, |l| {
@@ -371,7 +386,16 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
             server: cfg.server.clone(),
             pin: cfg.cert_sha256.clone(),
             computer_id,
-            capabilities: CAPABILITIES.iter().map(|c| c.to_string()).collect(),
+            capabilities: CAPABILITIES
+                .iter()
+                .copied()
+                .chain(
+                    opts.update
+                        .is_some()
+                        .then_some(guardian_core::feature::AGENT_UPDATE_CAP),
+                )
+                .map(str::to_string)
+                .collect(),
             backoff_min: opts.backoff_min,
             backoff_max: Duration::from_secs(60),
         },
@@ -388,6 +412,48 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
     let (stop, mut stop_rx) = watch::channel(false);
     let mut seen = SeenIds::load(&opts.paths.seen());
     let powering_off = Arc::new(AtomicBool::new(false));
+    let (restart_tx, restart_rx) = watch::channel(false);
+    let updates = Arc::new(UpdateCtx {
+        opts: opts.update.clone(),
+        data: opts.paths.data.clone(),
+        busy: AtomicBool::new(false),
+        confirm: Mutex::new(None),
+        restart: restart_tx,
+    });
+    if let Some(o) = &opts.update {
+        match crate::update::on_start(&opts.paths.data, o) {
+            crate::update::Startup::Normal => {}
+            crate::update::Startup::RolledBack => {
+                let _ = updates.restart.send(true);
+            }
+            crate::update::Startup::Confirm(m) => {
+                if let Ok(mut g) = updates.confirm.lock() {
+                    *g = Some(m);
+                }
+                let u = updates.clone();
+                tokio::spawn(async move {
+                    let Some(o) = u.opts.clone() else { return };
+                    tokio::time::sleep(o.confirm_within).await;
+                    let pending = u.confirm.lock().ok().and_then(|mut g| g.take());
+                    if let Some(m) = pending {
+                        tracing::error!(
+                            "agent {} did not reach the server within {:?}: going back to {}",
+                            m.to,
+                            o.confirm_within,
+                            m.from
+                        );
+                        crate::update::rollback(
+                            &u.data,
+                            &o,
+                            m,
+                            "the new version could not reach the server",
+                        );
+                        let _ = u.restart.send(true);
+                    }
+                });
+            }
+        }
+    }
     let works = Arc::new(WorksCtx {
         storage: Mutex::new(None),
         busy: AtomicBool::new(false),
@@ -407,6 +473,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         let platform = opts.platform.clone();
         let powering_off = powering_off.clone();
         let works = works.clone();
+        let updates = updates.clone();
         async move {
             let worker = worker_link;
             let mut kills_tick = tokio::time::interval(KILLS_EVERY);
@@ -438,6 +505,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
                     powering_off: &powering_off,
                     works: &works,
                     worker: &worker,
+                    updates: &updates,
                 };
                 handle_event(ev, &ctx, &mut seen);
             }
@@ -456,6 +524,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         None => None,
     };
     Ok(AgentHandle {
+        restart: restart_rx,
         live,
         engine,
         conn,
@@ -618,6 +687,85 @@ struct WorksCtx {
     storage: Mutex<Option<guardian_proto::v1::WorksStorage>>,
     busy: AtomicBool,
     rclone: Option<std::path::PathBuf>,
+}
+
+/// Self-update state.
+struct UpdateCtx {
+    opts: Option<crate::update::UpdateOptions>,
+    data: std::path::PathBuf,
+    busy: AtomicBool,
+    /// A freshly installed version waiting for its first connection.
+    confirm: Mutex<Option<crate::update::Marker>>,
+    restart: watch::Sender<bool>,
+}
+
+/// The first connection after an update: the new version works.
+fn confirm_update(cx: &EventCtx<'_>) {
+    let Some(o) = &cx.updates.opts else { return };
+    let pending = cx.updates.confirm.lock().ok().and_then(|mut g| g.take());
+    if let Some(m) = pending {
+        crate::update::confirm(&cx.updates.data, o);
+        cx.conn
+            .send_update_status(guardian_proto::v1::UpdateStatus {
+                version: m.to.to_string(),
+                error: String::new(),
+            });
+    }
+}
+
+/// The server wants this agent on `version` ("" = no wish).
+fn handle_agent_update(version: &str, cx: &EventCtx<'_>) {
+    use guardian_core::update::Version;
+    let Some(o) = cx.updates.opts.clone() else {
+        return;
+    };
+    if version.is_empty() {
+        return;
+    }
+    let status = |error: String| guardian_proto::v1::UpdateStatus {
+        version: version.to_string(),
+        error,
+    };
+    let wanted = match Version::parse(version) {
+        Ok(v) => v,
+        Err(e) => {
+            cx.conn.send_update_status(status(e.to_string()));
+            return;
+        }
+    };
+    if wanted == o.current {
+        cx.conn.send_update_status(status(String::new()));
+        return;
+    }
+    if let Some((failed, why)) = crate::update::read_failed(&cx.updates.data)
+        && failed == wanted
+    {
+        tracing::info!("not installing {wanted} again: {why}");
+        cx.conn
+            .send_update_status(status(format!("rolled back: {why}")));
+        return;
+    }
+    if cx.updates.busy.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    tracing::info!("updating the agent {} → {wanted}", o.current);
+    let u = cx.updates.clone();
+    let conn = cx.conn.clone();
+    tokio::spawn(async move {
+        match crate::update::install(&u.data, &o, wanted).await {
+            Ok(()) => {
+                let _ = u.restart.send(true);
+            }
+            Err(e) => {
+                tracing::warn!("update to {wanted} failed: {e}");
+                conn.send_update_status(guardian_proto::v1::UpdateStatus {
+                    version: wanted.to_string(),
+                    error: e,
+                });
+                u.busy.store(false, Ordering::SeqCst);
+            }
+        }
+    });
 }
 
 /// Keeps the works storage the server sent (in memory only).
@@ -828,6 +976,7 @@ struct EventCtx<'a> {
     powering_off: &'a AtomicBool,
     works: &'a Arc<WorksCtx>,
     worker: &'a Option<WorkerLink>,
+    updates: &'a Arc<UpdateCtx>,
 }
 
 /// Sends the local whitelist if it changed since it was last sent.
@@ -881,6 +1030,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
         powering_off: _,
         works,
         worker: _,
+        updates: _,
     } = *cx;
     match ev {
         ConnEvent::Online { welcome } => {
@@ -920,6 +1070,10 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
             if let Some(w) = welcome.works_storage {
                 set_works_storage(&cx.works.storage, w);
             }
+            confirm_update(cx);
+            if let Some(u) = welcome.agent_update {
+                handle_agent_update(&u.version, cx);
+            }
             for cmd in &welcome.pending {
                 answer(cmd, cx, seen);
             }
@@ -950,6 +1104,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
         ConnEvent::Command(cmd) => answer(&cmd, cx, seen),
         ConnEvent::SetLocalWhitelist(set) => apply_whitelist(set, whitelist, engine, conn),
         ConnEvent::WorksStorage(w) => set_works_storage(&works.storage, w),
+        ConnEvent::AgentUpdate(u) => handle_agent_update(&u.version, cx),
         ConnEvent::Offline { .. } => with(live, |l| l.online = false),
         ConnEvent::Revoked => {
             tracing::warn!("revoked: keeping the last policy");

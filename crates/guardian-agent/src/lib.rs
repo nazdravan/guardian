@@ -12,6 +12,7 @@ mod listener;
 pub mod local;
 pub mod local_whitelist;
 pub mod store;
+pub mod update;
 pub mod worker;
 pub mod works;
 

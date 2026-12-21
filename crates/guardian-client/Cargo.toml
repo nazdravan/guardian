@@ -6,7 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+bytes.workspace = true
 hex.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["client", "http1"] }
 hyper-util.workspace = true
 rustls.workspace = true
 rustls-native-certs.workspace = true
@@ -18,6 +21,7 @@ tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 tonic.workspace = true
 tower.workspace = true
+webpki-roots.workspace = true
 
 [dev-dependencies]
 guardian-proto.workspace = true

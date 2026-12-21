@@ -6,11 +6,11 @@ use guardian_core::policy::{Profile, ProfileId};
 use guardian_proto::v1 as pb;
 use guardian_proto::v1::admin_server::Admin;
 use guardian_proto::v1::{
-    ComputerIdRequest, ComputerList, ConsoleList, CreateEnrollCodeRequest, CreateRoomRequest,
-    CreateUserRequest, Empty, EnrollCode, IdRequest, LocalWhitelistInfo, ProfileList,
-    RenameRoomRequest, Room, RoomList, SetLocalWhitelistRequest, SetUserRoomsRequest,
-    SetWorksStorageRequest, Settings, UpdateComputerRequest, UpdateUserRequest, User, UserList,
-    WorksStorageInfo,
+    AgentUpdateInfo, ComputerIdRequest, ComputerList, ConsoleList, CreateEnrollCodeRequest,
+    CreateRoomRequest, CreateUserRequest, Empty, EnrollCode, IdRequest, LocalWhitelistInfo,
+    ProfileList, RenameRoomRequest, Room, RoomList, SetAgentUpdateRequest,
+    SetLocalWhitelistRequest, SetUserRoomsRequest, SetWorksStorageRequest, Settings,
+    UpdateComputerRequest, UpdateUserRequest, User, UserList, WorksStorageInfo,
 };
 use tonic::{Request, Response, Status};
 
@@ -311,6 +311,51 @@ impl Admin for AdminSvc {
         Ok(Response::new(works_info(&self.state).await?))
     }
 
+    async fn get_agent_update(
+        &self,
+        req: Request<Empty>,
+    ) -> Result<Response<AgentUpdateInfo>, Status> {
+        self.admin(&req).await?;
+        Ok(Response::new(update_info(&self.state).await?))
+    }
+
+    async fn check_agent_update(
+        &self,
+        req: Request<Empty>,
+    ) -> Result<Response<AgentUpdateInfo>, Status> {
+        self.admin(&req).await?;
+        self.state.check_updates().await;
+        Ok(Response::new(update_info(&self.state).await?))
+    }
+
+    async fn set_agent_update(
+        &self,
+        req: Request<SetAgentUpdateRequest>,
+    ) -> Result<Response<AgentUpdateInfo>, Status> {
+        let c = self.admin(&req).await?;
+        let r = req.into_inner();
+        let version = if r.version.trim().is_empty() {
+            String::new()
+        } else {
+            guardian_core::update::Version::parse(&r.version)
+                .map_err(|e| Status::invalid_argument(e.to_string()))?
+                .to_string()
+        };
+        db::settings::set_agent_update(&self.state.db, &version).await?;
+        self.state.audit(
+            Some(c.user_id),
+            "SetAgentUpdate",
+            "settings".into(),
+            if version.is_empty() {
+                "cleared".to_string()
+            } else {
+                format!("version={version}")
+            },
+        );
+        self.state.push_agent_update_all().await;
+        Ok(Response::new(update_info(&self.state).await?))
+    }
+
     async fn get_settings(&self, req: Request<Empty>) -> Result<Response<Settings>, Status> {
         self.admin(&req).await?;
         Ok(Response::new(db::settings::get(&self.state.db).await?))
@@ -346,5 +391,15 @@ async fn works_info(state: &AppState) -> Result<WorksStorageInfo, Status> {
         configured: !config.is_empty(),
         remote_type: guardian_core::works::remote_type(&config).unwrap_or_default(),
         path,
+    })
+}
+
+async fn update_info(state: &AppState) -> Result<AgentUpdateInfo, Status> {
+    let check = state.update_check();
+    Ok(AgentUpdateInfo {
+        latest: check.latest,
+        checked_at_unix: check.checked_at,
+        check_error: check.error,
+        target: db::settings::agent_update(&state.db).await?,
     })
 }

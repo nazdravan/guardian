@@ -275,7 +275,11 @@ fn service_main() {
             .map_err(|e| e.to_string())
         });
     let exit = match result {
-        Ok(()) => ok,
+        Ok(crate::RunEnd::Stopped) => ok,
+        // A non-crash failure: the recovery actions restart the service in 5 s.
+        Ok(crate::RunEnd::Restart) => {
+            ServiceExitCode::ServiceSpecific(u32::from(crate::RESTART_EXIT_CODE))
+        }
         Err(e) => {
             tracing::error!("{e}");
             ServiceExitCode::ServiceSpecific(1)

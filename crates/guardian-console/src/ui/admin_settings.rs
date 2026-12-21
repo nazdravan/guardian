@@ -55,6 +55,8 @@ impl<B: Backend> ConsoleApp<B> {
         ui.separator();
         self.works_storage(ui);
         ui.separator();
+        self.agent_updates(ui);
+        ui.separator();
         ui.strong("This console");
         match &self.mode {
             Some(Mode::Remote {
@@ -152,5 +154,76 @@ impl<B: Backend> ConsoleApp<B> {
                 });
             }
         });
+    }
+
+    fn agent_updates(&mut self, ui: &mut egui::Ui) {
+        ui.strong("Agent updates");
+        let computers = self.fleet.computers();
+        let mut versions: std::collections::BTreeMap<String, usize> = Default::default();
+        for c in &computers {
+            let v = if c.agent_version.is_empty() {
+                "?".to_string()
+            } else {
+                c.agent_version.clone()
+            };
+            *versions.entry(v).or_default() += 1;
+        }
+        if !versions.is_empty() {
+            let list: Vec<String> = versions
+                .iter()
+                .map(|(v, n)| format!("{v} on {n}"))
+                .collect();
+            ui.label(format!("Agents: {}", list.join(", ")));
+        }
+        let Some(u) = self.admin.agent_update.clone() else {
+            ui.label("Loading…");
+            return;
+        };
+        ui.horizontal(|ui| {
+            ui.label(if u.latest.is_empty() {
+                "Newest release on GitHub: none with signed agent files yet".to_string()
+            } else {
+                format!("Newest release on GitHub: {}", u.latest)
+            });
+            if ui.button("Check now").clicked() {
+                self.backend.send(Action::CheckAgentUpdate);
+            }
+        });
+        if !u.check_error.is_empty() {
+            ui.colored_label(ui.visuals().error_fg_color, &u.check_error);
+        }
+        if !u.target.is_empty() {
+            ui.label(format!(
+                "Agents are asked to run {}: online ones update now, the others when they connect.",
+                u.target
+            ));
+        }
+        ui.horizontal(|ui| {
+            if !u.latest.is_empty()
+                && u.latest != u.target
+                && ui
+                    .button(format!("Update all agents to {}", u.latest))
+                    .on_hover_text(
+                        "Every agent downloads it from GitHub, checks its signature and restarts \
+                         (a few seconds; the profile keeps being enforced)",
+                    )
+                    .clicked()
+            {
+                self.backend.send(Action::SetAgentUpdate {
+                    version: u.latest.clone(),
+                });
+            }
+            if !u.target.is_empty() && ui.button("Stop updating").clicked() {
+                self.backend.send(Action::SetAgentUpdate {
+                    version: String::new(),
+                });
+            }
+        });
+        for c in computers.iter().filter(|c| !c.update_error.is_empty()) {
+            ui.colored_label(
+                ui.visuals().error_fg_color,
+                format!("{}: {}", c.name, c.update_error),
+            );
+        }
     }
 }

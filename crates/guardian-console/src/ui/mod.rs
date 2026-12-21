@@ -101,6 +101,7 @@ struct Admin {
     school: Option<Settings>,
     retention: String,
     works: Option<guardian_proto::v1::WorksStorageInfo>,
+    agent_update: Option<guardian_proto::v1::AgentUpdateInfo>,
     works_config: String,
     works_path: String,
     code: Option<EnrollCode>,
@@ -125,6 +126,7 @@ impl Default for Admin {
             school: None,
             retention: String::new(),
             works: None,
+            agent_update: None,
             works_config: String::new(),
             works_path: String::new(),
             code: None,
@@ -336,6 +338,7 @@ impl<B: Backend> ConsoleApp<B> {
                 self.admin.retention = st.retention_days.to_string();
                 self.admin.school = Some(st);
             }
+            Event::AgentUpdate(u) => self.admin.agent_update = Some(u),
             Event::WorksStorage(w) => {
                 self.admin.works_path = w.path.clone();
                 self.admin.works_config.clear();
@@ -729,6 +732,7 @@ impl<B: Backend> ConsoleApp<B> {
                                 Tab::Settings => {
                                     self.backend.send(Action::LoadSettings);
                                     self.backend.send(Action::LoadWorksStorage);
+                                    self.backend.send(Action::LoadAgentUpdate);
                                 }
                                 _ => {}
                             }

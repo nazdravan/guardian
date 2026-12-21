@@ -12,5 +12,6 @@ pub mod protected;
 pub mod random;
 pub mod site;
 pub mod trusted;
+pub mod update;
 pub mod whitelist;
 pub mod works;

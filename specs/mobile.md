@@ -86,7 +86,8 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
   delete), **Users** (create; role, a teacher's rooms, enable/disable, reset password), **Add computers** (a
   room code — 50 uses, 1 day — or one computer — 15 min — and the Windows and Linux commands with Copy, with the
   pin), **Consoles** (console codes for local fallback mode, revoke), **Server settings** (school default
-  profile, days of history); **Change password**, **Sign out**, **Change server**, the app version.
+  profile, days of history; the **Agent updates** card: agents per version, the newest signed release on
+  GitHub, **Update all agents to X** / **Check now** / **Stop updating**, each computer's update error); **Change password**, **Sign out**, **Change server**, the app version.
 
 ## Not on the phone
 

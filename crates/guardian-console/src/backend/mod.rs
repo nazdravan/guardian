@@ -194,6 +194,15 @@ pub enum Action {
     },
     /// Fetch the works storage (admin).
     LoadWorksStorage,
+    /// Fetch the agent update state (admin).
+    LoadAgentUpdate,
+    /// Ask GitHub for the newest agent release now (admin).
+    CheckAgentUpdate,
+    /// Ask every agent to run `version` ("" = stop asking) (admin).
+    SetAgentUpdate {
+        /// Release.
+        version: String,
+    },
     /// Set the works storage (admin): an empty `config` keeps the stored remote.
     SaveWorksStorage {
         /// rclone remote (`key = value` lines).
@@ -347,6 +356,8 @@ pub enum Event {
     Settings(Settings),
     /// The works storage (admin).
     WorksStorage(WorksStorageInfo),
+    /// The agent update state.
+    AgentUpdate(guardian_proto::v1::AgentUpdateInfo),
     /// A new enrollment code.
     Code(EnrollCode),
     /// Closed programs for this query, newest first.

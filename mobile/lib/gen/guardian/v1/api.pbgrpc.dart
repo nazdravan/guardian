@@ -377,6 +377,31 @@ class AdminClient extends $grpc.Client {
     return $createUnaryCall(_$setWorksStorage, request, options: options);
   }
 
+  /// Agent self-update: what GitHub offers and what the agents are asked to run.
+  $grpc.ResponseFuture<$0.AgentUpdateInfo> getAgentUpdate(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getAgentUpdate, request, options: options);
+  }
+
+  /// Asks GitHub now instead of waiting for the next check (every 6 h).
+  $grpc.ResponseFuture<$0.AgentUpdateInfo> checkAgentUpdate(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$checkAgentUpdate, request, options: options);
+  }
+
+  /// Every agent installs `version` now (online ones at once, the others when
+  /// they connect); empty = stop asking.
+  $grpc.ResponseFuture<$0.AgentUpdateInfo> setAgentUpdate(
+    $0.SetAgentUpdateRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setAgentUpdate, request, options: options);
+  }
+
   // method descriptors
 
   static final _$listUsers = $grpc.ClientMethod<$0.Empty, $0.UserList>(
@@ -478,6 +503,18 @@ class AdminClient extends $grpc.Client {
           '/guardian.v1.Admin/SetWorksStorage',
           ($0.SetWorksStorageRequest value) => value.writeToBuffer(),
           $0.WorksStorageInfo.fromBuffer);
+  static final _$getAgentUpdate = $grpc.ClientMethod<$0.Empty, $0.AgentUpdateInfo>(
+      '/guardian.v1.Admin/GetAgentUpdate',
+      ($0.Empty value) => value.writeToBuffer(),
+      $0.AgentUpdateInfo.fromBuffer);
+  static final _$checkAgentUpdate = $grpc.ClientMethod<$0.Empty, $0.AgentUpdateInfo>(
+      '/guardian.v1.Admin/CheckAgentUpdate',
+      ($0.Empty value) => value.writeToBuffer(),
+      $0.AgentUpdateInfo.fromBuffer);
+  static final _$setAgentUpdate = $grpc.ClientMethod<$0.SetAgentUpdateRequest, $0.AgentUpdateInfo>(
+      '/guardian.v1.Admin/SetAgentUpdate',
+      ($0.SetAgentUpdateRequest value) => value.writeToBuffer(),
+      $0.AgentUpdateInfo.fromBuffer);
 }
 
 @$pb.GrpcServiceName('guardian.v1.Admin')
@@ -653,6 +690,27 @@ abstract class AdminServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.SetWorksStorageRequest.fromBuffer(value),
         ($0.WorksStorageInfo value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.AgentUpdateInfo>(
+        'GetAgentUpdate',
+        getAgentUpdate_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.AgentUpdateInfo value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.AgentUpdateInfo>(
+        'CheckAgentUpdate',
+        checkAgentUpdate_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.AgentUpdateInfo value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetAgentUpdateRequest, $0.AgentUpdateInfo>(
+        'SetAgentUpdate',
+        setAgentUpdate_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.SetAgentUpdateRequest.fromBuffer(value),
+        ($0.AgentUpdateInfo value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.UserList> listUsers_Pre(
@@ -827,6 +885,28 @@ abstract class AdminServiceBase extends $grpc.Service {
 
   $async.Future<$0.WorksStorageInfo> setWorksStorage(
       $grpc.ServiceCall call, $0.SetWorksStorageRequest request);
+
+  $async.Future<$0.AgentUpdateInfo> getAgentUpdate_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return getAgentUpdate($call, await $request);
+  }
+
+  $async.Future<$0.AgentUpdateInfo> getAgentUpdate($grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.AgentUpdateInfo> checkAgentUpdate_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return checkAgentUpdate($call, await $request);
+  }
+
+  $async.Future<$0.AgentUpdateInfo> checkAgentUpdate($grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.AgentUpdateInfo> setAgentUpdate_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.SetAgentUpdateRequest> $request) async {
+    return setAgentUpdate($call, await $request);
+  }
+
+  $async.Future<$0.AgentUpdateInfo> setAgentUpdate(
+      $grpc.ServiceCall call, $0.SetAgentUpdateRequest request);
 }
 
 @$pb.GrpcServiceName('guardian.v1.Control')

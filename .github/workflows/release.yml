@@ -6,7 +6,8 @@
 #
 # Linux binaries come from the linux job, Windows ones (64-bit server, CLI and
 # agent; 32-bit agent, console and setup) from the windows job; the package job
-# packs them with scripts/package.sh. To ship a release: bump VERSION and push
+# packs them with scripts/package.sh and scripts/agent-update.sh (the agents'
+# self-update assets, signed). To ship a release: bump VERSION and push
 # to main. Any other push just rebuilds and keeps the zip as a run artifact.
 name: release
 
@@ -129,6 +130,29 @@ jobs:
           bash scripts/test-package.sh
           ./scripts/package.sh --linux bins/bin-linux --win64 bins/bin-win64 --win32 bins/bin-win32 --out dist
 
+      # Agent self-update: the agent and worker of each platform plus a manifest
+      # signed with the release key (secret AGENT_UPDATE_SIGNING_KEY, the PEM of
+      # guardian_core::update::RELEASE_PUBLIC_KEY). Without it agents cannot
+      # update to this release.
+      - name: Agent update assets
+        env:
+          AGENT_UPDATE_SIGNING_KEY: ${{ secrets.AGENT_UPDATE_SIGNING_KEY }}
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          chmod +x bins/bin-linux/*
+          key=()
+          if [ -n "$AGENT_UPDATE_SIGNING_KEY" ]; then
+            umask 077
+            printf '%s\n' "$AGENT_UPDATE_SIGNING_KEY" > "$RUNNER_TEMP/update-key.pem"
+            key=(--key "$RUNNER_TEMP/update-key.pem")
+          else
+            echo "::warning::No AGENT_UPDATE_SIGNING_KEY secret: agents cannot update to this release."
+          fi
+          bash scripts/agent-update.sh --version "$V" --linux bins/bin-linux --win64 bins/bin-win64 \
+            --win32 bins/bin-win32 --out dist/agent-update "${key[@]}"
+          rm -f "$RUNNER_TEMP/update-key.pem"
+          if [ ! -f dist/agent-update/agent-update.txt.sig ]; then rm -rf dist/agent-update; fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: guardian-${{ steps.version.outputs.version }}
@@ -140,5 +164,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$V" "dist/guardian-$V.zip" \
+          update=()
+          if [ -d dist/agent-update ]; then update=(dist/agent-update/*); fi
+          gh release create "$V" "dist/guardian-$V.zip" "${update[@]}" \
             --title "Guardian $V" --target "$GITHUB_SHA" --generate-notes

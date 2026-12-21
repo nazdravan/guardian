@@ -52,6 +52,8 @@ pub struct ComputerView {
     pub os: String,
     /// Agent version.
     pub agent_version: String,
+    /// The last agent update that failed here ("" = none).
+    pub update_error: String,
     /// Room id (0 = none).
     pub room_id: i64,
     /// Exception profile id (0 = none).
@@ -190,6 +192,7 @@ impl Fleet {
             exception: c.exception_profile_id != 0,
             os: c.os.clone(),
             agent_version: c.agent_version.clone(),
+            update_error: c.update_error.clone(),
             room_id: c.room_id,
             exception_profile_id: c.exception_profile_id,
         }

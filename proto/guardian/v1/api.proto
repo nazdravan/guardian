@@ -90,6 +90,9 @@ message Computer {
   int64 effective_profile_id = 11;
   // ed25519 key of the agent (for the local fallback channel).
   bytes public_key = 12;
+  // The last agent update that failed on this computer ("3.0.1: …"); empty when
+  // none failed or it runs the version it was asked for.
+  string update_error = 13;
 }
 
 // ---- Admin ----
@@ -123,6 +126,13 @@ service Admin {
   // Where "Collect works" uploads (an rclone remote); the secret is never returned.
   rpc GetWorksStorage(Empty) returns (WorksStorageInfo);
   rpc SetWorksStorage(SetWorksStorageRequest) returns (WorksStorageInfo);
+  // Agent self-update: what GitHub offers and what the agents are asked to run.
+  rpc GetAgentUpdate(Empty) returns (AgentUpdateInfo);
+  // Asks GitHub now instead of waiting for the next check (every 6 h).
+  rpc CheckAgentUpdate(Empty) returns (AgentUpdateInfo);
+  // Every agent installs `version` now (online ones at once, the others when
+  // they connect); empty = stop asking.
+  rpc SetAgentUpdate(SetAgentUpdateRequest) returns (AgentUpdateInfo);
 }
 
 message UserList {
@@ -232,6 +242,20 @@ message SetWorksStorageRequest {
   string path = 2;
   // Forget the remote (config and path are ignored).
   bool clear = 3;
+}
+
+message SetAgentUpdateRequest {
+  string version = 1;
+}
+
+message AgentUpdateInfo {
+  // The newest release on GitHub with signed agent files; empty if unknown.
+  string latest = 1;
+  // When GitHub was last asked (0 = never) and why that failed, if it did.
+  int64 checked_at_unix = 2;
+  string check_error = 3;
+  // The version agents are asked to run; empty = none.
+  string target = 4;
 }
 
 message WorksStorageInfo {

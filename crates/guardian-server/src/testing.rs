@@ -84,6 +84,8 @@ impl TestServer {
     pub async fn start_with(f: impl FnOnce(&mut ServerConfig)) -> TestServer {
         let dir = tempfile::tempdir().expect("tempdir");
         let mut config = ServerConfig::new(dir.path().to_path_buf(), TlsMode::InsecurePlaintext);
+        // Tests never ask GitHub.
+        config.update_check_url = None;
         config.listen = "127.0.0.1:0".parse().expect("addr");
         config.handshake_timeout = Duration::from_secs(1);
         config.idle_timeout = Duration::from_secs(2);

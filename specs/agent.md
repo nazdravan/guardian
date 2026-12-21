@@ -9,7 +9,7 @@ It talks to the stage 1 server described in [`server.md`](server.md). No compati
 | Crate | Role |
 |---|---|
 | `guardian-platform` | Everything the agent needs from the OS behind the `Platform` trait: processes, kill, process-start events, trusted roots, system info, active user session, spawning in that session, powering off (`power`: the `shutdown` command line per OS); local IPC (`ipc`). Feature `testing` = `FakePlatform` |
-| `guardian-agent` | Library (enroll, connection, engine, worker manager, files) + binary `guardian-agent` |
+| `guardian-agent` | Library (enroll, connection, engine, worker manager, files, self-update) + binary `guardian-agent` |
 | `guardian-worker` | Library `run(endpoint, connect_timeout)` / `run_with(…, opener)` + binary `guardian-worker`, started in the user session: hello, ping/pong, opening links (`site.open`) |
 | `guardian-core` | Unchanged role: the kill/allow decision (`enforce::decide`) and `TrustedRoots` live here |
 
@@ -156,6 +156,36 @@ a background task, one at a time ("a collection is already running" otherwise):
    and is deleted afterwards. Only new or changed files are uploaded; nothing is deleted on either side.
 4. The JSON log on stderr is summarised (`LogSummary`: "Copied…" lines, the last error): `ok` "N files
    uploaded" / "nothing new to upload", or `failed` with the last error; stopped after 50 min.
+
+## Self-update (`update.rs`, `agent.update`)
+
+The installed agent (`main.rs`: `UpdateOptions::production(<exe dir>)`) announces `agent.update`. An admin picks
+a release in the console or the app (`SetAgentUpdate`); the server sends `AgentUpdate{version}`, and only the
+version, never an address or a file:
+
+1. Same as the running version → `UpdateStatus{version, error: ""}`. A version rolled back here before
+   (`update-failed.txt`) is not tried again ("rolled back: …"). One update at a time.
+2. `install`: downloads `https://github.com/nazdravan/guardian/releases/download/<version>/agent-update.txt` and
+   `.sig` (`guardian_client::https::Fetcher`: system + Mozilla roots, https only, redirects followed, size
+   limits, 10 min per file), checks the ed25519 signature against the compiled
+   `guardian_core::update::RELEASE_PUBLIC_KEY` and that the manifest is for that version, takes this platform's
+   files (`this_platform()`: `linux-x86_64`, `windows-x86_64`, `windows-x86`; only `guardian-agent[.exe]` and
+   `guardian-worker[.exe]`), downloads each to `<name>.new` and checks size and SHA-256 (Unix mode 0755). Any
+   failure → `UpdateStatus{version, error}` and nothing changes.
+3. Writes `update.txt` in the data dir (`from`, `to`, `starts`), renames `<name>` → `<name>.old` and
+   `<name>.new` → `<name>` (a running program may be renamed on both systems; a failed rename puts back what
+   was swapped), then asks to restart: `run_until` returns `RunEnd::Restart`, the agent stops cleanly and exits
+   with code 3 — systemd (`Restart=always`) or the Windows service manager (restart on non-crash failures,
+   5 s) starts the new files. The profile is enforced again from `state.pb` before connecting, as on any start.
+4. `on_start`: a marker for this version → its start is counted; the first Welcome confirms it (`.old` files and
+   marker removed, `UpdateStatus{version, ""}`). More than 3 starts, or no connection within 2 min
+   (`confirm_within`) → the `.old` files are put back (the new ones become `.bad`), the version is written to
+   `update-failed.txt`, and the agent restarts on the old version. A marker for another version is dropped.
+
+The release (`.github/workflows/release.yml`) carries these files: `scripts/agent-update.sh` writes
+`agent-update.txt` and signs it with the GitHub secret `AGENT_UPDATE_SIGNING_KEY`, the PEM of the ed25519 key.
+Without that secret a release has no update files. Losing the key means agents can only be updated by
+reinstalling them with a new public key.
 
 ## Open a link (`site.open`)
 

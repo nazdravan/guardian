@@ -33,6 +33,7 @@ room), `INVALID_ARGUMENT` (validation, with the field in the message), `NOT_FOUN
 | `CreateEnrollCode{kind, room_id, max_uses, ttl_seconds}` → `EnrollCode` | `ENROLL_AGENT` (one computer, or a room code) or `ENROLL_CONSOLE` |
 | `ListConsoles`, `RevokeConsole{id}` | consoles enrolled for local fallback mode |
 | `GetSettings`, `UpdateSettings(Settings{default_profile_id, retention_days})` | school default profile, audit/command retention |
+| `GetAgentUpdate()`, `CheckAgentUpdate()` (asks GitHub now), `SetAgentUpdate{version}` → `AgentUpdateInfo{latest, checked_at_unix, check_error, target}` | admin | agent self-update: `latest` = the newest GitHub release with signed agent files, `target` = the version every agent is asked to install now (`MAJOR.MINOR.PATCH`, else `INVALID_ARGUMENT`; empty = stop asking; audited `SetAgentUpdate`). Online agents get it at once, the others in their next Welcome. `Computer.update_error` shows a failure ("3.0.2: the release signature is not valid", "3.0.1: rolled back: …") |
 | `GetWorksStorage()`, `SetWorksStorage{config, path, clear}` → `WorksStorageInfo{configured, remote_type, path}` | admin | where **Collect works** uploads: an rclone remote (`config`: `key = value` lines with `type`, e.g. `type = drive` + `token = {…}`; a `[name]` line and comments are dropped; ≤ 16 KiB; empty = keep the stored one) and a folder (`path`, plain, no `..`). The secret is never returned or audited. Every connected agent with `files.collect` gets `WorksStorage{config, folder: "<path>/<computer name>"}` at once and in each Welcome; a rename sends the new folder |
 | `GetLocalWhitelist(ComputerIdRequest)`, `SetLocalWhitelist{computer_id, apps}` → `LocalWhitelistInfo` | a computer's local `whitelist.txt` (programs allowed there in whitelist mode, on top of the profile's list): `reported`, `apps`, `reported_at_unix` as the agent last reported it; `pending`, `pending_apps` for a change not applied yet; `error` (why the last change failed on the computer); `online`; `editable_now` (online with the `local.whitelist` capability). `Set` validates every name like profile apps (sorted, lowercased, duplicates dropped, at most 2000; a bad name → `INVALID_ARGUMENT`), replaces any change still waiting and sends it now or when the computer connects; unknown computer → `NOT_FOUND` |
 
@@ -67,6 +68,8 @@ One protobuf frame per binary message (`AgentFrame` from the agent, `ServerFrame
    capability) and, after local fallback mode, `LocalAudit` (answered by `LocalAuditAck`). The server also sends
    `WorksStorage{config, folder}`, only to agents with `files.collect` (when an admin changes it, when the
    computer is renamed; a new connection gets it inside Welcome, before the pending commands); the agent keeps it in memory only.
+   Agents announcing `agent.update` get `AgentUpdate{version}` in `Welcome.agent_update` and on every
+   `SetAgentUpdate`, and send `UpdateStatus{version, error}` (error empty = running the version asked for).
 4. Errors: `ServerError{code}` with `invalid_code`, `unauthorized`, `protocol`, `rate_limited`, `revoked`.
 
 The local channel between consoles and agents (`local.proto`: `LocalRequest`, `LocalReply`, discovery) is in
@@ -76,7 +79,8 @@ The local channel between consoles and agents (`local.proto`: `LocalRequest`, `L
 
 `guardian-cli` wraps the gRPC API for scripts (`guardian-cli --help`): `init`, `login`, `logout`, `whoami`,
 `passwd`, `user`, `room`, `profile`, `computer`, `code`, `console`, `send`, `command`, `kills`, `watch`,
-`settings` (`settings works`, `settings works-set --config-file F|- --path P`, `settings works-clear`;
+`settings` (`settings works`, `settings works-set --config-file F|- --path P`, `settings works-clear`,
+`settings agent-update [--check] [--set VERSION|latest] [--stop]`;
 `send --room R collect-works`, which expires after an hour unless `--ttl` says otherwise). `guardian-cli kills [--computer ID] [--room R] [--hours 24] [--limit 500]` prints time (UTC),
 computer, program, user and `×count`; `--hours 0` = everything kept. `guardian-cli computer whitelist ID
 [--add NAME…] [--remove NAME…] [--set [NAME…]]` shows a computer's local whitelist and changes it (`--add` and

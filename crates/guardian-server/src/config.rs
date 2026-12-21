@@ -41,6 +41,11 @@ pub struct ServerConfig {
     pub retention_interval: Duration,
     /// Allowed `Init`/`Login`/`EnrollConsole`/agent-enroll attempts per IP per minute (default 10).
     pub auth_rate_per_minute: u32,
+    /// GitHub's releases list, asked for the newest signed agent release
+    /// (default [`crate::updates::RELEASES_URL`]; `None` = never asked).
+    pub update_check_url: Option<String>,
+    /// How often it is asked (default 6 h; the first time a minute after start).
+    pub update_check_interval: Duration,
 }
 
 impl ServerConfig {
@@ -56,6 +61,8 @@ impl ServerConfig {
             expiry_interval: Duration::from_secs(10),
             retention_interval: Duration::from_secs(24 * 60 * 60),
             auth_rate_per_minute: 10,
+            update_check_url: Some(crate::updates::RELEASES_URL.to_string()),
+            update_check_interval: Duration::from_secs(6 * 60 * 60),
         }
     }
 }

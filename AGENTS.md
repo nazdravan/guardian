@@ -31,9 +31,9 @@ Cargo workspace at the repo root (`Cargo.toml`, `crates/*`, `proto/`), Rust edit
 | Crate | What |
 |---|---|
 | `crates/guardian-proto` | `proto/guardian/v1/*.proto` compiled with `protox` in `build.rs` (no `protoc`) |
-| `crates/guardian-core` | policy, local fallback rules, protected processes, kill/allow decision, ed25519 keys, codes, feature registry, the local `whitelist.txt` format, the works storage (rclone remote) rules, the links a teacher may open |
+| `crates/guardian-core` | policy, local fallback rules, protected processes, kill/allow decision, ed25519 keys, codes, feature registry, the local `whitelist.txt` format, the works storage (rclone remote) rules, the links a teacher may open, agent self-update (signed manifest, `RELEASE_PUBLIC_KEY`, versions) |
 | `crates/guardian-server` | server library + `guardian-server` binary; feature `testing` = `TestServer`, `SimAgent` |
-| `crates/guardian-client` | TLS with certificate pin, gRPC channel, token interceptor, WebSocket connector |
+| `crates/guardian-client` | TLS with certificate pin, gRPC channel, token interceptor, WebSocket connector, `https::Fetcher` (public downloads: system + Mozilla roots, redirects, size limits) |
 | `crates/guardian-local` | local fallback channel: Noise IK over TCP with the ed25519 keys, signed UDP discovery |
 | `crates/guardian-cli` | `guardian-cli` |
 | `crates/guardian-platform` | OS access behind the `Platform` trait (Linux `/proc` + proc connector + `loginctl`, Windows ToolHelp + ETW + WTS, powering off with the system's `shutdown`, opening a link with `xdg-open` / `rundll32 url.dll`), local IPC, Windows elevation/console helpers; feature `testing` = `FakePlatform` |
@@ -62,7 +62,7 @@ cargo deny check
   guardian-agent --test real_linux`.
 - Windows code is checked locally with `cargo clippy --target x86_64-pc-windows-gnu` / `i686-pc-windows-gnu`;
   its tests (incl. ETW and `guardian-setup`'s `winhost`) run in the CI `windows` job.
-- Scripts: `bash scripts/test-package.sh` (archive layout), `python3 -I scripts/check-workflows.py`,
+- Scripts: `bash scripts/agent-update.sh` (a release's signed agent-update assets), `bash scripts/test-package.sh` (archive layout), `python3 -I scripts/check-workflows.py`,
   `bash scripts/check-no-go.sh --docs`, `bash scripts/check-docs.sh` (links and the landing page's i18n keys).
 
 ## Android app (`mobile/`)
@@ -113,7 +113,11 @@ guardian-<VERSION>.zip
 `.github/workflows/release.yml` runs **only on push to `main`**: a `linux` and a `windows` job build and test,
 `package` packs the zip and publishes a GitHub Release only when `VERSION` names a version with no tag yet.
 Windows binaries are signed (Authenticode) only when the `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`
-secrets exist. `.github/workflows/rust.yml` runs the checks on every push touching Rust, packaging or scripts.
+secrets exist. Next to the zip, a release carries the agents' self-update files (`scripts/agent-update.sh`:
+`guardian-agent-<platform>[.exe]`, `guardian-worker-<platform>[.exe]` for `linux-x86_64`, `windows-x86_64`,
+`windows-x86`, and `agent-update.txt` + `.sig`), signed with the secret `AGENT_UPDATE_SIGNING_KEY` (PEM of the
+ed25519 key whose public half is `guardian_core::update::RELEASE_PUBLIC_KEY`; the maintainer keeps a copy
+outside the repo). Without the secret the release has no update files and agents cannot update to it. `.github/workflows/rust.yml` runs the checks on every push touching Rust, packaging or scripts.
 
 Install paths: the Linux server binary `/usr/local/bin/guardian-server` (data `/var/lib/guardian`), the Linux
 agent `/opt/guardian-agent/` (config `/etc/guardian-agent/agent.toml`, data `/var/lib/guardian-agent`), the

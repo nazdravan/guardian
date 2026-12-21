@@ -277,3 +277,53 @@ fn works_storage_is_set_in_settings() {
             .any(|a| matches!(a, Action::SaveWorksStorage { clear: true, .. }))
     );
 }
+
+#[test]
+fn agents_are_updated_from_settings() {
+    use guardian_proto::v1::AgentUpdateInfo;
+    let (mut h, fake) = signed_in(Role::Admin);
+    open_tab(&mut h, "Settings");
+    assert!(
+        sent(&fake)
+            .iter()
+            .any(|a| matches!(a, Action::LoadAgentUpdate))
+    );
+    fake.push(Event::AgentUpdate(AgentUpdateInfo {
+        latest: "3.0.1".into(),
+        checked_at_unix: 1,
+        check_error: String::new(),
+        target: String::new(),
+    }));
+    h.run();
+    h.get_by_label("Newest release on GitHub: 3.0.1");
+    h.get_by_label("Check now").click();
+    h.run();
+    assert!(
+        sent(&fake)
+            .iter()
+            .any(|a| matches!(a, Action::CheckAgentUpdate))
+    );
+    h.get_by_label("Update all agents to 3.0.1").click();
+    h.run();
+    assert!(
+        sent(&fake)
+            .iter()
+            .any(|a| matches!(a, Action::SetAgentUpdate { version } if version == "3.0.1"))
+    );
+    fake.push(Event::AgentUpdate(AgentUpdateInfo {
+        latest: "3.0.1".into(),
+        checked_at_unix: 1,
+        check_error: String::new(),
+        target: "3.0.1".into(),
+    }));
+    h.run();
+    assert!(h.query_by_label("Update all agents to 3.0.1").is_none());
+    h.get_by_label_contains("Agents are asked to run 3.0.1");
+    h.get_by_label("Stop updating").click();
+    h.run();
+    assert!(
+        sent(&fake)
+            .iter()
+            .any(|a| matches!(a, Action::SetAgentUpdate { version } if version.is_empty()))
+    );
+}

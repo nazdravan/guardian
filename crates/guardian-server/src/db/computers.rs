@@ -32,6 +32,8 @@ pub struct ComputerRow {
     pub last_seen: Option<i64>,
     /// Active profile of the room.
     pub room_profile_id: Option<i64>,
+    /// The last agent update that failed here ("" = none).
+    pub update_error: String,
 }
 
 impl ComputerRow {
@@ -60,12 +62,13 @@ impl ComputerRow {
             last_seen_unix: self.last_seen.unwrap_or(0),
             effective_profile_id: self.effective_profile(school_default),
             public_key: self.public_key.clone(),
+            update_error: self.update_error.clone(),
         }
     }
 }
 
 const SELECT: &str = "SELECT c.id, c.public_key, c.name, c.hostname, c.os, c.agent_version, \
-     c.room_id, c.exception_profile_id, c.lan_addresses, c.last_seen, r.active_profile_id AS room_profile_id \
+     c.room_id, c.exception_profile_id, c.lan_addresses, c.last_seen, c.update_error, r.active_profile_id AS room_profile_id \
      FROM computers c LEFT JOIN rooms r ON r.id = c.room_id";
 
 fn row(r: &sqlx::sqlite::SqliteRow) -> Result<ComputerRow, sqlx::Error> {
@@ -82,6 +85,7 @@ fn row(r: &sqlx::sqlite::SqliteRow) -> Result<ComputerRow, sqlx::Error> {
         lan_addresses: serde_json::from_str(&lan).unwrap_or_default(),
         last_seen: r.try_get("last_seen")?,
         room_profile_id: r.try_get("room_profile_id")?,
+        update_error: r.try_get("update_error")?,
     })
 }
 
@@ -257,5 +261,16 @@ pub async fn set_system_info(db: &Db, id: u64, info: &pb::SystemInfo) -> Result<
     .bind(id_i64(id))
     .execute(&db.write)
     .await?;
+    Ok(())
+}
+
+/// Stores how the last agent update went on a computer ("" = fine).
+pub async fn set_update_error(db: &Db, id: u64, error: &str) -> Result<(), DbError> {
+    let error: String = error.chars().take(500).collect();
+    sqlx::query("UPDATE computers SET update_error = ? WHERE id = ?")
+        .bind(error)
+        .bind(id_i64(id))
+        .execute(&db.write)
+        .await?;
     Ok(())
 }

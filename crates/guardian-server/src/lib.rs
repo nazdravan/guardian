@@ -22,6 +22,7 @@ pub mod state;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod tls;
+pub mod updates;
 pub mod ws;
 
 pub use config::{ServerConfig, TlsMode};
@@ -123,6 +124,7 @@ pub async fn start(config: ServerConfig) -> Result<ServerHandle, StartError> {
         bootstrap: Mutex::new(bootstrap),
         config: config.clone(),
         hub: hub::Hub::new(),
+        updates: Mutex::new(updates::UpdateCheck::default()),
     });
     let listener = TcpListener::bind(config.listen).await?;
     let addr = listener.local_addr()?;
@@ -132,6 +134,7 @@ pub async fn start(config: ServerConfig) -> Result<ServerHandle, StartError> {
         .with_state(state.clone())
         .merge(grpc::router(state.clone()));
     let rx_ret = rx.clone();
+    let rx_ret_update = rx.clone();
     let (acceptor, cert_sha256) = match tls {
         Some((cfg, pin)) => (Some(tokio_rustls::TlsAcceptor::from(cfg)), Some(pin)),
         None => (None, None),
@@ -162,11 +165,29 @@ pub async fn start(config: ServerConfig) -> Result<ServerHandle, StartError> {
             }
         }
     });
+    let update_check = tokio::spawn({
+        let state = state.clone();
+        let mut shutdown = rx_ret_update;
+        let every = config.update_check_interval;
+        async move {
+            if state.config.update_check_url.is_none() {
+                return;
+            }
+            let first = tokio::time::Instant::now() + std::time::Duration::from_secs(60).min(every);
+            let mut tick = tokio::time::interval_at(first, every);
+            loop {
+                tokio::select! {
+                    _ = tick.tick() => { state.check_updates().await; }
+                    _ = shutdown.changed() => return,
+                }
+            }
+        }
+    });
     Ok(ServerHandle {
         addr,
         state,
         cert_sha256,
         shutdown: tx,
-        tasks: vec![serve, expiry, retention],
+        tasks: vec![serve, expiry, retention, update_check],
     })
 }

@@ -75,6 +75,8 @@ class FakeData {
 
   static final _now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
+  var agentUpdate = AgentUpdateInfo(latest: '3.0.1', checkedAtUnix: Int64(1));
+
   late final kills = [
     for (final (ago, pc, name, user, n) in [
       (120, 101, 'steam.exe', 'elev1', 3),
@@ -227,6 +229,27 @@ class _Admin extends AdminClient {
   @override
   ResponseFuture<ProfileList> listProfiles(Empty request, {CallOptions? options}) =>
       FakeFuture(ProfileList(profiles: d.profiles));
+
+  @override
+  ResponseFuture<AgentUpdateInfo> getAgentUpdate(Empty request, {CallOptions? options}) =>
+      FakeFuture(d.agentUpdate);
+
+  @override
+  ResponseFuture<AgentUpdateInfo> checkAgentUpdate(Empty request, {CallOptions? options}) =>
+      FakeFuture(d.agentUpdate);
+
+  @override
+  ResponseFuture<AgentUpdateInfo> setAgentUpdate(
+    SetAgentUpdateRequest request, {
+    CallOptions? options,
+  }) {
+    d.agentUpdate = AgentUpdateInfo(
+      latest: d.agentUpdate.latest,
+      checkedAtUnix: d.agentUpdate.checkedAtUnix,
+      target: request.version,
+    );
+    return FakeFuture(d.agentUpdate);
+  }
 
   @override
   ResponseFuture<Settings> getSettings(Empty request, {CallOptions? options}) =>

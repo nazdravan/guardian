@@ -65,6 +65,11 @@ pub const FILES_COLLECT: FeatureSpec = spec(
 /// applies `SetLocalWhitelist`.
 pub const LOCAL_WHITELIST_CAP: &str = "local.whitelist";
 
+/// Capability (not a command): the agent installs the release in
+/// `AgentUpdate` (downloaded from GitHub, signature checked) and reports
+/// `UpdateStatus`.
+pub const AGENT_UPDATE_CAP: &str = "agent.update";
+
 /// Every feature.
 pub const ALL_FEATURES: &[FeatureSpec] = &[
     MESSAGE,

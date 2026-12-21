@@ -252,6 +252,33 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('admin: update the agents from server settings', (tester) async {
+    final (_, _, d) = await _app(tester, admin: true);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server settings'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Agent updates'));
+    await tester.pumpAndSettle();
+    expect(find.text('Newest release on GitHub: 3.0.1'), findsOneWidget);
+    expect(find.text('Agents: 3.0.0 on 9'), findsOneWidget);
+    await tester.ensureVisible(find.text('Update all agents to 3.0.1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Update all agents to 3.0.1'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(d.agentUpdate.target, '3.0.1');
+    expect(find.text('Update all agents to 3.0.1'), findsNothing);
+    expect(find.textContaining('Agents are asked to run 3.0.1'), findsOneWidget);
+    await _shot(tester, '22-agent-updates');
+    await tester.tap(find.text('Stop updating'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(d.agentUpdate.target, '');
+    await _end(tester);
+  });
+
   testWidgets('admin: room, computer, allow, whitelist', (tester) async {
     final (_, _, d) = await _app(tester, admin: true);
     await _shot(tester, '05-admin-rooms');

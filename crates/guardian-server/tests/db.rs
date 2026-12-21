@@ -57,7 +57,7 @@ async fn reopening_runs_no_new_migrations_and_keeps_data() {
         .fetch_one(&db.read)
         .await
         .unwrap();
-    assert_eq!(m, 5, "0001_init … 0005_works_storage, each run once");
+    assert_eq!(m, 6, "0001_init … 0006_agent_update, each run once");
 }
 
 #[tokio::test]

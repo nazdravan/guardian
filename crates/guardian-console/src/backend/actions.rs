@@ -233,6 +233,42 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
             Ok(r) => core.emit(Event::Code(r.into_inner())),
             Err(st) => fail(st),
         },
+        Action::LoadAgentUpdate => match admin.get_agent_update(Empty {}).await {
+            Ok(r) => core.emit(Event::AgentUpdate(r.into_inner())),
+            Err(st) => fail(st),
+        },
+        Action::CheckAgentUpdate => match admin.check_agent_update(Empty {}).await {
+            Ok(r) => {
+                let r = r.into_inner();
+                if r.check_error.is_empty() {
+                    done(if r.latest.is_empty() {
+                        "GitHub has no signed agent release yet".to_string()
+                    } else {
+                        format!("Newest agent release: {}", r.latest)
+                    });
+                } else {
+                    core.emit(Event::Error(r.check_error.clone()));
+                }
+                core.emit(Event::AgentUpdate(r));
+            }
+            Err(st) => fail(st),
+        },
+        Action::SetAgentUpdate { version } => match admin
+            .set_agent_update(guardian_proto::v1::SetAgentUpdateRequest {
+                version: version.clone(),
+            })
+            .await
+        {
+            Ok(r) => {
+                done(if version.is_empty() {
+                    "Agents are no longer asked to update".to_string()
+                } else {
+                    format!("Agents are updating to {version}")
+                });
+                core.emit(Event::AgentUpdate(r.into_inner()));
+            }
+            Err(st) => fail(st),
+        },
         Action::LoadWorksStorage => match admin.get_works_storage(Empty {}).await {
             Ok(r) => core.emit(Event::WorksStorage(r.into_inner())),
             Err(st) => fail(st),

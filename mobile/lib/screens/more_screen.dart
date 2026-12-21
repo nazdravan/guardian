@@ -113,7 +113,7 @@ class MoreScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.settings_rounded),
               title: const Text('Server settings'),
-              subtitle: const Text('School default profile, history kept'),
+              subtitle: const Text('School default profile, history kept, agent updates'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => _push(context, const ServerSettingsScreen()),
             ),
@@ -267,6 +267,7 @@ class ServerSettingsScreen extends StatefulWidget {
 
 class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   Settings? _s;
+  AgentUpdateInfo? _update;
   Int64 _default = Int64.ZERO;
   final _days = TextEditingController();
   String? _error;
@@ -291,9 +292,13 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
     try {
       await fleet.reloadProfiles();
       final s = await session.call((a) => a.admin.getSettings(Empty(), options: GuardianApi.unary));
+      final u = await session.call(
+        (a) => a.admin.getAgentUpdate(Empty(), options: GuardianApi.unary),
+      );
       if (!mounted) return;
       setState(() {
         _s = s;
+        _update = u;
         _default = s.defaultProfileId;
         _days.text = '${s.retentionDays}';
         _error = null;
@@ -320,6 +325,97 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
       if (mounted) setState(() => _s = s);
     }, done: 'Saved');
     if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _checkUpdate() async {
+    await run(context, () async {
+      final u = await context.session.call(
+        (a) => a.admin.checkAgentUpdate(Empty(), options: GuardianApi.unary),
+      );
+      if (mounted) setState(() => _update = u);
+      if (u.checkError.isNotEmpty) throw Exception(u.checkError);
+    });
+  }
+
+  Future<void> _setUpdate(String version) async {
+    await run(
+      context,
+      () async {
+        final u = await context.session.call(
+          (a) => a.admin.setAgentUpdate(
+            SetAgentUpdateRequest(version: version),
+            options: GuardianApi.unary,
+          ),
+        );
+        if (mounted) setState(() => _update = u);
+      },
+      done: version.isEmpty
+          ? 'Agents are no longer asked to update'
+          : 'Agents are updating to $version',
+    );
+  }
+
+  Widget _updates(BuildContext context) {
+    final t = Theme.of(context);
+    final u = _update;
+    final pcs = context.fleet.computers.values.toList();
+    final versions = <String, int>{};
+    for (final c in pcs) {
+      final v = c.agentVersion.isEmpty ? '?' : c.agentVersion;
+      versions[v] = (versions[v] ?? 0) + 1;
+    }
+    final failed = pcs.where((c) => c.updateError.isNotEmpty).toList();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Agent updates', style: t.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (versions.isNotEmpty)
+              Text('Agents: ${versions.entries.map((e) => '${e.key} on ${e.value}').join(', ')}'),
+            if (u != null) ...[
+              Text(
+                u.latest.isEmpty
+                    ? 'Newest release on GitHub: none with signed agent files yet'
+                    : 'Newest release on GitHub: ${u.latest}',
+              ),
+              if (u.checkError.isNotEmpty)
+                Text(u.checkError, style: TextStyle(color: t.colorScheme.error)),
+              if (u.target.isNotEmpty)
+                Text(
+                  'Agents are asked to run ${u.target}: online ones update now, the others when they connect.',
+                ),
+              for (final c in failed)
+                Text(
+                  '${c.name.isEmpty ? c.hostname : c.name}: ${c.updateError}',
+                  style: TextStyle(color: t.colorScheme.error),
+                ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (u.latest.isNotEmpty && u.latest != u.target)
+                    FilledButton.icon(
+                      onPressed: () => _setUpdate(u.latest),
+                      icon: const Icon(Icons.system_update_alt_rounded),
+                      label: Text('Update all agents to ${u.latest}'),
+                    ),
+                  OutlinedButton(onPressed: _checkUpdate, child: const Text('Check now')),
+                  if (u.target.isNotEmpty)
+                    OutlinedButton(
+                      onPressed: () => _setUpdate(''),
+                      child: const Text('Stop updating'),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -388,6 +484,8 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   child: const Text('Save'),
                 ),
+                const SizedBox(height: 24),
+                _updates(context),
               ],
             ),
     );

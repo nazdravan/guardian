@@ -6,10 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 
 [features]
-testing = ["dep:tempfile", "dep:tokio-tungstenite", "dep:guardian-client"]
+testing = ["dep:tempfile", "dep:tokio-tungstenite"]
 
 [dependencies]
-guardian-client = { workspace = true, optional = true }
+guardian-client.workspace = true
 guardian-core.workspace = true
 guardian-proto.workspace = true
 prost.workspace = true

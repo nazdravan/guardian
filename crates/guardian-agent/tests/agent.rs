@@ -36,6 +36,7 @@ fn opts(paths: &AgentPaths, f: &Arc<FakePlatform>) -> AgentOptions {
         offline_after: guardian_core::local::OFFLINE_AFTER,
         local: None,
         rclone: None,
+        update: None,
     }
 }
 
@@ -1046,6 +1047,230 @@ async fn open_link_opens_in_the_signed_in_session() {
     assert_eq!(
         *opened.lock().unwrap(),
         ["https://ro.wikipedia.org/wiki/Rust"]
+    );
+    h.shutdown().await;
+}
+
+/// A tiny HTTP server for release assets: `GET /<path>` → the bytes, else 404.
+async fn asset_server(
+    files: Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>>,
+) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut s, _)) = l.accept().await else {
+                return;
+            };
+            let files = files.clone();
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 4096];
+                let n = s.read(&mut buf).await.unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                let path = req
+                    .split_whitespace()
+                    .nth(1)
+                    .unwrap_or("/")
+                    .trim_start_matches('/')
+                    .to_string();
+                let body = files.lock().unwrap().get(&path).cloned();
+                let head = match &body {
+                    Some(b) => format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        b.len()
+                    ),
+                    None => {
+                        "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                            .to_string()
+                    }
+                };
+                let _ = s.write_all(head.as_bytes()).await;
+                if let Some(b) = body {
+                    let _ = s.write_all(&b).await;
+                }
+                let _ = s.shutdown().await;
+            });
+        }
+    });
+    format!("http://{addr}")
+}
+
+/// A signed release `version` with `agent`/`worker` bytes for this platform.
+fn publish(
+    files: &std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
+    key: &ed25519_dalek::SigningKey,
+    version: &str,
+    agent: &[u8],
+    worker: &[u8],
+) {
+    use ed25519_dalek::Signer;
+    use sha2::Digest;
+    let platform = guardian_core::update::this_platform();
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    let mut m = format!("guardian-agent-update 1\nversion {version}\n");
+    let mut g = files.lock().unwrap();
+    for (name, body) in [("guardian-agent", agent), ("guardian-worker", worker)] {
+        let asset = format!("{name}-{platform}{ext}");
+        m.push_str(&format!(
+            "file {platform} {name}{ext} {} {} {asset}\n",
+            hex::encode(sha2::Sha256::digest(body)),
+            body.len()
+        ));
+        g.insert(format!("{version}/{asset}"), body.to_vec());
+    }
+    g.insert(
+        format!("{version}/agent-update.txt.sig"),
+        key.sign(m.as_bytes()).to_bytes().to_vec(),
+    );
+    g.insert(format!("{version}/agent-update.txt"), m.into_bytes());
+}
+
+#[tokio::test]
+async fn the_agent_updates_itself_confirms_and_refuses_a_bad_signature() {
+    use guardian_agent::update::{UpdateOptions, read_failed, read_marker};
+    use guardian_core::update::Version;
+    use guardian_proto::v1::SetAgentUpdateRequest;
+    let (s, t, d, paths, f, id) = setup().await;
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    let bin = d.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let agent = bin.join(format!("guardian-agent{ext}"));
+    let worker = bin.join(format!("guardian-worker{ext}"));
+    std::fs::write(&agent, "old agent").unwrap();
+    std::fs::write(&worker, "old worker").unwrap();
+    let files: Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>> = Arc::default();
+    let base = asset_server(files.clone()).await;
+    let key = ed25519_dalek::SigningKey::from_bytes(&[9; 32]);
+    publish(&files, &key, "3.0.1", b"new agent", b"new worker");
+    let update = |current: Version| UpdateOptions {
+        install_dir: bin.clone(),
+        base_url: Some(base.clone()),
+        key: key.verifying_key().to_bytes(),
+        current,
+        confirm_within: Duration::from_secs(5),
+        download_timeout: Duration::from_secs(5),
+    };
+    let mut o = opts(&paths, &f);
+    o.update = Some(update(Version(3, 0, 0)));
+    let h = run(o).await.unwrap();
+    online(&h).await;
+    let mut a = AdminClient::new(s.grpc().await);
+    a.set_agent_update(req(
+        &t,
+        SetAgentUpdateRequest {
+            version: "3.0.1".into(),
+        },
+    ))
+    .await
+    .unwrap();
+    assert!(
+        until(Duration::from_secs(5), || h.restart_pending()).await,
+        "no restart asked"
+    );
+    assert_eq!(std::fs::read(&agent).unwrap(), b"new agent");
+    assert_eq!(std::fs::read(&worker).unwrap(), b"new worker");
+    assert_eq!(
+        std::fs::read(bin.join(format!("guardian-agent{ext}.old"))).unwrap(),
+        b"old agent"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&agent).unwrap().permissions().mode() & 0o777,
+            0o755
+        );
+    }
+    assert_eq!(read_marker(&paths.data).unwrap().to, Version(3, 0, 1));
+    h.shutdown().await;
+
+    // "Restarted" on the new version: the first connection confirms it.
+    let mut o = opts(&paths, &f);
+    o.update = Some(update(Version(3, 0, 1)));
+    let h = run(o).await.unwrap();
+    online(&h).await;
+    assert!(
+        until(Duration::from_secs(5), || read_marker(&paths.data)
+            .is_none())
+        .await
+    );
+    assert!(!bin.join(format!("guardian-agent{ext}.old")).exists());
+    assert!(!h.restart_pending());
+
+    // A release signed with another key is refused and reported.
+    let other = ed25519_dalek::SigningKey::from_bytes(&[10; 32]);
+    publish(&files, &other, "3.0.2", b"evil agent", b"evil worker");
+    a.set_agent_update(req(
+        &t,
+        SetAgentUpdateRequest {
+            version: "3.0.2".into(),
+        },
+    ))
+    .await
+    .unwrap();
+    let mut error = String::new();
+    let end = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < end {
+        let c = a
+            .list_computers(req(&t, Empty {}))
+            .await
+            .unwrap()
+            .into_inner()
+            .computers
+            .into_iter()
+            .find(|c| c.id == id)
+            .unwrap();
+        error = c.update_error;
+        if !error.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(error, "3.0.2: the release signature is not valid");
+    assert_eq!(std::fs::read(&agent).unwrap(), b"new agent");
+    assert!(!h.restart_pending());
+    h.shutdown().await;
+    assert!(read_failed(&paths.data).is_none());
+}
+
+#[tokio::test]
+async fn a_new_version_that_cannot_reach_the_server_is_rolled_back() {
+    use guardian_agent::update::{UpdateOptions, read_failed};
+    use guardian_core::update::Version;
+    let (_s, _t, d, paths, f, _id) = setup().await;
+    let mut cfg = AgentConfig::load(&paths.config).unwrap();
+    cfg.server = "ws://127.0.0.1:9".into();
+    cfg.save(&paths.config).unwrap();
+    let bin = d.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    let agent = bin.join(format!("guardian-agent{ext}"));
+    std::fs::write(&agent, "new agent").unwrap();
+    std::fs::write(bin.join(format!("guardian-agent{ext}.old")), "old agent").unwrap();
+    std::fs::write(
+        paths.data.join("update.txt"),
+        "from 3.0.0\nto 3.0.1\nstarts 0\n",
+    )
+    .unwrap();
+    let mut o = opts(&paths, &f);
+    o.update = Some(UpdateOptions {
+        install_dir: bin.clone(),
+        base_url: None,
+        key: [0; 32],
+        current: Version(3, 0, 1),
+        confirm_within: Duration::from_millis(500),
+        download_timeout: Duration::from_secs(1),
+    });
+    let h = run(o).await.unwrap();
+    assert!(until(Duration::from_secs(5), || h.restart_pending()).await);
+    assert_eq!(std::fs::read(&agent).unwrap(), b"old agent");
+    assert_eq!(
+        read_failed(&paths.data),
+        Some((
+            Version(3, 0, 1),
+            "the new version could not reach the server".into()
+        ))
     );
     h.shutdown().await;
 }

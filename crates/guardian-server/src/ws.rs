@@ -211,6 +211,7 @@ async fn welcome(
         consoles,
         users,
         works_storage: state.works_storage_for(id, caps).await?,
+        agent_update: state.agent_update_for(caps).await?,
     })
 }
 
@@ -316,6 +317,18 @@ async fn connection_loop(
                         }
                         Ok(AgentFrame { msg: Some(agent_frame::Msg::LocalWhitelist(w)) }) => {
                             state.whitelist_from_agent(id, &w).await;
+                        }
+                        Ok(AgentFrame { msg: Some(agent_frame::Msg::UpdateStatus(u)) }) => {
+                            let text = if u.error.is_empty() {
+                                String::new()
+                            } else {
+                                tracing::warn!("computer {id}: update to {} failed: {}", u.version, u.error);
+                                format!("{}: {}", u.version, u.error)
+                            };
+                            if let Err(e) = db::computers::set_update_error(&state.db, id, &text).await {
+                                tracing::error!("computer {id}: storing the update status: {e}");
+                            }
+                            state.hub.emit(HubEvent::ComputerChanged(id));
                         }
                         Ok(_) => tracing::debug!("computer {id}: ignoring unexpected frame"),
                         Err(e) => {

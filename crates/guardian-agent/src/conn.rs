@@ -82,6 +82,8 @@ pub enum ConnEvent {
     SetLocalWhitelist(SetLocalWhitelist),
     /// Where "Collect works" uploads (kept in memory only).
     WorksStorage(guardian_proto::v1::WorksStorage),
+    /// The release the server wants this agent on.
+    AgentUpdate(guardian_proto::v1::AgentUpdate),
 }
 
 /// Where and how to connect.
@@ -263,6 +265,7 @@ enum Outgoing {
     LocalAudit(Vec<LocalAuditEntry>),
     Kills(Vec<KillEntry>),
     Whitelist(LocalWhitelist),
+    UpdateStatus(guardian_proto::v1::UpdateStatus),
 }
 
 enum Ended {
@@ -297,6 +300,7 @@ async fn session(
                         agent_frame::Msg::KillReport(KillReport { entries })
                     }
                     Outgoing::Whitelist(w) => agent_frame::Msg::LocalWhitelist(w),
+                    Outgoing::UpdateStatus(u) => agent_frame::Msg::UpdateStatus(u),
                 };
                 if let Err(e) = send(&mut ws, msg).await {
                     return Ended::Lost(e.to_string());
@@ -317,6 +321,7 @@ async fn session(
                             Some(server_frame::Msg::KillReportAck(a)) => ConnEvent::KillReportAck(a.up_to_seq),
                             Some(server_frame::Msg::SetLocalWhitelist(w)) => ConnEvent::SetLocalWhitelist(w),
                             Some(server_frame::Msg::WorksStorage(w)) => ConnEvent::WorksStorage(w),
+                            Some(server_frame::Msg::AgentUpdate(u)) => ConnEvent::AgentUpdate(u),
                             Some(server_frame::Msg::Error(e)) if e.code == "revoked" => return Ended::Revoked,
                             Some(server_frame::Msg::Error(e)) => return Ended::Lost(format!("{}: {}", e.code, e.message)),
                             Some(_) | None => continue,
@@ -441,6 +446,11 @@ impl Connection {
     /// `SetLocalWhitelist`).
     pub fn send_whitelist(&self, w: LocalWhitelist) {
         let _ = self.results.send(Outgoing::Whitelist(w));
+    }
+
+    /// Tells the server how the last agent update went.
+    pub fn send_update_status(&self, u: guardian_proto::v1::UpdateStatus) {
+        let _ = self.results.send(Outgoing::UpdateStatus(u));
     }
 
     /// When the current authenticated connection began.

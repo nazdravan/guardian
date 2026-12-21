@@ -42,7 +42,23 @@ message AgentFrame {
     LocalAudit local_audit = 5;
     KillReport kill_report = 6;
     LocalWhitelist local_whitelist = 7;
+    // Only from agents announcing `agent.update`: how the last update went.
+    UpdateStatus update_status = 8;
   }
+}
+
+// The release the server wants agents on; empty = stay on the current one.
+// The agent downloads it from GitHub and installs it only with a valid
+// signature (guardian_core::update).
+message AgentUpdate {
+  string version = 1;
+}
+
+// Sent when an update to `version` failed (`error` set) or when an agent runs
+// the version it was asked for (`error` empty).
+message UpdateStatus {
+  string version = 1;
+  string error = 2;
 }
 
 // Actions taken in local fallback mode, sent after Welcome.
@@ -136,6 +152,8 @@ message Welcome {
   // Set for an agent with the files.collect capability, so the commands in
   // `pending` (and any sent right after) find it; changes come as works_storage.
   WorksStorage works_storage = 5;
+  // Set for an agent with the agent.update capability.
+  AgentUpdate agent_update = 6;
 }
 
 // Codes: invalid_code, unauthorized, protocol, rate_limited, revoked.
@@ -160,6 +178,8 @@ message ServerFrame {
     SetLocalWhitelist set_local_whitelist = 10;
     // Only to agents announcing `files.collect`: after Welcome and on changes.
     WorksStorage works_storage = 11;
+    // Only to agents announcing `agent.update`: when an admin changes it.
+    AgentUpdate agent_update = 12;
   }
 }
 

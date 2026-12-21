@@ -23,6 +23,8 @@ pub struct AppState {
     pub config: ServerConfig,
     /// Connected agents and the event bus.
     pub hub: Hub,
+    /// The last answer from GitHub about agent releases.
+    pub updates: Mutex<crate::updates::UpdateCheck>,
 }
 
 impl AppState {
@@ -89,6 +91,7 @@ impl AppState {
                                     consoles,
                                     users,
                                     works_storage: None,
+                                    agent_update: None,
                                 },
                             )),
                         },
@@ -388,6 +391,74 @@ impl AppState {
                 }
             }
             Err(e) => tracing::error!("computer {computer_id}: reading the works storage: {e}"),
+        }
+    }
+
+    /// Asks GitHub for the newest signed agent release and keeps the answer.
+    pub async fn check_updates(&self) -> crate::updates::UpdateCheck {
+        let now = crate::db::now_unix();
+        let result = match &self.config.update_check_url {
+            Some(url) => crate::updates::fetch_latest(url).await,
+            None => Err("checking GitHub is off on this server".to_string()),
+        };
+        let mut g = match self.updates.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        g.checked_at = now;
+        match result {
+            Ok(v) => {
+                g.latest = v.map(|v| v.to_string()).unwrap_or_default();
+                g.error.clear();
+                tracing::info!("agent releases: newest signed is {:?}", g.latest);
+            }
+            Err(e) => {
+                tracing::warn!("agent releases: {e}");
+                g.error = e;
+            }
+        }
+        g.clone()
+    }
+
+    /// The last [`Self::check_updates`] answer.
+    pub fn update_check(&self) -> crate::updates::UpdateCheck {
+        match self.updates.lock() {
+            Ok(g) => g.clone(),
+            Err(p) => p.into_inner().clone(),
+        }
+    }
+
+    /// The release a computer with these capabilities is asked to run;
+    /// `None` when it cannot update itself.
+    pub async fn agent_update_for(
+        &self,
+        caps: &std::collections::BTreeSet<String>,
+    ) -> Result<Option<guardian_proto::v1::AgentUpdate>, crate::db::DbError> {
+        if !caps.contains(guardian_core::feature::AGENT_UPDATE_CAP) {
+            return Ok(None);
+        }
+        let version = crate::db::settings::agent_update(&self.db).await?;
+        Ok(Some(guardian_proto::v1::AgentUpdate { version }))
+    }
+
+    /// Sends the wanted release to every connected agent that can update.
+    pub async fn push_agent_update_all(&self) {
+        for id in self.hub.online_ids() {
+            let Some(caps) = self.hub.capabilities(id) else {
+                continue;
+            };
+            match self.agent_update_for(&caps).await {
+                Ok(Some(u)) => {
+                    let f = guardian_proto::v1::ServerFrame {
+                        msg: Some(guardian_proto::v1::server_frame::Msg::AgentUpdate(u)),
+                    };
+                    if !self.hub.send(id, f) {
+                        tracing::warn!("computer {id}: cannot queue the agent update");
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => tracing::error!("computer {id}: reading the agent update: {e}"),
+            }
         }
     }
 

@@ -9,6 +9,8 @@ license.workspace = true
 clap.workspace = true
 futures-util.workspace = true
 guardian-client.workspace = true
+hex.workspace = true
+sha2.workspace = true
 guardian-core.workspace = true
 guardian-local.workspace = true
 guardian-platform.workspace = true
@@ -27,6 +29,7 @@ tracing-subscriber.workspace = true
 windows-service.workspace = true
 
 [dev-dependencies]
+ed25519-dalek.workspace = true
 guardian-worker.workspace = true
 guardian-platform = { workspace = true, features = ["testing"] }
 guardian-server = { workspace = true, features = ["testing"] }

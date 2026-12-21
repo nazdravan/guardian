@@ -33,11 +33,14 @@ console all call it).
 | `tls.rs` | certificate from files or self-signed (rcgen), SHA-256 pin |
 | `net.rs` | one listener: optional TLS (ALPN `h2` + `http/1.1`), hyper-util auto (HTTP/2 for gRPC, HTTP/1.1 upgrade for WebSocket) |
 | `retention.rs` | daily pruning |
+| `updates.rs` | agent self-update: `newest_signed` (GitHub's releases list → the newest non-draft, non-prerelease version tag carrying `agent-update.txt.sig`), `fetch_latest` (`guardian_client::https::Fetcher`) |
 | `testing.rs` | feature `testing`: `TestServer`, `SimAgent` |
 | `main.rs`, `service_windows.rs` | binary, clap options, Windows service |
 
-## Database (`migrations/0001_init.sql` … `0005_works_storage.sql`)
+## Database (`migrations/0001_init.sql` … `0006_agent_update.sql`)
 
+`settings.agent_update` is the release every agent is asked to run (`''` = none); `computers.update_error` the
+last update that failed there (`"3.0.1: …"`, `''` once it runs the version it was asked for).
 `settings` also holds the works storage (`works_config`: the rclone remote with its secret, never returned by
 the API; `works_path`, default `Guardian`).
 Tables: `users`, `sessions`, `profiles`, `profile_apps`, `rooms` (with `power_off`: the room is kept off, sent
@@ -134,6 +137,14 @@ Every binary message is one protobuf frame (`AgentFrame` / `ServerFrame`), at mo
 11. `WorksStorage{config, folder}` (`AppState::works_storage_for` / `push_works_storage`): to agents with
    `files.collect`, inside every `Welcome` (`works_storage`, so the `pending` commands find it), to all of them on `SetWorksStorage`, and to one computer when it is renamed. `folder` =
    `guardian_core::works::computer_folder(works_path, name or hostname)`; `config` empty = not set up.
+
+12. Agent self-update (`agent.update` capability): `Welcome.agent_update` and, on `SetAgentUpdate`,
+   `AgentUpdate{version}` to every connected agent with the capability (`AppState::agent_update_for` /
+   `push_agent_update_all`). The agent answers `UpdateStatus{version, error}` (stored in
+   `computers.update_error`, `ComputerChanged` emitted). GitHub is asked every 6 h (first a minute after start;
+   `ServerConfig::update_check_url` = `updates::RELEASES_URL`, `None` in `TestServer`, `update_check_interval`)
+   and on `CheckAgentUpdate`; the answer is kept in memory (`AppState::updates`: latest, checked_at, error). The
+   server never downloads the binaries: each agent fetches and verifies them itself.
 
 `AgentState.exception_profile_id` tells the agent it has its own profile (a local room switch must not
 override it), and `Computer.public_key` (Admin and `Watch`) gives consoles the agents' keys for the local

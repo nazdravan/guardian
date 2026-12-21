@@ -1,0 +1,8 @@
+guardian-agent-update 1
+version 3.0.1
+file linux-x86_64 guardian-agent ccc1b09a15f83c6078d51156fed4f65c4908e2954fd37ddc26b192b14dec0558 17 guardian-agent-linux-x86_64
+file linux-x86_64 guardian-worker f345266b7516b9b9775524c3b75a86ca2bd7308398f64ca7192f4ff67b620a7d 18 guardian-worker-linux-x86_64
+file windows-x86_64 guardian-agent.exe ac07a557e28faa882b2636578285452a86b8214fbda215a08859b71db549d0f4 18 guardian-agent-windows-x86_64.exe
+file windows-x86_64 guardian-worker.exe 8254c658990c73bbcfac232f01b71ae7740dcb9a93ebdbaa17a6029064650c2a 19 guardian-worker-windows-x86_64.exe
+file windows-x86 guardian-agent.exe ae0f4f6f6f0c4cd69d28a3698060e2125578a75f3510c34fcfc8a20d6f6e0c46 18 guardian-agent-windows-x86.exe
+file windows-x86 guardian-worker.exe 2e8c1018e233ecd17cd0b08e90a99f16c4359e85bca61204d1b698ea73a0b39c 19 guardian-worker-windows-x86.exe

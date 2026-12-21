@@ -744,6 +744,7 @@ class Computer extends $pb.GeneratedMessage {
     $fixnum.Int64? lastSeenUnix,
     $fixnum.Int64? effectiveProfileId,
     $core.List<$core.int>? publicKey,
+    $core.String? updateError,
   }) {
     final result = Computer._();
     if (id != null) result.id = id;
@@ -758,6 +759,7 @@ class Computer extends $pb.GeneratedMessage {
     if (lastSeenUnix != null) result.lastSeenUnix = lastSeenUnix;
     if (effectiveProfileId != null) result.effectiveProfileId = effectiveProfileId;
     if (publicKey != null) result.publicKey = publicKey;
+    if (updateError != null) result.updateError = updateError;
     return result;
   }
 
@@ -786,6 +788,7 @@ class Computer extends $pb.GeneratedMessage {
     ..aInt64(10, _omitFieldNames ? '' : 'lastSeenUnix')
     ..aInt64(11, _omitFieldNames ? '' : 'effectiveProfileId')
     ..a<$core.List<$core.int>>(12, _omitFieldNames ? '' : 'publicKey', $pb.PbFieldType.OY)
+    ..aOS(13, _omitFieldNames ? '' : 'updateError')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -910,6 +913,17 @@ class Computer extends $pb.GeneratedMessage {
   $core.bool hasPublicKey() => $_has(11);
   @$pb.TagNumber(12)
   void clearPublicKey() => $_clearField(12);
+
+  /// The last agent update that failed on this computer ("3.0.1: …"); empty when
+  /// none failed or it runs the version it was asked for.
+  @$pb.TagNumber(13)
+  $core.String get updateError => $_getSZ(12);
+  @$pb.TagNumber(13)
+  set updateError($core.String value) => $_setString(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasUpdateError() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearUpdateError() => $_clearField(13);
 }
 
 class UserList extends $pb.GeneratedMessage {
@@ -2150,6 +2164,156 @@ class SetWorksStorageRequest extends $pb.GeneratedMessage {
   $core.bool hasClear_3() => $_has(2);
   @$pb.TagNumber(3)
   void clearClear_3() => $_clearField(3);
+}
+
+class SetAgentUpdateRequest extends $pb.GeneratedMessage {
+  factory SetAgentUpdateRequest({
+    $core.String? version,
+  }) {
+    final result = SetAgentUpdateRequest._();
+    if (version != null) result.version = version;
+    return result;
+  }
+
+  SetAgentUpdateRequest._();
+
+  factory SetAgentUpdateRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetAgentUpdateRequest()..mergeFromBuffer(data, registry);
+  factory SetAgentUpdateRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetAgentUpdateRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetAgentUpdateRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'guardian.v1'),
+      createEmptyInstance: SetAgentUpdateRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'version')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetAgentUpdateRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetAgentUpdateRequest copyWith(void Function(SetAgentUpdateRequest) updates) =>
+      super.copyWith((message) => updates(message as SetAgentUpdateRequest))
+          as SetAgentUpdateRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetAgentUpdateRequest() / SetAgentUpdateRequest.new instead')
+  static SetAgentUpdateRequest create() => SetAgentUpdateRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetAgentUpdateRequest._();
+  @$core.override
+  SetAgentUpdateRequest createEmptyInstance() => SetAgentUpdateRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetAgentUpdateRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetAgentUpdateRequest>(
+          SetAgentUpdateRequest.$_createMessage);
+  static SetAgentUpdateRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get version => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set version($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVersion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVersion() => $_clearField(1);
+}
+
+class AgentUpdateInfo extends $pb.GeneratedMessage {
+  factory AgentUpdateInfo({
+    $core.String? latest,
+    $fixnum.Int64? checkedAtUnix,
+    $core.String? checkError,
+    $core.String? target,
+  }) {
+    final result = AgentUpdateInfo._();
+    if (latest != null) result.latest = latest;
+    if (checkedAtUnix != null) result.checkedAtUnix = checkedAtUnix;
+    if (checkError != null) result.checkError = checkError;
+    if (target != null) result.target = target;
+    return result;
+  }
+
+  AgentUpdateInfo._();
+
+  factory AgentUpdateInfo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AgentUpdateInfo()..mergeFromBuffer(data, registry);
+  factory AgentUpdateInfo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AgentUpdateInfo()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'AgentUpdateInfo',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'guardian.v1'),
+      createEmptyInstance: AgentUpdateInfo.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'latest')
+    ..aInt64(2, _omitFieldNames ? '' : 'checkedAtUnix')
+    ..aOS(3, _omitFieldNames ? '' : 'checkError')
+    ..aOS(4, _omitFieldNames ? '' : 'target')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AgentUpdateInfo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AgentUpdateInfo copyWith(void Function(AgentUpdateInfo) updates) =>
+      super.copyWith((message) => updates(message as AgentUpdateInfo)) as AgentUpdateInfo;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AgentUpdateInfo() / AgentUpdateInfo.new instead')
+  static AgentUpdateInfo create() => AgentUpdateInfo._();
+  static $pb.GeneratedMessage $_createMessage() => AgentUpdateInfo._();
+  @$core.override
+  AgentUpdateInfo createEmptyInstance() => AgentUpdateInfo._();
+  @$core.pragma('dart2js:noInline')
+  static AgentUpdateInfo getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AgentUpdateInfo>(AgentUpdateInfo.$_createMessage);
+  static AgentUpdateInfo? _defaultInstance;
+
+  /// The newest release on GitHub with signed agent files; empty if unknown.
+  @$pb.TagNumber(1)
+  $core.String get latest => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set latest($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLatest() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLatest() => $_clearField(1);
+
+  /// When GitHub was last asked (0 = never) and why that failed, if it did.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get checkedAtUnix => $_getI64(1);
+  @$pb.TagNumber(2)
+  set checkedAtUnix($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCheckedAtUnix() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCheckedAtUnix() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get checkError => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set checkError($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCheckError() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCheckError() => $_clearField(3);
+
+  /// The version agents are asked to run; empty = none.
+  @$pb.TagNumber(4)
+  $core.String get target => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set target($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasTarget() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearTarget() => $_clearField(4);
 }
 
 class WorksStorageInfo extends $pb.GeneratedMessage {

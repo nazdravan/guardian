@@ -37,6 +37,7 @@ pub fn opts(paths: &AgentPaths, f: &Arc<FakePlatform>) -> AgentOptions {
         offline_after: OFFLINE_AFTER,
         local: None,
         rclone: None,
+        update: None,
     }
 }
 

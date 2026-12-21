@@ -66,3 +66,21 @@ pub async fn set_works(db: &Db, config: &str, path: &str) -> Result<(), DbError>
         .await?;
     Ok(())
 }
+
+/// The release agents are asked to run ('' = none).
+pub async fn agent_update(db: &Db) -> Result<String, DbError> {
+    Ok(
+        sqlx::query_scalar("SELECT agent_update FROM settings WHERE id = 1")
+            .fetch_one(&db.read)
+            .await?,
+    )
+}
+
+/// Stores the release agents are asked to run (checked by the caller).
+pub async fn set_agent_update(db: &Db, version: &str) -> Result<(), DbError> {
+    sqlx::query("UPDATE settings SET agent_update = ? WHERE id = 1")
+        .bind(version)
+        .execute(&db.write)
+        .await?;
+    Ok(())
+}
