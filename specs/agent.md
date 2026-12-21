@@ -173,7 +173,7 @@ next start tries again; an existing file (also an empty one) is never regenerate
 ## Worker (`worker.rs`, `guardian-worker`)
 
 - The agent listens on the IPC endpoint and checks the active session every 2 s:
-  - Linux: `loginctl`, first session with `Active=yes`, `Remote=no`, `Class=user`, `Type` x11/wayland. The
+  - Linux: `loginctl`, first session with `Active=yes`, `Remote=no`, `Class=user` (or `Class=greeter` with uid ≥ 1000: TDM on Q4OS keeps the greeter's session for the user who signs in), `Type` x11/wayland. The
     worker is spawned with the user's uid/gid, a clean environment (`XDG_RUNTIME_DIR`, `DBUS_SESSION_BUS_ADDRESS`,
     `DISPLAY`/`WAYLAND_DISPLAY`, `GUARDIAN_SESSION`, `USER`), cwd `/`, stdio to `/dev/null`.
   - Windows: `WTSGetActiveConsoleSessionId` + user name; `WTSQueryUserToken` → primary token → environment block

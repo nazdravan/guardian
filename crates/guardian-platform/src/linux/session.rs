@@ -22,16 +22,20 @@ fn loginctl(args: &[&str]) -> Result<String, PlatformError> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// The first uid of people (below it: system accounts, such as greeters).
+const FIRST_PERSON_UID: u32 = 1000;
+
 /// The session described by `loginctl show-session <id> -p …` output, if it is
-/// an active, local, graphical user session.
+/// an active, local, graphical user session. TDM (Q4OS, Trinity) keeps the
+/// greeter's session for the user who signs in, so `Class=greeter` counts too
+/// when it belongs to a person (uid ≥ 1000), not to a greeter's system account.
 pub fn parse_show_session(id: &str, text: &str) -> Option<UserSession> {
     let get = |k: &str| {
         text.lines()
             .find_map(|l| l.strip_prefix(k).and_then(|r| r.strip_prefix('=')))
             .map(str::trim)
     };
-    if get("Active") != Some("yes") || get("Remote") == Some("yes") || get("Class") != Some("user")
-    {
+    if get("Active") != Some("yes") || get("Remote") == Some("yes") {
         return None;
     }
     let ty = get("Type")?;
@@ -39,6 +43,11 @@ pub fn parse_show_session(id: &str, text: &str) -> Option<UserSession> {
         return None;
     }
     let uid: u32 = get("User")?.parse().ok()?;
+    match get("Class") {
+        Some("user") => {}
+        Some("greeter") if uid >= FIRST_PERSON_UID => {}
+        _ => return None,
+    }
     let name = get("Name").unwrap_or_default().to_string();
     let run = format!("/run/user/{uid}");
     let mut env = vec![
@@ -159,6 +168,11 @@ mod tests {
         assert!(parse_show_session("1", &base.replace("Active=yes", "Active=no")).is_none());
         assert!(parse_show_session("1", &base.replace("Remote=no", "Remote=yes")).is_none());
         assert!(parse_show_session("1", &base.replace("Type=x11", "Type=tty")).is_none());
-        assert!(parse_show_session("1", &base.replace("Class=user", "Class=greeter")).is_none());
+        assert!(parse_show_session("1", &base.replace("Class=user", "Class=background")).is_none());
+        // TDM keeps the greeter's session for the signed-in user.
+        let tdm = base.replace("Class=user", "Class=greeter");
+        assert_eq!(parse_show_session("c1", &tdm).unwrap().user, "e");
+        // A real greeter runs as a system account.
+        assert!(parse_show_session("c1", &tdm.replace("User=1000", "User=120")).is_none());
     }
 }
