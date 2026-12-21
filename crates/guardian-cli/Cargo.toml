@@ -9,6 +9,7 @@ license.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 guardian-client.workspace = true
+guardian-core.workspace = true
 guardian-proto.workspace = true
 rpassword.workspace = true
 serde.workspace = true

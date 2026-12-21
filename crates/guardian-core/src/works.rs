@@ -10,6 +10,9 @@ pub const MAX_VALUE: usize = 8192;
 pub const MAX_PATH: usize = 200;
 /// The name rclone knows the remote by (`RCLONE_CONFIG_<NAME>_<KEY>`).
 pub const REMOTE_NAME: &str = "GUARDIANWORKS";
+/// `ttl_seconds` of a `collect_works` command: a computer still uploading when
+/// the command expires is marked `expired`, so give it an hour.
+pub const COLLECT_TTL_SECONDS: u32 = 3600;
 
 /// Why a remote config or path was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

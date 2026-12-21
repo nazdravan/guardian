@@ -505,7 +505,7 @@ async fn collect_works(core: &Core, a: Authed, room_id: i64, name: &str) {
             command: Some(Command {
                 kind: Some(command::Kind::CollectWorks(CollectWorksCmd {})),
             }),
-            ttl_seconds: 3600,
+            ttl_seconds: guardian_core::works::COLLECT_TTL_SECONDS,
         })
         .await
     {

@@ -2135,6 +2135,7 @@ dependencies = [
  "assert_cmd",
  "clap",
  "guardian-client",
+ "guardian-core",
  "guardian-proto",
  "guardian-server",
  "predicates",

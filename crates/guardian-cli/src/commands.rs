@@ -862,12 +862,17 @@ async fn send(ctx: &Ctx, a: SendArgs) -> R {
         }),
         SendWhat::CollectWorks => command::Kind::CollectWorks(pb::CollectWorksCmd {}),
     };
+    // Uploading a room's Documents takes long: an hour unless --ttl says otherwise.
+    let default_ttl = match kind {
+        command::Kind::CollectWorks(_) => guardian_core::works::COLLECT_TTL_SECONDS,
+        _ => 0,
+    };
     let r = ctx
         .control()
         .send_command(pb::SendCommandRequest {
             target: Some(target),
             command: Some(pb::Command { kind: Some(kind) }),
-            ttl_seconds: a.ttl.unwrap_or(0),
+            ttl_seconds: a.ttl.unwrap_or(default_ttl),
         })
         .await
         .map_err(status)?

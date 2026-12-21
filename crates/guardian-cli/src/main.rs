@@ -266,7 +266,7 @@ pub struct SendArgs {
     /// Target computer ids.
     #[arg(long, num_args = 1..)]
     pub computer: Vec<u64>,
-    /// Seconds before an undelivered command expires (default 600).
+    /// Seconds before an unfinished command expires (default 600; 3600 for collect-works).
     #[arg(long)]
     pub ttl: Option<u32>,
     #[command(subcommand)]

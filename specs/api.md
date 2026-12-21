@@ -77,7 +77,7 @@ The local channel between consoles and agents (`local.proto`: `LocalRequest`, `L
 `guardian-cli` wraps the gRPC API for scripts (`guardian-cli --help`): `init`, `login`, `logout`, `whoami`,
 `passwd`, `user`, `room`, `profile`, `computer`, `code`, `console`, `send`, `command`, `kills`, `watch`,
 `settings` (`settings works`, `settings works-set --config-file F|- --path P`, `settings works-clear`;
-`send --room R collect-works`). `guardian-cli kills [--computer ID] [--room R] [--hours 24] [--limit 500]` prints time (UTC),
+`send --room R collect-works`, which expires after an hour unless `--ttl` says otherwise). `guardian-cli kills [--computer ID] [--room R] [--hours 24] [--limit 500]` prints time (UTC),
 computer, program, user and `×count`; `--hours 0` = everything kept. `guardian-cli computer whitelist ID
 [--add NAME…] [--remove NAME…] [--set [NAME…]]` shows a computer's local whitelist and changes it (`--add` and
 `--remove` start from the change still waiting, if any; `--set` with no names empties it).
