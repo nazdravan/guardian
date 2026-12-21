@@ -206,7 +206,7 @@ class _Control extends ControlClient {
               status: !c.online
                   ? ResultStatus.RESULT_PENDING
                   : c.name == 'pc-02'
-                  ? (sent.command.hasCollectWorks()
+                  ? (sent.command.hasCollectWorks() || sent.command.hasSiteOpen()
                         ? ResultStatus.RESULT_NO_USER
                         : ResultStatus.RESULT_UNSUPPORTED)
                   : ResultStatus.RESULT_OK,

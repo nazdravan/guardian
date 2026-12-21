@@ -23,13 +23,14 @@ use crate::listener::{Listener, LocalOptions, LocalService};
 use crate::local;
 use crate::local_whitelist::WhitelistSync;
 use crate::store::{self, SeenIds, StoreError};
-use crate::worker::{WorkerManager, WorkerOptions};
+use crate::worker::{OpenError, WorkerLink, WorkerManager, WorkerOptions};
 
 /// Features this agent supports over the server connection.
 pub const CAPABILITIES: &[&str] = &[
     guardian_core::feature::LOCAL_WHITELIST_CAP,
     guardian_core::feature::POWER_SHUTDOWN.name,
     guardian_core::feature::FILES_COLLECT.name,
+    guardian_core::feature::SITE_OPEN.name,
 ];
 /// What the local fallback channel reports: it runs no commands yet.
 pub const LOCAL_CAPABILITIES: &[&str] = &[guardian_core::feature::LOCAL_WHITELIST_CAP];
@@ -392,6 +393,10 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         busy: AtomicBool::new(false),
         rclone: opts.rclone.clone(),
     });
+    let worker = opts
+        .worker
+        .map(|w| WorkerManager::spawn(opts.platform.clone(), w, engine.clone()));
+    let worker_link = worker.as_ref().map(WorkerManager::link);
     let task = tokio::spawn({
         let live = live.clone();
         let engine = engine.clone();
@@ -403,6 +408,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         let powering_off = powering_off.clone();
         let works = works.clone();
         async move {
+            let worker = worker_link;
             let mut kills_tick = tokio::time::interval(KILLS_EVERY);
             kills_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
@@ -431,14 +437,12 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
                     platform: &platform,
                     powering_off: &powering_off,
                     works: &works,
+                    worker: &worker,
                 };
                 handle_event(ev, &ctx, &mut seen);
             }
         }
     });
-    let worker = opts
-        .worker
-        .map(|w| WorkerManager::spawn(opts.platform.clone(), w, engine.clone()));
     let local = Arc::new(LocalCore {
         live: live.clone(),
         engine: engine.clone(),
@@ -570,13 +574,17 @@ fn answer(cmd: &CommandEnvelope, cx: &EventCtx<'_>, seen: &mut SeenIds) {
     if let Err(e) = seen.save(&cx.paths.seen()) {
         tracing::warn!("cannot save seen commands: {e}");
     }
-    if matches!(
-        cmd.command.as_ref().and_then(|c| c.kind.as_ref()),
-        Some(command::Kind::CollectWorks(_))
-    ) && !(cmd.expires_at_unix != 0 && cmd.expires_at_unix < unix_now())
-    {
-        start_collect(cmd.id.clone(), cx);
-        return;
+    let expired = cmd.expires_at_unix != 0 && cmd.expires_at_unix < unix_now();
+    match cmd.command.as_ref().and_then(|c| c.kind.as_ref()) {
+        Some(command::Kind::CollectWorks(_)) if !expired => {
+            start_collect(cmd.id.clone(), cx);
+            return;
+        }
+        Some(command::Kind::SiteOpen(site)) if !expired => {
+            start_open_url(cmd.id.clone(), site.url.clone(), cx);
+            return;
+        }
+        _ => {}
     }
     let already = cx.powering_off.load(Ordering::SeqCst)
         && matches!(
@@ -709,6 +717,67 @@ fn start_collect(id: String, cx: &EventCtx<'_>) {
     });
 }
 
+/// Has the worker open a link in the signed-in user's default browser; the
+/// result is sent when the worker answers.
+fn start_open_url(id: String, url: String, cx: &EventCtx<'_>) {
+    let send = |conn: &Connection, id: String, status: ResultStatus, detail: String| {
+        conn.send_result(CommandResult {
+            command_id: id,
+            status: status as i32,
+            detail,
+        });
+    };
+    if let Err(e) = guardian_core::site::check_url(&url) {
+        send(cx.conn, id, ResultStatus::ResultFailed, e.to_string());
+        return;
+    }
+    let Some(link) = cx.worker.clone() else {
+        send(
+            cx.conn,
+            id,
+            ResultStatus::ResultUnsupported,
+            "this agent runs without a worker".into(),
+        );
+        return;
+    };
+    if !link.connected() {
+        let (status, detail) = match cx.platform.active_session() {
+            Ok(None) => (
+                ResultStatus::ResultNoUser,
+                "nobody is signed in".to_string(),
+            ),
+            Ok(Some(_)) => (
+                ResultStatus::ResultFailed,
+                "the user session is still starting; try again".to_string(),
+            ),
+            Err(e) => (
+                ResultStatus::ResultFailed,
+                format!("cannot find the signed-in user: {e}"),
+            ),
+        };
+        send(cx.conn, id, status, detail);
+        return;
+    }
+    let conn = cx.conn.clone();
+    tokio::spawn(async move {
+        let (status, detail) = match link.open_url(&url).await {
+            Ok(()) => {
+                tracing::info!("command {id}: opened {url}");
+                (ResultStatus::ResultOk, "opened".to_string())
+            }
+            Err(OpenError::NoWorker) => (ResultStatus::ResultNoUser, "nobody is signed in".into()),
+            Err(e) => {
+                tracing::warn!("command {id}: cannot open {url}: {e}");
+                (
+                    ResultStatus::ResultFailed,
+                    format!("cannot open the link: {e}"),
+                )
+            }
+        };
+        send(&conn, id, status, detail);
+    });
+}
+
 /// Runs one command: the result status and its detail.
 pub fn run_command(
     cmd: &CommandEnvelope,
@@ -758,6 +827,7 @@ struct EventCtx<'a> {
     platform: &'a Arc<dyn Platform>,
     powering_off: &'a AtomicBool,
     works: &'a Arc<WorksCtx>,
+    worker: &'a Option<WorkerLink>,
 }
 
 /// Sends the local whitelist if it changed since it was last sent.
@@ -810,6 +880,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
         platform: _,
         powering_off: _,
         works,
+        worker: _,
     } = *cx;
     match ev {
         ConnEvent::Online { welcome } => {

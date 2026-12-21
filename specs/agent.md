@@ -10,7 +10,7 @@ It talks to the stage 1 server described in [`server.md`](server.md). No compati
 |---|---|
 | `guardian-platform` | Everything the agent needs from the OS behind the `Platform` trait: processes, kill, process-start events, trusted roots, system info, active user session, spawning in that session, powering off (`power`: the `shutdown` command line per OS); local IPC (`ipc`). Feature `testing` = `FakePlatform` |
 | `guardian-agent` | Library (enroll, connection, engine, worker manager, files) + binary `guardian-agent` |
-| `guardian-worker` | Library `run(endpoint, connect_timeout)` + binary `guardian-worker`, started in the user session. Stage 2: hello and ping/pong only |
+| `guardian-worker` | Library `run(endpoint, connect_timeout)` / `run_with(…, opener)` + binary `guardian-worker`, started in the user session: hello, ping/pong, opening links (`site.open`) |
 | `guardian-core` | Unchanged role: the kill/allow decision (`enforce::decide`) and `TrustedRoots` live here |
 
 `guardian-platform` modules: `linux/` (`procs.rs` — `/proc`; `events.rs` — proc connector via `netlink-sys`;
@@ -157,6 +157,23 @@ a background task, one at a time ("a collection is already running" otherwise):
 4. The JSON log on stderr is summarised (`LogSummary`: "Copied…" lines, the last error): `ok` "N files
    uploaded" / "nothing new to upload", or `failed` with the last error; stopped after 50 min.
 
+## Open a link (`site.open`)
+
+The agent announces `site.open`. A `SiteOpenCmd{url}` (deduped and expiry-checked like every command) is
+checked with `guardian_core::site::check_url` (`http://`/`https://`, a host, ≤ 2048 characters, no whitespace,
+quotes, `<>` or control characters) and handed to the worker, which runs as the signed-in user with the session's
+environment and so opens the user's own default browser:
+
+1. No worker configured → `unsupported`; no worker connected → `no_user` "nobody is signed in" (or `failed` "the
+   user session is still starting; try again" while one is starting).
+2. `WorkerLink::open_url` sends `OpenUrl{id, url}` and waits up to 20 s for `OpenUrlResult{id, error}`; the
+   worker checks the address again and runs `guardian_platform::browser::open_url_here` on a blocking thread:
+   Linux `xdg-open <url>` (first of `/usr/bin`, `/usr/local/bin`, `/bin`), Windows
+   `%SystemRoot%\System32\rundll32.exe url.dll,FileProtocolHandler <url>`. A non-zero exit is the error; a
+   program still running after 5 s (a browser started in the foreground) counts as opened.
+3. Result: `ok` "opened", or `failed` "cannot open the link: …". The agent's own profile still applies: a browser
+   the room's profile blocks is closed right after it starts (the result still says "opened").
+
 ## Local whitelist from the console (`local_whitelist.rs`)
 
 The agent announces the `local.whitelist` capability. After every Welcome, and every 5 s when the names in
@@ -191,7 +208,9 @@ next start tries again; an existing file (also an empty one) is never regenerate
   (`D:P(D;;GA;;;NU)(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;IU)`: no network logons, interactive users read/write
   without creating pipe instances). The PID check is the real gate; anything the worker sends stays untrusted,
   since the worker runs as the student.
-- Frames: big-endian u32 length + protobuf (`proto/guardian/v1/worker.proto`), at most 64 KiB.
+- Frames: big-endian u32 length + protobuf (`proto/guardian/v1/worker.proto`), at most 64 KiB. Agent → worker:
+  `Ping`, `OpenUrl{id, url}`; worker → agent: `WorkerHello`, `Pong`, `OpenUrlResult{id, error}` (answers run in
+  their own task, so pings keep flowing while a browser starts).
 - The worker runs only if `guardian-worker` sits next to the agent binary. Its exit codes: 0 when the agent closes
   the connection, 2 when it cannot reach the agent within `--connect-timeout` (10 s).
 

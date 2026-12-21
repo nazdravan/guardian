@@ -331,3 +331,48 @@ fn collect_works_is_sent_for_the_room() {
         Action::CollectWorks { room_id: 10, name } if name == "Sala 1"
     )));
 }
+
+#[test]
+fn open_link_asks_for_the_address_and_sends_it() {
+    let (mut h, fake) = signed_in(Role::Teacher);
+    h.get_by_label("Open link…").click();
+    h.run();
+    h.get_by_label("Open a link on Sala 1");
+    h.get_by_label("Cancel").click();
+    h.run();
+    assert!(fake.sent().is_empty(), "{:?}", fake.sent());
+    assert!(h.query_by_label("Open a link on Sala 1").is_none());
+
+    h.get_by_label("Open link…").click();
+    h.run();
+    h.get_by_label("Link").focus();
+    h.run();
+    h.get_by_label("Link").type_text("file:///etc/passwd");
+    h.run();
+    h.get_by_label("Open").click();
+    h.run();
+    h.get_by_label("the link must start with http:// or https://");
+    assert!(fake.sent().is_empty(), "{:?}", fake.sent());
+
+    h.get_by_label("Link").focus();
+    h.run();
+    for _ in 0.."file:///etc/passwd".len() {
+        h.key_press(egui::Key::Backspace);
+        h.run();
+    }
+    h.get_by_label("Link")
+        .type_text("ro.wikipedia.org/wiki/Rust");
+    h.run();
+    h.get_by_label("Open").click();
+    h.run();
+    assert!(
+        fake.sent().iter().any(|a| matches!(
+            a,
+            Action::OpenLink { room_id: 10, name, url }
+                if name == "Sala 1" && url == "https://ro.wikipedia.org/wiki/Rust"
+        )),
+        "{:?}",
+        fake.sent()
+    );
+    assert!(h.query_by_label("Open a link on Sala 1").is_none());
+}

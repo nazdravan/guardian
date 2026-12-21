@@ -21,6 +21,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tonic::transport::Channel;
 
+pub use actions::open_link_summary;
 pub use errors::{login_error_text, status_text};
 
 use crate::embedded::{self, EmbeddedState};
@@ -87,6 +88,15 @@ pub enum Action {
         name: String,
         /// Keep the room off.
         keep_off: bool,
+    },
+    /// Open a web address in the default browser of every computer of a room.
+    OpenLink {
+        /// Room.
+        room_id: i64,
+        /// Its name (for the message).
+        name: String,
+        /// The address, already checked (`guardian_core::site::normalize_url`).
+        url: String,
     },
     /// Keep a room's computers off, or let them start again.
     SetRoomPower {

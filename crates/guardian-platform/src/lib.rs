@@ -13,6 +13,7 @@ use guardian_core::enforce::{Os, ProcessInfo};
 use guardian_core::trusted::TrustedRoots;
 use guardian_proto::v1::SystemInfo;
 
+pub mod browser;
 pub mod documents;
 #[cfg(feature = "testing")]
 pub mod fake;

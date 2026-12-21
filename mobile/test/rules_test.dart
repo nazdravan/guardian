@@ -102,4 +102,22 @@ void main() {
     expect(collectResult(r(ResultStatus.RESULT_DELIVERED)).done, isFalse);
     expect(collectResult(r(ResultStatus.RESULT_NO_USER)).text, 'Nobody signed in');
   });
+
+  test('open link: typed addresses and results', () {
+    expect(normalizeUrl(' ro.wikipedia.org/wiki/Rust ').url, 'https://ro.wikipedia.org/wiki/Rust');
+    expect(normalizeUrl('http://x.org').url, 'http://x.org');
+    expect(
+      normalizeUrl('file:///etc/passwd').error,
+      'The link must start with http:// or https://',
+    );
+    expect(normalizeUrl('javascript:alert(1)').url, isNull);
+    expect(normalizeUrl('a b.org').url, isNull);
+    expect(normalizeUrl('https://').url, isNull);
+    expect(normalizeUrl('  ').error, 'Type a link');
+    ComputerResult r(ResultStatus s, [String d = '']) =>
+        ComputerResult(computerId: Int64(1), status: s, detail: d);
+    expect(openLinkResult(r(ResultStatus.RESULT_OK, 'opened')).text, 'Opened');
+    expect(openLinkResult(r(ResultStatus.RESULT_DELIVERED)).done, isFalse);
+    expect(openLinkResult(r(ResultStatus.RESULT_NO_USER)).text, 'Nobody signed in');
+  });
 }

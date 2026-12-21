@@ -47,6 +47,8 @@ pub struct Picked {
     pub let_start: Option<i64>,
     /// Upload the room's Documents to the works storage (room id, name).
     pub collect: Option<(i64, String)>,
+    /// Open a link on the room's computers (asks for it; room id, name).
+    pub open_link: Option<(i64, String)>,
 }
 
 /// The red used for "kept off" and the shutdown button.
@@ -113,6 +115,7 @@ fn room_card(
     let mut shutdown = None;
     let mut let_start = None;
     let mut collect = None;
+    let mut open_link = None;
     egui::Frame::group(ui.style()).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -147,6 +150,14 @@ fn room_card(
                 ui.add_space(16.0);
                 if ui.button("Stopped programs…").clicked() {
                     picked_kills = Some(Scope::room(r.id));
+                }
+                if !r.computers.is_empty()
+                    && ui
+                        .button("Open link…")
+                        .on_hover_text("Open a web page in the browser of every computer here")
+                        .clicked()
+                {
+                    open_link = Some((r.id, r.name.clone()));
                 }
                 if !r.computers.is_empty()
                     && ui
@@ -203,6 +214,7 @@ fn room_card(
         shutdown,
         let_start,
         collect,
+        open_link,
     }
 }
 
@@ -234,6 +246,9 @@ pub fn show(ui: &mut egui::Ui, fleet: &Fleet, admin: bool, server: bool) -> Pick
         }
         if p.collect.is_some() {
             picked.collect = p.collect;
+        }
+        if p.open_link.is_some() {
+            picked.open_link = p.open_link;
         }
         ui.add_space(8.0);
     }

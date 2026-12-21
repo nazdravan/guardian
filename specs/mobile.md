@@ -55,6 +55,11 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
   <room>" re-reads `GetCommand` every second (at most 20 s, until no computer is "Sent…") and lists each
   computer: Shutting down / Sent… / Offline, skipped / Agent too old: update it / Failed: <reason>
   (`shutdownResult`), with "n of m shutting down."
+- **Open link** (room page, rooms with computers): a dialog asks for the **Link** (`normalizeUrl`, the same rules
+  as `guardian_core::site`: `https://` added when missing, `file://`/`javascript:`/spaces refused under the
+  field), then `SendCommand{room_id, site_open, ttl_seconds: 60}`; "Link on <room>" re-reads `GetCommand` every
+  0.7 s for up to 15 s with "Opened on n of m." and each computer: Opened / Opening… / Offline, skipped / Nobody
+  signed in / Agent too old: update it / Failed: <reason> (`openLinkResult`).
 - **Collect works** (room page, rooms with computers): `SendCommand{room_id, collect_works, ttl_seconds: 3600}`;
   an unset storage shows the server's error. "Works of <room>" re-reads `GetCommand` every 2 s while open (until
   no computer is "Uploading…", at most an hour) with a progress bar, "n of m uploaded (N files)." and each
@@ -95,7 +100,7 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
 - `ui_test.dart` — every screen with `fake_api.dart` (the four services answering from memory): sign-in errors,
   switching a room to a free profile (confirmation), stopped programs for a teacher (no Allow) and an admin
   (Allow on a computer), the whitelist editor and its save, a teacher shutting a room down (cancel, keep off,
-  each computer's answer, let them start), collecting a room's works, computers, profiles, users, enrollment commands.
+  each computer's answer, let them start), opening a link on a room, collecting a room's works, computers, profiles, users, enrollment commands.
   `GUARDIAN_SCREENSHOTS=<dir>` also saves each screen as a PNG.
 - `live_server_test.dart` — against a real `guardian-server` (skipped without `GUARDIAN_TEST_SERVER=host:port`;
   `GUARDIAN_TEST_CODE` = the bootstrap code on a fresh data dir): certificate probe, a wrong pin refused and

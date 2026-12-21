@@ -84,6 +84,15 @@ impl Confirm {
     }
 }
 
+/// The "Open link" dialog's state.
+#[derive(Debug, Clone)]
+struct LinkAsk {
+    room_id: i64,
+    name: String,
+    text: String,
+    error: Option<String>,
+}
+
 /// State of the admin tabs.
 #[derive(Debug)]
 struct Admin {
@@ -180,6 +189,8 @@ pub struct ConsoleApp<B: Backend> {
     pending_profile: Option<ProfileChoice>,
     /// "Shut down all…" waiting for confirmation, with "Keep them off".
     pending_shutdown: Option<(rooms::ShutdownChoice, bool)>,
+    /// "Open link" being asked for: room id, name, what is typed, its error.
+    pending_link: Option<LinkAsk>,
     password: PasswordForm,
     tab: Tab,
     admin: Admin,
@@ -235,6 +246,7 @@ impl<B: Backend> ConsoleApp<B> {
             login: login::Login::with_login(settings.login.clone()),
             pending_profile: None,
             pending_shutdown: None,
+            pending_link: None,
             password: PasswordForm::default(),
             tab: Tab::Overview,
             admin: Admin::default(),
@@ -551,6 +563,67 @@ impl<B: Backend> ConsoleApp<B> {
         }
     }
 
+    fn link_dialog(&mut self, ui: &mut egui::Ui) {
+        let Some(mut ask) = self.pending_link.take() else {
+            return;
+        };
+        let mut answer = None;
+        let modal = egui::Modal::new(ui.scope_id().with("open-link")).show(ui.ctx(), |ui| {
+            ui.set_max_width(480.0);
+            ui.label(RichText::new(format!("Open a link on {}", ask.name)).strong());
+            ui.add_space(6.0);
+            ui.label(
+                "It opens in the default browser of every computer where someone is signed in.",
+            );
+            ui.add_space(6.0);
+            let label = ui.label("Link");
+            let edit = ui
+                .add(
+                    egui::TextEdit::singleline(&mut ask.text)
+                        .hint_text("https://…")
+                        .desired_width(440.0),
+                )
+                .labelled_by(label.id);
+            if edit.changed() {
+                ask.error = None;
+            }
+            if !edit.has_focus() && ask.text.is_empty() && ask.error.is_none() {
+                edit.request_focus();
+            }
+            let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if let Some(e) = &ask.error {
+                ui.colored_label(ui.visuals().error_fg_color, e);
+            }
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                if ui.button("Cancel").clicked() {
+                    answer = Some(false);
+                }
+                if ui.button("Open").clicked() || enter {
+                    answer = Some(true);
+                }
+            });
+        });
+        if modal.should_close() && answer.is_none() {
+            answer = Some(false);
+        }
+        match answer {
+            Some(true) => match guardian_core::site::normalize_url(&ask.text) {
+                Ok(url) => self.backend.send(Action::OpenLink {
+                    room_id: ask.room_id,
+                    name: ask.name,
+                    url,
+                }),
+                Err(e) => {
+                    ask.error = Some(e.to_string());
+                    self.pending_link = Some(ask);
+                }
+            },
+            Some(false) => {}
+            None => self.pending_link = Some(ask),
+        }
+    }
+
     fn shutdown_confirmation(&mut self, ui: &mut egui::Ui) {
         let Some((c, mut keep_off)) = self.pending_shutdown.clone() else {
             return;
@@ -687,6 +760,14 @@ impl<B: Backend> ConsoleApp<B> {
                     if let Some(c) = picked.shutdown {
                         self.pending_shutdown = Some((c, false));
                     }
+                    if let Some((room_id, name)) = picked.open_link {
+                        self.pending_link = Some(LinkAsk {
+                            room_id,
+                            name,
+                            text: String::new(),
+                            error: None,
+                        });
+                    }
                     if let Some((room_id, name)) = picked.collect {
                         self.backend.send(Action::CollectWorks { room_id, name });
                     }
@@ -712,6 +793,7 @@ impl<B: Backend> ConsoleApp<B> {
         });
         self.profile_confirmation(ui);
         self.shutdown_confirmation(ui);
+        self.link_dialog(ui);
         self.admin_confirmation(ui);
         self.password_window(ui);
         self.connect_window(ui);

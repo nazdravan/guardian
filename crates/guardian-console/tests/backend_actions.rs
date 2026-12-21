@@ -531,3 +531,59 @@ async fn collect_works_reports_each_computer() {
     }
     assert_eq!(done(&c).await, "Sala 1 works: 1 uploaded (3 files)");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn open_link_reports_each_computer() {
+    use guardian_proto::v1::{CommandResult, ResultStatus, command};
+    let (s, t, c) = admin_console().await;
+    let (room, code) = room_with_code(&s, &t, "Sala 1").await;
+    let mut agent = SimAgent::enroll(&s, &code, &["site.open"]).await.unwrap();
+    c.fleet_where(|f| f.totals() == (1, 1)).await;
+    c.b.send(Action::OpenLink {
+        room_id: room,
+        name: "Sala 1".into(),
+        url: "https://ro.wikipedia.org".into(),
+    });
+    let end = Instant::now() + WAIT;
+    loop {
+        assert!(Instant::now() < end, "no site.open command");
+        if let Some(fr) = agent.next_frame(Duration::from_millis(500)).await
+            && let Some(server_frame::Msg::Command(env)) = fr.msg
+        {
+            assert!(matches!(
+                env.command.as_ref().and_then(|c| c.kind.as_ref()),
+                Some(command::Kind::SiteOpen(s)) if s.url == "https://ro.wikipedia.org"
+            ));
+            agent
+                .send_result(CommandResult {
+                    command_id: env.id,
+                    status: ResultStatus::ResultOk as i32,
+                    detail: "opened".into(),
+                })
+                .await;
+            break;
+        }
+    }
+    assert_eq!(done(&c).await, "Sala 1: link opened on 1 of 1");
+}
+
+#[test]
+fn open_link_summary_counts_each_answer() {
+    use guardian_console::backend::open_link_summary;
+    use guardian_proto::v1::{ComputerResult, ResultStatus as S};
+    let r = |id: u64, s: S, d: &str| ComputerResult {
+        computer_id: id,
+        status: s as i32,
+        detail: d.into(),
+    };
+    let results = [
+        r(1, S::ResultOk, "opened"),
+        r(2, S::ResultPending, ""),
+        r(3, S::ResultNoUser, "nobody is signed in"),
+        r(4, S::ResultFailed, "cannot open the link: no browser"),
+    ];
+    assert_eq!(
+        open_link_summary("Sala 1", &results, |id| format!("pc-{id}")),
+        "Sala 1: link opened on 1 of 4 (1 offline, 1 nobody signed in, 1 failed (pc-4: cannot open the link: no browser))"
+    );
+}

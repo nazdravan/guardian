@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 
 use guardian_platform::ipc::{IpcEndpoint, IpcListener, IpcStream, read_frame, write_frame};
 use guardian_platform::{Platform, UserSession};
-use guardian_proto::v1::{AgentToWorker, Ping, WorkerFrame, agent_to_worker, worker_frame};
+use guardian_proto::v1::{
+    AgentToWorker, OpenUrl, Ping, WorkerFrame, agent_to_worker, worker_frame,
+};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
@@ -18,6 +20,8 @@ use crate::engine::Engine;
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 /// A started worker that has not connected by then is given up on.
 const CONNECT_GRACE: Duration = Duration::from_secs(15);
+/// How long the worker has to answer an `OpenUrl`.
+const OPEN_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// How the worker is run.
 #[derive(Debug, Clone)]
@@ -36,6 +40,61 @@ pub struct WorkerOptions {
 struct Shared {
     connected: bool,
     pid: Option<u32>,
+    /// Requests to the connected worker.
+    requests: Option<mpsc::Sender<Request>>,
+}
+
+/// A request to the worker and where its answer goes.
+struct Request {
+    url: String,
+    reply: oneshot::Sender<Result<(), String>>,
+}
+
+/// Why a link was not opened.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum OpenError {
+    /// No worker is connected (nobody signed in, or it is still starting).
+    #[error("the worker is not running in the user session")]
+    NoWorker,
+    /// The worker or the system could not open it.
+    #[error("{0}")]
+    Failed(String),
+}
+
+/// A cheap handle the agent uses to ask the worker for things.
+#[derive(Clone)]
+pub struct WorkerLink {
+    shared: Arc<Mutex<Shared>>,
+}
+
+impl std::fmt::Debug for WorkerLink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WorkerLink").finish_non_exhaustive()
+    }
+}
+
+impl WorkerLink {
+    /// A worker is connected.
+    pub fn connected(&self) -> bool {
+        with(&self.shared, |s| s.connected)
+    }
+
+    /// Asks the worker to open `url` in the user's default browser.
+    pub async fn open_url(&self, url: &str) -> Result<(), OpenError> {
+        let tx = with(&self.shared, |s| s.requests.clone()).ok_or(OpenError::NoWorker)?;
+        let (reply, rx) = oneshot::channel();
+        tx.send(Request {
+            url: url.to_string(),
+            reply,
+        })
+        .await
+        .map_err(|_| OpenError::NoWorker)?;
+        match tokio::time::timeout(OPEN_TIMEOUT, rx).await {
+            Ok(Ok(r)) => r.map_err(OpenError::Failed),
+            Ok(Err(_)) => Err(OpenError::Failed("the worker went away".into())),
+            Err(_) => Err(OpenError::Failed("the worker did not answer".into())),
+        }
+    }
 }
 
 /// The running manager.
@@ -80,6 +139,13 @@ impl WorkerManager {
         with(&self.shared, |s| s.connected)
     }
 
+    /// A handle for requests to the worker.
+    pub fn link(&self) -> WorkerLink {
+        WorkerLink {
+            shared: self.shared.clone(),
+        }
+    }
+
     /// The connected worker's PID.
     pub fn pid(&self) -> Option<u32> {
         with(&self.shared, |s| if s.connected { s.pid } else { None })
@@ -102,6 +168,7 @@ struct Expected {
 
 struct Conn {
     generation: u64,
+    requests: mpsc::Sender<Request>,
     close: Option<oneshot::Sender<()>>,
     task: JoinHandle<()>,
 }
@@ -231,9 +298,10 @@ async fn manage(
                         next_gen += 1;
                         let generation = next_gen;
                         let (close_tx, close_rx) = oneshot::channel();
-                        let task = tokio::spawn(talk(stream, peer, generation, opts.ping_every, ev_tx.clone(), close_rx));
+                        let (req_tx, req_rx) = mpsc::channel(8);
+                        let task = tokio::spawn(talk(stream, peer, generation, opts.ping_every, ev_tx.clone(), close_rx, req_rx));
                         if let Some(e) = exp.as_mut() {
-                            e.conn = Some(Conn { generation, close: Some(close_tx), task });
+                            e.conn = Some(Conn { generation, requests: req_tx, close: Some(close_tx), task });
                         }
                     } else {
                         tracing::warn!("rejected a worker connection from pid {peer}: not the worker this agent started");
@@ -247,8 +315,11 @@ async fn manage(
             },
             Some(ev) = ev_rx.recv() => match ev {
                 ConnEvent::Hello { generation, pid } => {
-                    if matches!(&exp, Some(Expected { conn: Some(c), .. }) if c.generation == generation) {
-                        with(&shared, |s| { s.connected = true; s.pid = Some(pid); });
+                    if let Some(Expected { conn: Some(c), .. }) = &exp
+                        && c.generation == generation
+                    {
+                        let requests = c.requests.clone();
+                        with(&shared, |s| { s.connected = true; s.pid = Some(pid); s.requests = Some(requests); });
                     }
                 }
                 ConnEvent::Ended { generation } => {
@@ -272,6 +343,7 @@ async fn talk(
     ping_every: Duration,
     ev: mpsc::UnboundedSender<ConnEvent>,
     mut close: oneshot::Receiver<()>,
+    mut requests: mpsc::Receiver<Request>,
 ) {
     let (mut rd, mut wr) = tokio::io::split(stream);
     match tokio::time::timeout(HELLO_TIMEOUT, read_frame::<_, WorkerFrame>(&mut rd)).await {
@@ -306,6 +378,9 @@ async fn talk(
     let mut tick = tokio::time::interval(ping_every);
     let mut seq: u64 = 0;
     let mut last_pong = Instant::now();
+    let mut next_id: u64 = 0;
+    let mut waiting: std::collections::HashMap<u64, oneshot::Sender<Result<(), String>>> =
+        std::collections::HashMap::new();
     loop {
         tokio::select! {
             _ = &mut close => break,
@@ -320,8 +395,24 @@ async fn talk(
                     break;
                 }
             }
+            Some(r) = requests.recv() => {
+                next_id += 1;
+                let open = AgentToWorker {
+                    msg: Some(agent_to_worker::Msg::OpenUrl(OpenUrl { id: next_id, url: r.url })),
+                };
+                if write_frame(&mut wr, &open).await.is_err() {
+                    let _ = r.reply.send(Err("the worker went away".into()));
+                    break;
+                }
+                waiting.insert(next_id, r.reply);
+            }
             f = fr_rx.recv() => match f {
                 Some(WorkerFrame { msg: Some(worker_frame::Msg::Pong(_)) }) => last_pong = Instant::now(),
+                Some(WorkerFrame { msg: Some(worker_frame::Msg::OpenUrlResult(r)) }) => {
+                    if let Some(reply) = waiting.remove(&r.id) {
+                        let _ = reply.send(if r.error.is_empty() { Ok(()) } else { Err(r.error) });
+                    }
+                }
                 Some(_) => tracing::debug!("unexpected frame from the worker"),
                 None => break,
             },

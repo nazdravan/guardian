@@ -275,3 +275,55 @@ const collectTtlSeconds = 3600;
     };
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+// ---- Open a link (Control.SendCommand with a SiteOpenCmd) ----
+
+/// How long "Open link" waits for a computer that is off: one switched on a
+/// minute later still opens it, one switched on at the next lesson does not.
+const openLinkTtlSeconds = 60;
+
+/// What a teacher typed, made into a web address the server accepts (the same
+/// rules as `guardian_core::site`): trimmed, `https://` added when there is no
+/// scheme; [error] says why it cannot be opened.
+({String? url, String? error}) normalizeUrl(String input) {
+  final t = input.trim();
+  if (t.isEmpty) return (url: null, error: 'Type a link');
+  final lower = t.toLowerCase();
+  final String url;
+  if (lower.startsWith('http://') || lower.startsWith('https://')) {
+    url = t;
+  } else if (lower.contains('://') ||
+      lower.startsWith('javascript:') ||
+      lower.startsWith('file:')) {
+    return (url: null, error: 'The link must start with http:// or https://');
+  } else {
+    url = 'https://$t';
+  }
+  if (url.length > 2048) return (url: null, error: 'The link is too long');
+  if (RegExp(r'[\s"<>\x00-\x1f\x7f]').hasMatch(url)) {
+    return (url: null, error: 'The link is not a valid web address');
+  }
+  final rest = url.substring(url.indexOf('://') + 3);
+  var host = rest.split(RegExp(r'[/?#]')).first;
+  host = host.split('@').last;
+  if (host.isEmpty || host.startsWith(':')) {
+    return (url: null, error: 'The link is not a valid web address');
+  }
+  return (url: url, error: null);
+}
+
+/// One computer's answer to "Open link", in words; [done] when it will not change.
+({String text, bool done, bool ok}) openLinkResult(ComputerResult r) => switch (r.status) {
+  ResultStatus.RESULT_OK => (text: 'Opened', done: true, ok: true),
+  ResultStatus.RESULT_DELIVERED => (text: 'Opening…', done: false, ok: false),
+  ResultStatus.RESULT_PENDING ||
+  ResultStatus.RESULT_EXPIRED => (text: 'Offline, skipped', done: true, ok: false),
+  ResultStatus.RESULT_NO_USER => (text: 'Nobody signed in', done: true, ok: false),
+  ResultStatus.RESULT_UNSUPPORTED => (text: 'Agent too old: update it', done: true, ok: false),
+  ResultStatus.RESULT_FAILED => (
+    text: r.detail.isEmpty ? 'Failed' : 'Failed: ${r.detail}',
+    done: true,
+    ok: false,
+  ),
+  _ => (text: 'Unknown', done: true, ok: false),
+};

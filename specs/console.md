@@ -100,6 +100,12 @@ are hidden and the banner says changes are undone when the server is back. See
   every 2 s (at most 55 min, until no target is `delivered`) and the green message "Sala 1 works: 5 uploaded
   (37 files), 2 offline, 1 nobody signed in, 1 failed (pc-02: …)" (`collect_summary`). While the storage is not
   set up the server's `FAILED_PRECONDITION` text shows as the error.
+  **Open link…** (every room with computers, with the server) asks for the address in a dialog ("Open a link on
+  Sala 1", field **Link**, Cancel / Open or Enter); `guardian_core::site::normalize_url` adds `https://` when it is
+  missing and shows why a link is refused (e.g. `file://`) under the field. Then `Action::OpenLink{room_id, name,
+  url}`: `SendCommand{room_id, site_open, ttl_seconds: 60}` (`OPEN_LINK_TTL_SECONDS`), `GetCommand` every 500 ms
+  for up to 15 s, and "Sala 1: link opened on 5 of 8 (2 offline, 1 nobody signed in, 1 failed (pc-02: …))"
+  (`open_link_summary`).
   Admins also see "Not in a room".
 - **Stopped programs** (everyone, not in fallback mode) — the programs the agents closed, newest first: time in
   the console's local time zone ("14:05" today, "Wed 16 Dec 14:05" this week, a full date before), computer,

@@ -221,6 +221,37 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('teacher: open a link on a room', (tester) async {
+    final (_, _, d) = await _app(tester, admin: false);
+    await tester.tap(find.text('Sala 12 · Informatică'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open link'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open a link on Sala 12 · Informatică'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'file:///etc/passwd');
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('The link must start with http:// or https://'), findsOneWidget);
+    expect(d.commands, isEmpty);
+    await tester.enterText(find.byType(TextField), 'ro.wikipedia.org/wiki/Rust');
+    await _shot(tester, '20-open-link-ask');
+    await tester.tap(find.text('Open'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    final sent = d.commands.single;
+    expect(sent.roomId, Int64(10));
+    expect(sent.command.siteOpen.url, 'https://ro.wikipedia.org/wiki/Rust');
+    expect(sent.ttlSeconds, 60);
+    expect(find.text('Opened on 5 of 8.'), findsOneWidget);
+    expect(find.text('Opened'), findsNWidgets(5));
+    expect(find.text('Nobody signed in'), findsOneWidget);
+    expect(find.text('Offline, skipped'), findsNWidgets(2));
+    await _shot(tester, '21-open-link');
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await _end(tester);
+  });
+
   testWidgets('admin: room, computer, allow, whitelist', (tester) async {
     final (_, _, d) = await _app(tester, admin: true);
     await _shot(tester, '05-admin-rooms');

@@ -16,7 +16,7 @@ written in Rust (branch `rust-rewrite`; the 2.x Go code was removed in stage 3c 
 - **Setup** (`guardian-setup`) — Windows installer/diagnostics for the agent, window + command line
 - **CLI** (`guardian-cli`) — the gRPC API for scripts
 - **Mobile** (`mobile/`, Flutter) — the Android app, rewritten for 3.0: the gRPC API over pinned TLS (rooms,
-  profile switch, shutting a room down, collecting works, stopped programs, local whitelist, admin screens); not in the release archive yet
+  profile switch, opening a link on a room, shutting a room down, collecting works, stopped programs, local whitelist, admin screens); not in the release archive yet
 
 Design: [`specs/2026-11-17-rust-rewrite-design.md`](specs/2026-11-17-rust-rewrite-design.md). Per component:
 [`specs/server.md`](specs/server.md), [`specs/agent.md`](specs/agent.md), [`specs/console.md`](specs/console.md),
@@ -31,14 +31,14 @@ Cargo workspace at the repo root (`Cargo.toml`, `crates/*`, `proto/`), Rust edit
 | Crate | What |
 |---|---|
 | `crates/guardian-proto` | `proto/guardian/v1/*.proto` compiled with `protox` in `build.rs` (no `protoc`) |
-| `crates/guardian-core` | policy, local fallback rules, protected processes, kill/allow decision, ed25519 keys, codes, feature registry, the local `whitelist.txt` format, the works storage (rclone remote) rules |
+| `crates/guardian-core` | policy, local fallback rules, protected processes, kill/allow decision, ed25519 keys, codes, feature registry, the local `whitelist.txt` format, the works storage (rclone remote) rules, the links a teacher may open |
 | `crates/guardian-server` | server library + `guardian-server` binary; feature `testing` = `TestServer`, `SimAgent` |
 | `crates/guardian-client` | TLS with certificate pin, gRPC channel, token interceptor, WebSocket connector |
 | `crates/guardian-local` | local fallback channel: Noise IK over TCP with the ed25519 keys, signed UDP discovery |
 | `crates/guardian-cli` | `guardian-cli` |
-| `crates/guardian-platform` | OS access behind the `Platform` trait (Linux `/proc` + proc connector + `loginctl`, Windows ToolHelp + ETW + WTS, powering off with the system's `shutdown`), local IPC, Windows elevation/console helpers; feature `testing` = `FakePlatform` |
+| `crates/guardian-platform` | OS access behind the `Platform` trait (Linux `/proc` + proc connector + `loginctl`, Windows ToolHelp + ETW + WTS, powering off with the system's `shutdown`, opening a link with `xdg-open` / `rundll32 url.dll`), local IPC, Windows elevation/console helpers; feature `testing` = `FakePlatform` |
 | `crates/guardian-agent` | agent library + `guardian-agent` (`enroll`, `run`, `status`, Windows `service`), local fallback listener |
-| `crates/guardian-worker` | `guardian-worker`, started by the agent in the user session |
+| `crates/guardian-worker` | `guardian-worker`, started by the agent in the user session; opens links in the user's default browser |
 | `crates/guardian-console` | `guardian-console` (egui); feature `testing` = `FakeBackend` for `egui_kittest` |
 | `crates/guardian-setup` | `guardian-setup` (egui + CLI, Windows); feature `testing` = `FakeHost` |
 | `crates/guardian-applog` | log rotation and the panic hook of the desktop programs |

@@ -48,13 +48,7 @@ pub fn validate(kind: &command::Kind) -> Result<(), Status> {
             }
         }
         command::Kind::SiteOpen(s) => {
-            let lower = s.url.to_ascii_lowercase();
-            let scheme_ok = lower.starts_with("http://") || lower.starts_with("https://");
-            if !scheme_ok || len(&s.url) > 2048 || s.url.chars().any(char::is_control) {
-                return Err(bad(
-                    "url must be http:// or https:// and at most 2048 characters",
-                ));
-            }
+            guardian_core::site::check_url(&s.url).map_err(|e| bad(&e.to_string()))?;
         }
         command::Kind::Shutdown(c) => {
             if c.countdown_seconds > 3600 {

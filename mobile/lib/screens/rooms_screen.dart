@@ -4,6 +4,7 @@ import '../api/client.dart';
 import '../state/fleet.dart';
 import '../ui/common.dart';
 import 'collect.dart';
+import 'open_link.dart';
 import 'computer_screen.dart';
 import 'enroll_screen.dart';
 import 'kills_screen.dart';
@@ -449,6 +450,12 @@ class RoomScreen extends StatelessWidget {
                                       ),
                                       icon: const Icon(Icons.add_link_rounded),
                                       label: const Text('Add computers'),
+                                    ),
+                                  if (room != null && pcs.isNotEmpty)
+                                    OutlinedButton.icon(
+                                      onPressed: () => openLink(context, room),
+                                      icon: const Icon(Icons.open_in_browser_rounded),
+                                      label: const Text('Open link'),
                                     ),
                                   if (room != null && pcs.isNotEmpty)
                                     OutlinedButton.icon(

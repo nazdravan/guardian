@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use guardian_agent::engine::{Engine, EngineConfig, Policy};
-use guardian_agent::worker::{WorkerManager, WorkerOptions};
+use guardian_agent::worker::{OpenError, WorkerManager, WorkerOptions};
 use guardian_core::enforce::Os;
 use guardian_platform::UserSession;
 use guardian_platform::fake::FakePlatform;
@@ -39,6 +39,10 @@ struct Setup {
 }
 
 fn setup(spawn_pid: u32, with_session: bool) -> Setup {
+    setup_with(spawn_pid, with_session, Arc::new(|_: &str| Ok(())))
+}
+
+fn setup_with(spawn_pid: u32, with_session: bool, opener: guardian_worker::Opener) -> Setup {
     let d = tempfile::tempdir().unwrap();
     let ep = IpcEndpoint::Unix(d.path().join("w.sock"));
     let f = FakePlatform::new(Os::Linux);
@@ -51,8 +55,9 @@ fn setup(spawn_pid: u32, with_session: bool) -> Setup {
     let rt = tokio::runtime::Handle::current();
     f.on_spawn(Box::new(move |_s, _exe, args| {
         let ep = IpcEndpoint::parse(&args[1]);
+        let opener = opener.clone();
         let h = rt.spawn(async move {
-            let _ = guardian_worker::run(ep, Duration::from_secs(5)).await;
+            let _ = guardian_worker::run_with(ep, Duration::from_secs(5), opener).await;
         });
         w2.lock().unwrap().push(h);
     }));
@@ -128,5 +133,52 @@ async fn logout_closes_the_worker() {
     assert!(until(Duration::from_secs(2), || s.m.connected()).await);
     s.f.set_session(None);
     assert!(until(Duration::from_secs(2), || !s.m.connected()).await);
+    s.m.shutdown().await;
+}
+
+#[tokio::test]
+async fn the_worker_opens_links() {
+    let opened: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+    let o2 = opened.clone();
+    let s = setup_with(
+        std::process::id(),
+        true,
+        Arc::new(move |url: &str| {
+            if url.contains("broken") {
+                return Err("no browser".into());
+            }
+            o2.lock().unwrap().push(url.to_string());
+            Ok(())
+        }),
+    );
+    let link = s.m.link();
+    assert!(until(Duration::from_secs(2), || s.m.connected()).await);
+    link.open_url("https://ro.wikipedia.org/wiki/Rust")
+        .await
+        .unwrap();
+    assert_eq!(
+        *opened.lock().unwrap(),
+        ["https://ro.wikipedia.org/wiki/Rust"]
+    );
+    assert_eq!(
+        link.open_url("https://broken.example").await,
+        Err(OpenError::Failed("no browser".into()))
+    );
+    // The worker checks the address again.
+    let e = link.open_url("file:///etc/passwd").await.unwrap_err();
+    assert!(matches!(e, OpenError::Failed(m) if m.contains("http")));
+    assert_eq!(opened.lock().unwrap().len(), 1);
+    s.m.shutdown().await;
+}
+
+#[tokio::test]
+async fn no_worker_no_link() {
+    let s = setup(std::process::id(), false);
+    let link = s.m.link();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        link.open_url("https://x.org").await,
+        Err(OpenError::NoWorker)
+    );
     s.m.shutdown().await;
 }

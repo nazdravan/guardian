@@ -10,6 +10,7 @@ pub mod local;
 pub mod policy;
 pub mod protected;
 pub mod random;
+pub mod site;
 pub mod trusted;
 pub mod whitelist;
 pub mod works;

@@ -101,6 +101,12 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
             Ok(m) => done(m),
             Err(st) => fail(st),
         },
+        Action::OpenLink { room_id, name, url } => {
+            match open_link(&core, a, room_id, &name, &url).await {
+                Ok(m) => done(m),
+                Err(st) => fail(st),
+            }
+        }
         Action::CreateRoom { name } => match admin.create_room(CreateRoomRequest { name }).await {
             Ok(r) => done(format!("Room {:?} created", r.into_inner().name)),
             Err(st) => fail(st),
@@ -489,6 +495,102 @@ async fn shutdown_room(
         m.push_str("; kept off");
     }
     Ok(m)
+}
+
+/// How long an "Open link" may wait for a computer that is off: one switched
+/// on a minute later still opens it, one switched on at the next lesson not.
+pub const OPEN_LINK_TTL_SECONDS: u32 = 60;
+
+/// Opens a link on every computer of a room, then waits up to 15 s for their
+/// answers: "Sala 1: link opened on 5 of 8 (2 offline, 1 nobody signed in)".
+async fn open_link(
+    core: &Core,
+    a: Authed,
+    room_id: i64,
+    name: &str,
+    url: &str,
+) -> Result<String, tonic::Status> {
+    use guardian_proto::v1::{
+        Command, GetCommandRequest, ResultStatus, SendCommandRequest, SiteOpenCmd, command,
+        send_command_request,
+    };
+    let mut control = ControlClient::new(a);
+    let id = control
+        .send_command(SendCommandRequest {
+            target: Some(send_command_request::Target::RoomId(room_id)),
+            command: Some(Command {
+                kind: Some(command::Kind::SiteOpen(SiteOpenCmd { url: url.into() })),
+            }),
+            ttl_seconds: OPEN_LINK_TTL_SECONDS,
+        })
+        .await?
+        .into_inner()
+        .command_id;
+    let mut results = Vec::new();
+    for _ in 0..30 {
+        results = control
+            .get_command(GetCommandRequest {
+                command_id: id.clone(),
+            })
+            .await?
+            .into_inner()
+            .results;
+        if !results
+            .iter()
+            .any(|r| r.status() == ResultStatus::ResultDelivered)
+        {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    Ok(open_link_summary(name, &results, |id| {
+        core.computer_name(id)
+    }))
+}
+
+/// "Sala 1: link opened on 5 of 8 (2 offline, 1 nobody signed in, 1 failed
+/// (pc-02: …))".
+pub fn open_link_summary(
+    name: &str,
+    results: &[guardian_proto::v1::ComputerResult],
+    computer: impl Fn(u64) -> String,
+) -> String {
+    use guardian_proto::v1::ResultStatus as S;
+    let count = |s: S| results.iter().filter(|r| r.status() == s).count();
+    let mut notes = Vec::new();
+    let offline = count(S::ResultPending) + count(S::ResultExpired);
+    if offline > 0 {
+        notes.push(format!("{offline} offline"));
+    }
+    let nobody = count(S::ResultNoUser);
+    if nobody > 0 {
+        notes.push(format!("{nobody} nobody signed in"));
+    }
+    let old = count(S::ResultUnsupported);
+    if old > 0 {
+        notes.push(format!("{old} with an agent too old"));
+    }
+    let waiting = count(S::ResultDelivered);
+    if waiting > 0 {
+        notes.push(format!("{waiting} not answering yet"));
+    }
+    let failed: Vec<String> = results
+        .iter()
+        .filter(|r| r.status() == S::ResultFailed)
+        .map(|r| format!("{}: {}", computer(r.computer_id), r.detail))
+        .collect();
+    if !failed.is_empty() {
+        notes.push(format!("{} failed ({})", failed.len(), failed.join("; ")));
+    }
+    let mut m = format!(
+        "{name}: link opened on {} of {}",
+        count(S::ResultOk),
+        results.len()
+    );
+    if !notes.is_empty() {
+        m.push_str(&format!(" ({})", notes.join(", ")));
+    }
+    m
 }
 
 /// Sends "Collect works" to a room, then follows the answers (every 2 s, at

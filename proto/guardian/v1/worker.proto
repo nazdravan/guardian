@@ -25,12 +25,26 @@ message WorkerFrame {
   oneof msg {
     WorkerHello hello = 1;
     Pong pong = 2;
+    OpenUrlResult open_url_result = 3;
   }
+}
+
+// Open a web address in the user's default browser (site.open).
+message OpenUrl {
+  uint64 id = 1;
+  string url = 2;
+}
+
+// The answer to OpenUrl with the same id; `error` is set when it failed.
+message OpenUrlResult {
+  uint64 id = 1;
+  string error = 2;
 }
 
 // Agent → worker. Stage 4 adds the visible features.
 message AgentToWorker {
   oneof msg {
     Ping ping = 1;
+    OpenUrl open_url = 2;
   }
 }

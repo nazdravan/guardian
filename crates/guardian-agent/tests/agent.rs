@@ -936,3 +936,116 @@ async fn collect_works_uploads_the_documents_with_rclone() {
     );
     h.shutdown().await;
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn open_link_opens_in_the_signed_in_session() {
+    use guardian_agent::worker::WorkerOptions;
+    use guardian_platform::UserSession;
+    use guardian_platform::ipc::IpcEndpoint;
+    use guardian_proto::v1::control_client::ControlClient;
+    use guardian_proto::v1::{
+        GetCommandRequest, SendCommandRequest, SiteOpenCmd, send_command_request,
+    };
+    let (s, t, d, paths, f, id) = setup().await;
+    // The worker runs in this process with a recording "browser".
+    let opened: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+    let o2 = opened.clone();
+    let opener: guardian_worker::Opener = Arc::new(move |url: &str| {
+        o2.lock().unwrap().push(url.to_string());
+        Ok(())
+    });
+    f.set_spawn_pid(std::process::id());
+    let rt = tokio::runtime::Handle::current();
+    f.on_spawn(Box::new(move |_s, _exe, args| {
+        let ep = IpcEndpoint::parse(&args[1]);
+        let opener = opener.clone();
+        rt.spawn(async move {
+            let _ = guardian_worker::run_with(ep, Duration::from_secs(5), opener).await;
+        });
+    }));
+    let mut o = opts(&paths, &f);
+    o.worker = Some(WorkerOptions {
+        exe: "/opt/guardian-agent/guardian-worker".into(),
+        endpoint: IpcEndpoint::Unix(d.path().join("w.sock")),
+        check_every: Duration::from_millis(100),
+        ping_every: Duration::from_millis(500),
+    });
+    let h = run(o).await.unwrap();
+    online(&h).await;
+    let mut c = ControlClient::new(s.grpc().await);
+    let send = |url: &str| SendCommandRequest {
+        target: Some(send_command_request::Target::Computers(
+            guardian_proto::v1::ComputerIds { ids: vec![id] },
+        )),
+        command: Some(Command {
+            kind: Some(command::Kind::SiteOpen(SiteOpenCmd { url: url.into() })),
+        }),
+        ttl_seconds: 60,
+    };
+    let c2 = c.clone();
+    let result = |cmd_id: String| {
+        let mut c = c2.clone();
+        let t = t.clone();
+        async move {
+            let end = Instant::now() + Duration::from_secs(5);
+            loop {
+                let st = c
+                    .get_command(req(
+                        &t,
+                        GetCommandRequest {
+                            command_id: cmd_id.clone(),
+                        },
+                    ))
+                    .await
+                    .unwrap()
+                    .into_inner();
+                let r = st.results[0].clone();
+                if r.status() != ResultStatus::ResultDelivered || Instant::now() > end {
+                    return r;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        }
+    };
+    // The server refuses what is not a web address.
+    let err = c
+        .send_command(req(&t, send("file:///etc/passwd")))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), tonic::Code::InvalidArgument);
+
+    // Nobody signed in: no worker.
+    let cmd_id = c
+        .send_command(req(&t, send("https://x.org")))
+        .await
+        .unwrap()
+        .into_inner()
+        .command_id;
+    let r = result(cmd_id).await;
+    assert_eq!(r.status(), ResultStatus::ResultNoUser);
+
+    f.set_session(Some(UserSession {
+        id: "2".into(),
+        user: "elev".into(),
+        uid: Some(1001),
+        env: vec![],
+    }));
+    assert!(until(Duration::from_secs(5), || h.status().worker_connected).await);
+    let cmd_id = c
+        .send_command(req(&t, send("https://ro.wikipedia.org/wiki/Rust")))
+        .await
+        .unwrap()
+        .into_inner()
+        .command_id;
+    let r = result(cmd_id).await;
+    assert_eq!(
+        (r.status(), r.detail.as_str()),
+        (ResultStatus::ResultOk, "opened")
+    );
+    assert_eq!(
+        *opened.lock().unwrap(),
+        ["https://ro.wikipedia.org/wiki/Rust"]
+    );
+    h.shutdown().await;
+}
