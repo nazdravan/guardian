@@ -567,3 +567,112 @@ async fn the_local_whitelist_is_reported_and_set_from_the_console() {
     assert_eq!(i.apps, ["paint.exe"]);
     h.shutdown().await;
 }
+
+#[tokio::test]
+async fn room_shutdown_powers_the_computer_off_once() {
+    use guardian_proto::v1::control_client::ControlClient;
+    use guardian_proto::v1::{
+        GetCommandRequest, SendCommandRequest, ShutdownCmd, send_command_request,
+    };
+    let (s, t, _d, paths, f, id) = setup().await;
+    let h = run(opts(&paths, &f)).await.unwrap();
+    online(&h).await;
+    let mut a = AdminClient::new(s.grpc().await);
+    let room = a
+        .list_computers(req(&t, Empty {}))
+        .await
+        .unwrap()
+        .into_inner()
+        .computers
+        .into_iter()
+        .find(|c| c.id == id)
+        .unwrap()
+        .room_id;
+    let mut c = ControlClient::new(s.grpc().await);
+    let cmd_id = c
+        .send_command(req(
+            &t,
+            SendCommandRequest {
+                target: Some(send_command_request::Target::RoomId(room)),
+                command: Some(Command {
+                    kind: Some(command::Kind::Shutdown(ShutdownCmd {
+                        countdown_seconds: 60,
+                    })),
+                }),
+                ttl_seconds: 60,
+            },
+        ))
+        .await
+        .unwrap()
+        .into_inner()
+        .command_id;
+    let mut status = ResultStatus::Unspecified;
+    let end = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < end && status != ResultStatus::ResultOk {
+        let st = c
+            .get_command(req(
+                &t,
+                GetCommandRequest {
+                    command_id: cmd_id.clone(),
+                },
+            ))
+            .await
+            .unwrap()
+            .into_inner();
+        status = st.results[0].status();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(status, ResultStatus::ResultOk);
+    assert_eq!(f.power_offs(), [60]);
+    // The id is remembered: a resend after a restart does not run it again.
+    h.shutdown().await;
+    let h = run(opts(&paths, &f)).await.unwrap();
+    online(&h).await;
+    let st = c
+        .get_command(req(&t, GetCommandRequest { command_id: cmd_id }))
+        .await
+        .unwrap()
+        .into_inner();
+    let env = CommandEnvelope {
+        id: st.command_id,
+        expires_at_unix: st.expires_at_unix,
+        command: st.command,
+    };
+    s.handle.state().hub.send(
+        id,
+        ServerFrame {
+            msg: Some(server_frame::Msg::Command(env)),
+        },
+    );
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(f.power_offs(), [60]);
+    h.shutdown().await;
+}
+
+#[test]
+fn shutdown_reports_failure_and_expiry() {
+    use guardian_agent::run_command;
+    use guardian_proto::v1::ShutdownCmd;
+    let f = FakePlatform::new(Os::Linux);
+    let env = |expires_at_unix| CommandEnvelope {
+        id: "x".into(),
+        expires_at_unix,
+        command: Some(Command {
+            kind: Some(command::Kind::Shutdown(ShutdownCmd {
+                countdown_seconds: 0,
+            })),
+        }),
+    };
+    assert_eq!(
+        run_command(&env(100), &*f, 101).0,
+        ResultStatus::ResultFailed
+    );
+    assert!(f.power_offs().is_empty());
+    f.fail_power_off(Some("no shutdown"));
+    let (st, detail) = run_command(&env(0), &*f, 101);
+    assert_eq!(st, ResultStatus::ResultFailed);
+    assert!(detail.contains("no shutdown"), "{detail}");
+    f.fail_power_off(None);
+    assert_eq!(run_command(&env(200), &*f, 101).0, ResultStatus::ResultOk);
+    assert_eq!(f.power_offs(), [0]);
+}

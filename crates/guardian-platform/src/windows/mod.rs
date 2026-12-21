@@ -124,4 +124,14 @@ impl Platform for Windows {
     ) -> Result<u32, PlatformError> {
         session::spawn(s, exe, args)
     }
+
+    fn power_off(&self, countdown_seconds: u32) -> Result<(), PlatformError> {
+        let (exe, args) = crate::power::shutdown_command(
+            Os::Windows,
+            countdown_seconds,
+            &env_dir("SystemRoot", r"C:\Windows"),
+            Path::new(""),
+        );
+        crate::power::run(&exe, &args)
+    }
 }

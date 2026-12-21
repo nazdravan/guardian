@@ -45,7 +45,15 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
   **Switch** (a sheet of profiles with their mode and program count). A free profile asks "All N computers in
   <room> will run any program. Continue?" (No is the safe answer). Admins also see "Not in a room", **New room**
   and **Add computers**. A room opens its page: profile, **Stopped programs**, **Add computers** (admins),
-  rename/delete (admins), computers online first.
+  rename/delete (admins), **Shut down all** (admins and the room's teachers; shown when the room has computers),
+  computers online first.
+- **Shut down all:** "Shut down <room>?" with how many online computers power off (unsaved work is lost) and how
+  many offline ones are skipped, and when: **Now**, **In 1 minute** (default) or **In 5 minutes**
+  (`shutdownCountdowns`; students see the system's warning). **Shut down** (red, off when none is online) sends
+  `SendCommand{room_id, shutdown{countdown_seconds}, ttl_seconds: 30}`: a computer offline now shuts down only if
+  it connects within 30 s, never at its next boot. Then "Shutting down <room>" re-reads `GetCommand` every second
+  (at most 20 s, until no computer is "Sent…") and lists each computer: Shutting down / Sent… / Offline, skipped /
+  Agent too old: update it / Failed: <reason> (`shutdownResult`), with "n of m will power off in 1 minute".
 - **Computer:** status, effective profile, **Stopped programs**; admins: **Local whitelist**, room and exception
   profile (sheets), rename, revoke (confirmed). Details: hostname, OS, agent version, addresses, last seen, id.
 - **Stopped** (`Control.ListKills`, at most 2000 rows): filter chips room / computer / period (today by
@@ -69,14 +77,16 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
 ## Not on the phone
 
 - Local fallback mode (Noise IK to the agents while the server is down) stays in the console.
-- One-shot commands (message, shutdown, …): no button, as in the console, until agents report capabilities.
+- The other one-shot commands (message, restart, program, site) and shutting down a single computer: no button
+  yet (agents answer `unsupported` to all but `shutdown`).
 
 ## Tests (`cd mobile && flutter test`)
 
 - `rules_test.dart` — names, allow plans, addresses, pins, commands, times.
 - `ui_test.dart` — every screen with `fake_api.dart` (the four services answering from memory): sign-in errors,
   switching a room to a free profile (confirmation), stopped programs for a teacher (no Allow) and an admin
-  (Allow on a computer), the whitelist editor and its save, computers, profiles, users, enrollment commands.
+  (Allow on a computer), the whitelist editor and its save, a teacher shutting a room down (cancel, countdown,
+  each computer's answer), computers, profiles, users, enrollment commands.
   `GUARDIAN_SCREENSHOTS=<dir>` also saves each screen as a PNG.
 - `live_server_test.dart` — against a real `guardian-server` (skipped without `GUARDIAN_TEST_SERVER=host:port`;
   `GUARDIAN_TEST_CODE` = the bootstrap code on a fresh data dir): certificate probe, a wrong pin refused and

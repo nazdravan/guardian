@@ -80,4 +80,18 @@ void main() {
     expect(formatDuration(900), '15 min');
     expect(formatDuration(86400), '1 day');
   });
+
+  test('shutdown countdowns and results', () {
+    expect(shutdownCountdowns.map(countdownLabel), ['now', 'in 1 minute', 'in 5 minutes']);
+    expect(countdownLabel(90), 'in 90 seconds');
+    ComputerResult r(ResultStatus s, [String d = '']) =>
+        ComputerResult(computerId: Int64(1), status: s, detail: d);
+    expect(shutdownResult(r(ResultStatus.RESULT_OK)).ok, isTrue);
+    expect(shutdownResult(r(ResultStatus.RESULT_DELIVERED)).done, isFalse);
+    expect(shutdownResult(r(ResultStatus.RESULT_PENDING)).text, 'Offline, skipped');
+    expect(
+      shutdownResult(r(ResultStatus.RESULT_FAILED, 'cannot shut down: x')).text,
+      'Failed: cannot shut down: x',
+    );
+  });
 }

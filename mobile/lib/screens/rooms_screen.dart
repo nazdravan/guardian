@@ -6,6 +6,7 @@ import '../ui/common.dart';
 import 'computer_screen.dart';
 import 'enroll_screen.dart';
 import 'kills_screen.dart';
+import 'shutdown.dart';
 
 /// Every room the user may see, with its active profile and who is online.
 class RoomsScreen extends StatelessWidget {
@@ -429,6 +430,15 @@ class RoomScreen extends StatelessWidget {
                                       ),
                                       icon: const Icon(Icons.add_link_rounded),
                                       label: const Text('Add computers'),
+                                    ),
+                                  if (room != null && pcs.isNotEmpty)
+                                    OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: t.colorScheme.error,
+                                      ),
+                                      onPressed: () => shutdownRoom(context, room),
+                                      icon: const Icon(Icons.power_settings_new_rounded),
+                                      label: const Text('Shut down all'),
                                     ),
                                 ],
                               ),

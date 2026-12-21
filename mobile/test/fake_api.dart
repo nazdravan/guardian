@@ -115,6 +115,7 @@ class FakeData {
 
   final setRoomProfile = <SetRoomProfileRequest>[];
   final setWhitelist = <SetLocalWhitelistRequest>[];
+  final commands = <SendCommandRequest>[];
 }
 
 class _Auth extends AuthClient {
@@ -170,6 +171,38 @@ class _Control extends ControlClient {
     d.setRoomProfile.add(request);
     final r = d.rooms.firstWhere((r) => r.id == request.roomId);
     return FakeFuture(Room(id: r.id, name: r.name, activeProfileId: request.profileId));
+  }
+
+  /// Online computers of the room shut down; offline ones stay pending.
+  @override
+  ResponseFuture<SendCommandResponse> sendCommand(
+    SendCommandRequest request, {
+    CallOptions? options,
+  }) {
+    d.commands.add(request);
+    return FakeFuture(SendCommandResponse(commandId: 'cmd-${d.commands.length}'));
+  }
+
+  @override
+  ResponseFuture<CommandStatus> getCommand(GetCommandRequest request, {CallOptions? options}) {
+    final sent = d.commands[int.parse(request.commandId.split('-').last) - 1];
+    return FakeFuture(
+      CommandStatus(
+        commandId: request.commandId,
+        command: sent.command,
+        results: [
+          for (final c in d.computers.where((c) => c.roomId == sent.roomId))
+            ComputerResult(
+              computerId: c.id,
+              status: !c.online
+                  ? ResultStatus.RESULT_PENDING
+                  : c.name == 'pc-02'
+                  ? ResultStatus.RESULT_UNSUPPORTED
+                  : ResultStatus.RESULT_OK,
+            ),
+        ],
+      ),
+    );
   }
 }
 

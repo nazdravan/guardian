@@ -9,7 +9,7 @@ use guardian_core::keys::{KeyPair, PublicKey};
 use guardian_platform::Platform;
 use guardian_proto::v1::{
     AgentState, CommandEnvelope, CommandResult, LocalReply, LocalRequest, LocalStore,
-    LocalWhitelist, ResultStatus, StoredState,
+    LocalWhitelist, ResultStatus, StoredState, command,
 };
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
@@ -24,8 +24,13 @@ use crate::local_whitelist::WhitelistSync;
 use crate::store::{self, SeenIds, StoreError};
 use crate::worker::{WorkerManager, WorkerOptions};
 
-/// Features this agent supports (stage 4 adds the commands).
-pub const CAPABILITIES: &[&str] = &[guardian_core::feature::LOCAL_WHITELIST_CAP];
+/// Features this agent supports over the server connection.
+pub const CAPABILITIES: &[&str] = &[
+    guardian_core::feature::LOCAL_WHITELIST_CAP,
+    guardian_core::feature::POWER_SHUTDOWN.name,
+];
+/// What the local fallback channel reports: it runs no commands yet.
+pub const LOCAL_CAPABILITIES: &[&str] = &[guardian_core::feature::LOCAL_WHITELIST_CAP];
 /// How often new kill journal entries are sent, `kills.pb` is written and
 /// `whitelist.txt` is checked for changes to report.
 const KILLS_EVERY: Duration = Duration::from_secs(5);
@@ -184,7 +189,7 @@ impl LocalService for LocalCore {
                 offline_after: self.offline_after,
                 revoked: l.revoked,
                 computer_id: self.computer_id,
-                capabilities: CAPABILITIES,
+                capabilities: LOCAL_CAPABILITIES,
             };
             let (reply, changed) = local::handle(&ctx, &mut l.local, console_id, &req, unix_now());
             if changed {
@@ -379,6 +384,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         let paths = opts.paths.clone();
         let kill_log = kill_log.clone();
         let whitelist = whitelist.clone();
+        let platform = opts.platform.clone();
         async move {
             let mut kills_tick = tokio::time::interval(KILLS_EVERY);
             kills_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -405,6 +411,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
                     paths: &paths,
                     kill_log: &kill_log,
                     whitelist: &whitelist,
+                    platform: platform.as_ref(),
                 };
                 handle_event(ev, &ctx, &mut seen);
             }
@@ -507,20 +514,59 @@ fn unix_now() -> i64 {
         .unwrap_or(0)
 }
 
-fn answer(cmd: &CommandEnvelope, conn: &Connection, paths: &AgentPaths, seen: &mut SeenIds) {
+/// Runs a command once (by id) and sends its result.
+fn answer(cmd: &CommandEnvelope, cx: &EventCtx<'_>, seen: &mut SeenIds) {
     if !seen.insert(&cmd.id) {
         tracing::debug!("command {} already handled", cmd.id);
         return;
     }
-    if let Err(e) = seen.save(&paths.seen()) {
+    // Saved before running it: a shutdown must not run again after the reboot.
+    if let Err(e) = seen.save(&cx.paths.seen()) {
         tracing::warn!("cannot save seen commands: {e}");
     }
-    tracing::info!("command {} is not supported by this agent version", cmd.id);
-    conn.send_result(CommandResult {
+    let (status, detail) = run_command(cmd, cx.platform, unix_now());
+    cx.conn.send_result(CommandResult {
         command_id: cmd.id.clone(),
-        status: ResultStatus::ResultUnsupported as i32,
-        detail: "not supported by this agent version".into(),
+        status: status as i32,
+        detail,
     });
+}
+
+/// Runs one command: the result status and its detail.
+pub fn run_command(
+    cmd: &CommandEnvelope,
+    platform: &dyn Platform,
+    now_unix: i64,
+) -> (ResultStatus, String) {
+    if cmd.expires_at_unix != 0 && cmd.expires_at_unix < now_unix {
+        tracing::info!("command {} expired before it arrived", cmd.id);
+        return (
+            ResultStatus::ResultFailed,
+            "expired before it arrived".into(),
+        );
+    }
+    match cmd.command.as_ref().and_then(|c| c.kind.as_ref()) {
+        Some(command::Kind::Shutdown(s)) => {
+            let secs = s.countdown_seconds.min(3600);
+            match platform.power_off(secs) {
+                Ok(()) => {
+                    tracing::warn!("command {}: shutting down in {secs} s", cmd.id);
+                    (ResultStatus::ResultOk, format!("shutting down in {secs} s"))
+                }
+                Err(e) => {
+                    tracing::error!("command {}: cannot shut down: {e}", cmd.id);
+                    (ResultStatus::ResultFailed, format!("cannot shut down: {e}"))
+                }
+            }
+        }
+        _ => {
+            tracing::info!("command {} is not supported by this agent version", cmd.id);
+            (
+                ResultStatus::ResultUnsupported,
+                "not supported by this agent version".into(),
+            )
+        }
+    }
 }
 
 /// What handling a connection event needs.
@@ -532,6 +578,7 @@ struct EventCtx<'a> {
     paths: &'a AgentPaths,
     kill_log: &'a KillLog,
     whitelist: &'a WhitelistSync,
+    platform: &'a dyn Platform,
 }
 
 /// Sends the local whitelist if it changed since it was last sent.
@@ -581,6 +628,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
         paths,
         kill_log,
         whitelist,
+        platform: _,
     } = *cx;
     match ev {
         ConnEvent::Online { welcome } => {
@@ -617,7 +665,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
                 apply_state(st, computer_id, live, engine, paths, true);
             }
             for cmd in &welcome.pending {
-                answer(cmd, conn, paths, seen);
+                answer(cmd, cx, seen);
             }
         }
         ConnEvent::State(st) => apply_state(st, computer_id, live, engine, paths, false),
@@ -640,7 +688,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
             });
             save(paths, &stored);
         }
-        ConnEvent::Command(cmd) => answer(&cmd, conn, paths, seen),
+        ConnEvent::Command(cmd) => answer(&cmd, cx, seen),
         ConnEvent::SetLocalWhitelist(set) => apply_whitelist(set, whitelist, engine, conn),
         ConnEvent::Offline { .. } => with(live, |l| l.online = false),
         ConnEvent::Revoked => {

@@ -159,6 +159,38 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('teacher: shut down every computer of a room', (tester) async {
+    final (_, _, d) = await _app(tester, admin: false);
+    await tester.tap(find.text('Sala 12 · Informatică'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Shut down all'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('6 online computers will power off'), findsOneWidget);
+    expect(find.textContaining('2 offline: skipped'), findsOneWidget);
+    await _shot(tester, '16-shutdown-ask');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(d.commands, isEmpty);
+
+    await tester.tap(find.text('Shut down all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In 5 minutes'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Shut down'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    final sent = d.commands.single;
+    expect(sent.roomId, Int64(10));
+    expect(sent.command.shutdown.countdownSeconds, 300);
+    expect(sent.ttlSeconds, 30);
+    expect(find.text('5 of 8 will power off in 5 minutes.'), findsOneWidget);
+    expect(find.text('Agent too old: update it'), findsOneWidget);
+    expect(find.text('Offline, skipped'), findsNWidgets(2));
+    await _shot(tester, '17-shutdown-result');
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    await _end(tester);
+  });
+
   testWidgets('admin: room, computer, allow, whitelist', (tester) async {
     final (_, _, d) = await _app(tester, admin: true);
     await _shot(tester, '05-admin-rooms');

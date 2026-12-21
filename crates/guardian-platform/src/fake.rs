@@ -29,6 +29,8 @@ struct Inner {
     spawn_pid: Option<u32>,
     on_spawn: Option<Arc<SpawnHook>>,
     users: BTreeMap<u32, String>,
+    power_offs: Vec<u32>,
+    power_off_error: Option<String>,
 }
 
 /// A fake OS: processes are entries in a map, events go through channels.
@@ -170,6 +172,16 @@ impl FakePlatform {
         self.with(|i| i.spawn_pid = Some(pid));
     }
 
+    /// The countdowns of every successful `power_off`, in order.
+    pub fn power_offs(&self) -> Vec<u32> {
+        self.with(|i| i.power_offs.clone())
+    }
+
+    /// Makes `power_off` fail with `msg` (`None` = succeed again).
+    pub fn fail_power_off(&self, msg: Option<&str>) {
+        self.with(|i| i.power_off_error = msg.map(str::to_string));
+    }
+
     /// Runs `hook` on every `spawn_in_session`.
     pub fn on_spawn(&self, hook: SpawnHook) {
         self.with(|i| i.on_spawn = Some(Arc::new(hook)));
@@ -263,5 +275,15 @@ impl Platform for FakePlatform {
             h(s, exe, args);
         }
         Ok(pid)
+    }
+
+    fn power_off(&self, countdown_seconds: u32) -> Result<(), PlatformError> {
+        self.with(|i| match &i.power_off_error {
+            Some(e) => Err(PlatformError::Os(e.clone())),
+            None => {
+                i.power_offs.push(countdown_seconds);
+                Ok(())
+            }
+        })
     }
 }

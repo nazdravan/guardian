@@ -40,7 +40,7 @@ room), `INVALID_ARGUMENT` (validation, with the field in the message), `NOT_FOUN
 | RPC | Who | What |
 |---|---|---|
 | `SetRoomProfile{room_id, profile_id}` → `Room` | admin, or a teacher of the room | the room's active profile; pushed to its agents at once |
-| `SendCommand{room_id \| computers, command, ttl_seconds}` → `{command_id}` | admin, or a teacher of every target | one-shot commands (`message`, `program_start`, `site_open`, `shutdown`, `restart`); agents report no capabilities before stage 4, so targets answer `RESULT_UNSUPPORTED` |
+| `SendCommand{room_id \| computers, command, ttl_seconds}` → `{command_id}` | admin, or a teacher of every target | one-shot commands (`message`, `program_start`, `site_open`, `shutdown`, `restart`); agents run `shutdown` (`power.shutdown`); the other kinds answer `RESULT_UNSUPPORTED` until stage 4 |
 | `GetCommand{command_id}` → `CommandStatus` | admin, or the sender | per-computer results |
 | `ListKills{computer_id, room_id, since_unix, limit}` → `KillList{kills}` | admin; a teacher for computers now in their rooms | programs the agents closed: `Kill{computer_id, minute_unix, name, user, count}`, one row per computer, minute, program and user (`count` = starts closed: the agent counts kills of the same program and user less than 3 s apart once), newest first; `0` = any computer / room / time; limit default 500, max 5000. Another teacher's computer or room → `PERMISSION_DENIED`; an admin asking for an unknown computer → `NOT_FOUND` |
 

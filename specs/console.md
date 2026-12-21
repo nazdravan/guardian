@@ -148,8 +148,9 @@ deleting a room or profile, revoking a computer, disabling a user, changing the 
 
 - `Watch` does not send profile edits: another admin's profile changes appear when the Profiles tab is opened
   again (the console reloads profiles on opening it and after its own edits).
-- One-shot commands (message, shutdown, …) have no buttons yet, online or in fallback mode: agents report no
-  capabilities until stage 4, and each feature brings its own button then.
+- One-shot commands (message, shutdown, …) have no buttons yet, online or in fallback mode. Agents support
+  `power.shutdown` over the server (the Android app has **Shut down all** for a room); the console gets its
+  buttons with stage 4.
 - After the server returns the console can take up to 30 s (its reconnect backoff) to leave fallback mode.
 - The window was opened on macOS and on Linux (Fedora, GNOME Wayland); it has not been seen on Windows.
 - The `●` glyph is not in egui's bundled fonts, so the online dot is drawn as a shape.

@@ -8,7 +8,7 @@ It talks to the stage 1 server described in [`server.md`](server.md). No compati
 
 | Crate | Role |
 |---|---|
-| `guardian-platform` | Everything the agent needs from the OS behind the `Platform` trait: processes, kill, process-start events, trusted roots, system info, active user session, spawning in that session; local IPC (`ipc`). Feature `testing` = `FakePlatform` |
+| `guardian-platform` | Everything the agent needs from the OS behind the `Platform` trait: processes, kill, process-start events, trusted roots, system info, active user session, spawning in that session, powering off (`power`: the `shutdown` command line per OS); local IPC (`ipc`). Feature `testing` = `FakePlatform` |
 | `guardian-agent` | Library (enroll, connection, engine, worker manager, files) + binary `guardian-agent` |
 | `guardian-worker` | Library `run(endpoint, connect_timeout)` + binary `guardian-worker`, started in the user session. Stage 2: hello and ping/pong only |
 | `guardian-core` | Unchanged role: the kill/allow decision (`enforce::decide`) and `TrustedRoots` live here |
@@ -54,8 +54,20 @@ service only). Every state write is temp file + `sync_all` + `rename`.
 4. A received `AgentState` is applied only if its `version` is strictly greater than the current one (or the
    current one is the default, version 0); it is then saved and the engine rescans at once.
 5. `Welcome` and trust updates replace the saved consoles/users.
-6. Commands are deduplicated by id (`SeenIds`, 1000, saved). Stage 2 announces `capabilities = []`, so every new
-   command id gets exactly one `CommandResult{RESULT_UNSUPPORTED}`.
+6. Commands are deduplicated by id (`SeenIds`, 1000, saved before the command runs, so a shutdown never runs
+   again after the reboot). The agent announces `capabilities = ["local.whitelist", "power.shutdown"]`;
+   each new command id gets exactly one `CommandResult` (`run_command`):
+   - `shutdown{countdown_seconds}` → `Platform::power_off` (countdown capped at 3600): `ok` "shutting down in
+     N s" once the system's `shutdown` accepted it, `failed` with its error otherwise. Windows:
+     `%SystemRoot%\System32\shutdown.exe /s /f /t N /d p:0:0` (Windows shows the user its own countdown).
+     Linux: the first of `/usr/sbin/shutdown`, `/sbin/shutdown`, `/usr/bin/shutdown` with `-P now` or
+     `-P +M`, the countdown rounded **up** to whole minutes (logged-in users get the system's notice). The
+     command line is built by `guardian_platform::power::shutdown_command`.
+   - a command whose `expires_at_unix` has passed (clock skew, a late resend) → `failed` "expired before it
+     arrived", nothing runs;
+   - every other command (message, program start, site, restart) → `unsupported`.
+   The local fallback channel still runs no commands: it answers `unsupported` and its `Status` reports
+   `LOCAL_CAPABILITIES = ["local.whitelist"]`.
 7. `revoked` from the server: the connection stops, the last policy keeps being enforced.
 8. A saved state whose `computer_id` is not this enrollment's is ignored (another server, or a re-enrollment),
    and a successful `enroll` deletes `state.pb`, `seen.txt`, `local.pb` and `kills.pb`.

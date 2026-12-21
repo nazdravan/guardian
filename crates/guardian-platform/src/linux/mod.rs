@@ -79,4 +79,15 @@ impl Platform for Linux {
     ) -> Result<u32, PlatformError> {
         session::spawn(s, exe, args)
     }
+
+    fn power_off(&self, countdown_seconds: u32) -> Result<(), PlatformError> {
+        let found = crate::power::LINUX_SHUTDOWN
+            .iter()
+            .map(Path::new)
+            .find(|p| p.exists())
+            .ok_or_else(|| PlatformError::Os("shutdown not found".into()))?;
+        let (exe, args) =
+            crate::power::shutdown_command(Os::Linux, countdown_seconds, Path::new("/"), found);
+        crate::power::run(&exe, &args)
+    }
 }

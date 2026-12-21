@@ -15,6 +15,7 @@ pub mod store;
 pub mod worker;
 
 pub use agent::{
-    AGENT_VERSION, AgentError, AgentHandle, AgentOptions, AgentStatus, CAPABILITIES, enroll, run,
+    AGENT_VERSION, AgentError, AgentHandle, AgentOptions, AgentStatus, CAPABILITIES,
+    LOCAL_CAPABILITIES, enroll, run, run_command,
 };
 pub use listener::LocalOptions;

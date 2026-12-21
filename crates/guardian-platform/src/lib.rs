@@ -18,6 +18,7 @@ pub mod fake;
 pub mod ipc;
 #[cfg(target_os = "linux")]
 mod linux;
+pub mod power;
 mod unsupported;
 #[cfg(windows)]
 mod windows;
@@ -114,6 +115,11 @@ pub trait Platform: Send + Sync + 'static {
         exe: &Path,
         args: &[String],
     ) -> Result<u32, PlatformError>;
+    /// Powers the computer off after `countdown_seconds` (0 = now): schedules
+    /// it with the system's `shutdown` and returns.
+    fn power_off(&self, _countdown_seconds: u32) -> Result<(), PlatformError> {
+        Err(PlatformError::Unsupported)
+    }
 }
 
 /// The platform of the running OS.
