@@ -7,3 +7,6 @@ dist/
 
 # Rust
 /target
+
+# 2.x server leftovers (secrets, database)
+server/
