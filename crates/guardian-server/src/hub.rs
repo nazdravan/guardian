@@ -168,12 +168,17 @@ pub async fn build_agent_state(db: &Db, computer_id: u64) -> Result<AgentState, 
         .ok_or(DbError::Sqlx(sqlx::Error::RowNotFound))?;
     let settings = db::settings::get(db).await?;
     let profiles = db::profiles::list(db).await?;
+    let power_off = match row.room_id {
+        Some(r) => db::rooms::get(db, r).await?.is_some_and(|r| r.power_off),
+        None => false,
+    };
     Ok(AgentState {
         version,
         effective_profile_id: row.effective_profile(settings.default_profile_id),
         profiles: profiles.iter().map(|p| p.to_proto()).collect(),
         room_id: row.room_id.unwrap_or(0),
         exception_profile_id: row.exception_profile_id.unwrap_or(0),
+        power_off,
     })
 }
 

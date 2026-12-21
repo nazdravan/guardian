@@ -297,6 +297,7 @@ async fn older_state_is_ignored() {
             }],
             room_id: 0,
             exception_profile_id: 0,
+            power_off: false,
         })),
     };
     s.handle.state().hub.send(id, push(v - 1));
@@ -404,6 +405,7 @@ fn old_exam_state(computer_id: u64) -> guardian_proto::v1::StoredState {
                 apps: vec![],
             }],
             exception_profile_id: 0,
+            power_off: false,
         }),
         computer_id,
         ..Default::default()
@@ -675,4 +677,98 @@ fn shutdown_reports_failure_and_expiry() {
     f.fail_power_off(None);
     assert_eq!(run_command(&env(200), &*f, 101).0, ResultStatus::ResultOk);
     assert_eq!(f.power_offs(), [0]);
+}
+
+#[tokio::test]
+async fn a_room_kept_off_powers_its_computers_off_only_while_online() {
+    use guardian_proto::v1::SetRoomPowerRequest;
+    use guardian_proto::v1::control_client::ControlClient;
+    let (s, t, _d, paths, f, id) = setup().await;
+    let mut a = AdminClient::new(s.grpc().await);
+    let room = a
+        .list_computers(req(&t, Empty {}))
+        .await
+        .unwrap()
+        .into_inner()
+        .computers
+        .into_iter()
+        .find(|c| c.id == id)
+        .unwrap()
+        .room_id;
+    let mut c = ControlClient::new(s.grpc().await);
+    let set = |power_off| SetRoomPowerRequest {
+        room_id: room,
+        power_off,
+    };
+    // A teacher of another room may not.
+    let other = s.teacher_token("prof.x", &[]).await;
+    let err = c.set_room_power(req(&other, set(true))).await.unwrap_err();
+    assert_eq!(err.code(), tonic::Code::PermissionDenied);
+
+    let h = run(opts(&paths, &f)).await.unwrap();
+    online(&h).await;
+    assert!(f.power_offs().is_empty());
+    let r = c
+        .set_room_power(req(&t, set(true)))
+        .await
+        .unwrap()
+        .into_inner();
+    assert!(r.power_off);
+    assert!(until(Duration::from_secs(3), || f.power_offs() == [0]).await);
+    // Never saved on the computer.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let saved = load_state(&paths.state()).unwrap().state.unwrap();
+    assert!(!saved.power_off);
+    h.shutdown().await;
+
+    // Started again while the room is still off: off as soon as it connects.
+    let f2 = FakePlatform::new(Os::Windows);
+    let h = run(opts(&paths, &f2)).await.unwrap();
+    assert!(until(Duration::from_secs(5), || f2.power_offs() == [0]).await);
+    h.shutdown().await;
+
+    // Without the server it runs.
+    let TestServer { handle, .. } = s;
+    handle.shutdown().await;
+    let f3 = FakePlatform::new(Os::Windows);
+    let h = run(opts(&paths, &f3)).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert!(f3.power_offs().is_empty());
+    h.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_room_let_start_again_stays_on() {
+    use guardian_proto::v1::SetRoomPowerRequest;
+    use guardian_proto::v1::control_client::ControlClient;
+    let (s, t, _d, paths, f, id) = setup().await;
+    let mut a = AdminClient::new(s.grpc().await);
+    let room = a
+        .list_computers(req(&t, Empty {}))
+        .await
+        .unwrap()
+        .into_inner()
+        .computers
+        .into_iter()
+        .find(|c| c.id == id)
+        .unwrap()
+        .room_id;
+    let mut c = ControlClient::new(s.grpc().await);
+    for off in [true, false] {
+        c.set_room_power(req(
+            &t,
+            SetRoomPowerRequest {
+                room_id: room,
+                power_off: off,
+            },
+        ))
+        .await
+        .unwrap();
+    }
+    let h = run(opts(&paths, &f)).await.unwrap();
+    online(&h).await;
+    assert!(until(Duration::from_secs(2), || h.status().state_version > 0).await);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(f.power_offs().is_empty());
+    h.shutdown().await;
 }

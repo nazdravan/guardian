@@ -106,6 +106,12 @@ class RoomCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  if (room != null && room.powerOff)
+                    Chip(
+                      avatar: Icon(Icons.power_off_rounded, size: 16, color: t.colorScheme.error),
+                      label: const Text('Kept off'),
+                      visualDensity: VisualDensity.compact,
+                    ),
                   const Icon(Icons.chevron_right_rounded),
                 ],
               ),
@@ -360,6 +366,18 @@ class RoomScreen extends StatelessWidget {
               : ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
+                    if (room != null && room.powerOff)
+                      Banner2(
+                        icon: Icons.power_off_rounded,
+                        color: t.colorScheme.error,
+                        text:
+                            'Kept off: a computer started here shuts down as soon as it '
+                            'reaches the server.',
+                        action: TextButton(
+                          onPressed: () => letRoomStart(context, room),
+                          child: const Text('Let them start'),
+                        ),
+                      ),
                     Padding(
                       padding: const EdgeInsets.all(16),
                       child: Card(

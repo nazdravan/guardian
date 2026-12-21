@@ -6,23 +6,35 @@ import '../api/client.dart';
 import '../logic/rules.dart';
 import '../ui/common.dart';
 
-/// Asks how soon, then shuts down every computer of [room]
-/// (`Control.SendCommand`) and shows each computer's answer.
+/// Asks, then shuts down every computer of [room] now (`Control.SendCommand`),
+/// optionally keeping the room off (`Control.SetRoomPower`), and shows each
+/// computer's answer.
 Future<void> shutdownRoom(BuildContext context, Room room) async {
   final pcs = context.fleet.computersIn(room.id);
   final online = pcs.where((c) => c.online).length;
-  final seconds = await showDialog<int>(
+  final keepOff = await showDialog<bool>(
     context: context,
     builder: (_) => _AskDialog(room: room, online: online, total: pcs.length),
   );
-  if (seconds == null || !context.mounted) return;
+  if (keepOff == null || !context.mounted) return;
+  final fleet = context.fleet;
+  final session = context.session;
   String? id;
   final sent = await run(context, () async {
-    final r = await context.session.call(
+    if (keepOff) {
+      final r = await session.call(
+        (a) => a.control.setRoomPower(
+          SetRoomPowerRequest(roomId: room.id, powerOff: true),
+          options: GuardianApi.unary,
+        ),
+      );
+      fleet.putRoom(r);
+    }
+    final r = await session.call(
       (a) => a.control.sendCommand(
         SendCommandRequest(
           roomId: room.id,
-          command: Command(shutdown: ShutdownCmd(countdownSeconds: seconds)),
+          command: Command(shutdown: ShutdownCmd(countdownSeconds: 0)),
           ttlSeconds: shutdownTtlSeconds,
         ),
         options: GuardianApi.unary,
@@ -33,8 +45,22 @@ Future<void> shutdownRoom(BuildContext context, Room room) async {
   if (!sent || id == null || !context.mounted) return;
   await showDialog<void>(
     context: context,
-    builder: (_) => _ProgressDialog(room: room, commandId: id!, seconds: seconds),
+    builder: (_) => _ProgressDialog(room: room, commandId: id!),
   );
+}
+
+/// Lets the computers of a kept-off [room] start again.
+Future<void> letRoomStart(BuildContext context, Room room) async {
+  final fleet = context.fleet;
+  await run(context, () async {
+    final r = await context.session.call(
+      (a) => a.control.setRoomPower(
+        SetRoomPowerRequest(roomId: room.id, powerOff: false),
+        options: GuardianApi.unary,
+      ),
+    );
+    fleet.putRoom(r);
+  }, done: '${room.name}: computers can start');
 }
 
 class _AskDialog extends StatefulWidget {
@@ -49,7 +75,7 @@ class _AskDialog extends StatefulWidget {
 }
 
 class _AskDialogState extends State<_AskDialog> {
-  int _seconds = 60;
+  bool _keepOff = false;
 
   @override
   Widget build(BuildContext context) {
@@ -64,26 +90,19 @@ class _AskDialogState extends State<_AskDialog> {
         children: [
           Text(
             '${widget.online} online ${widget.online == 1 ? 'computer' : 'computers'} '
-            'will power off. Unsaved work on them is lost.'
+            'will power off now. Unsaved work on them is lost.'
             '${offline > 0 ? ' $offline offline: skipped.' : ''}',
           ),
-          const SizedBox(height: 12),
-          RadioGroup<int>(
-            groupValue: _seconds,
-            onChanged: (v) => setState(() => _seconds = v ?? _seconds),
-            child: Column(
-              children: [
-                for (final s in shutdownCountdowns)
-                  RadioListTile<int>(
-                    value: s,
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    title: Text(_cap(countdownLabel(s))),
-                    subtitle: s == 0
-                        ? null
-                        : const Text('Students see a warning with the time left'),
-                  ),
-              ],
+          const SizedBox(height: 8),
+          CheckboxListTile(
+            value: _keepOff,
+            onChanged: (v) => setState(() => _keepOff = v ?? false),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Keep them off'),
+            subtitle: const Text(
+              'A computer started later shuts down again as soon as it reaches the '
+              'server, until you let them start. Without internet it runs.',
             ),
           ),
         ],
@@ -95,7 +114,9 @@ class _AskDialogState extends State<_AskDialog> {
             backgroundColor: t.colorScheme.error,
             foregroundColor: t.colorScheme.onError,
           ),
-          onPressed: widget.online == 0 ? null : () => Navigator.pop(context, _seconds),
+          onPressed: widget.online == 0 && !_keepOff
+              ? null
+              : () => Navigator.pop(context, _keepOff),
           child: const Text('Shut down'),
         ),
       ],
@@ -103,16 +124,13 @@ class _AskDialogState extends State<_AskDialog> {
   }
 }
 
-String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
 /// Re-reads the command every second until no computer is still on its way
 /// (at most [_pollFor]).
 class _ProgressDialog extends StatefulWidget {
-  const _ProgressDialog({required this.room, required this.commandId, required this.seconds});
+  const _ProgressDialog({required this.room, required this.commandId});
 
   final Room room;
   final String commandId;
-  final int seconds;
 
   @override
   State<_ProgressDialog> createState() => _ProgressDialogState();
@@ -177,10 +195,7 @@ class _ProgressDialogState extends State<_ProgressDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '$ok of ${_results.length} will power off ${countdownLabel(widget.seconds)}.',
-              style: t.textTheme.titleSmall,
-            ),
+            Text('$ok of ${_results.length} shutting down.', style: t.textTheme.titleSmall),
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(_error!, style: TextStyle(color: t.colorScheme.error)),

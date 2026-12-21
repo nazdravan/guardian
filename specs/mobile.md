@@ -47,13 +47,17 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
   and **Add computers**. A room opens its page: profile, **Stopped programs**, **Add computers** (admins),
   rename/delete (admins), **Shut down all** (admins and the room's teachers; shown when the room has computers),
   computers online first.
-- **Shut down all:** "Shut down <room>?" with how many online computers power off (unsaved work is lost) and how
-  many offline ones are skipped, and when: **Now**, **In 1 minute** (default) or **In 5 minutes**
-  (`shutdownCountdowns`; students see the system's warning). **Shut down** (red, off when none is online) sends
-  `SendCommand{room_id, shutdown{countdown_seconds}, ttl_seconds: 30}`: a computer offline now shuts down only if
-  it connects within 30 s, never at its next boot. Then "Shutting down <room>" re-reads `GetCommand` every second
-  (at most 20 s, until no computer is "Sent…") and lists each computer: Shutting down / Sent… / Offline, skipped /
-  Agent too old: update it / Failed: <reason> (`shutdownResult`), with "n of m will power off in 1 minute".
+- **Shut down all:** "Shut down <room>?" with how many online computers power off **now** (unsaved work is lost;
+  there is no countdown: Linux desktops show no warning) and how many offline ones are skipped, and **Keep them
+  off** (unchecked). **Shut down** (red; off when none is online and Keep is unchecked) first sends
+  `SetRoomPower{room_id, power_off: true}` when Keep is checked, then `SendCommand{room_id, shutdown{0},
+  ttl_seconds: 30}`: a computer offline now shuts down only if it connects within 30 s. Then "Shutting down
+  <room>" re-reads `GetCommand` every second (at most 20 s, until no computer is "Sent…") and lists each
+  computer: Shutting down / Sent… / Offline, skipped / Agent too old: update it / Failed: <reason>
+  (`shutdownResult`), with "n of m shutting down."
+- **Kept off** (`Room.power_off`): the room card shows a "Kept off" chip and the room page a red banner "Kept off:
+  a computer started here shuts down as soon as it reaches the server." with **Let them start**
+  (`SetRoomPower{power_off: false}`). The state lives only on the server: a computer without the server runs.
 - **Computer:** status, effective profile, **Stopped programs**; admins: **Local whitelist**, room and exception
   profile (sheets), rename, revoke (confirmed). Details: hostname, OS, agent version, addresses, last seen, id.
 - **Stopped** (`Control.ListKills`, at most 2000 rows): filter chips room / computer / period (today by
@@ -85,8 +89,8 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
 - `rules_test.dart` — names, allow plans, addresses, pins, commands, times.
 - `ui_test.dart` — every screen with `fake_api.dart` (the four services answering from memory): sign-in errors,
   switching a room to a free profile (confirmation), stopped programs for a teacher (no Allow) and an admin
-  (Allow on a computer), the whitelist editor and its save, a teacher shutting a room down (cancel, countdown,
-  each computer's answer), computers, profiles, users, enrollment commands.
+  (Allow on a computer), the whitelist editor and its save, a teacher shutting a room down (cancel, keep off,
+  each computer's answer, let them start), computers, profiles, users, enrollment commands.
   `GUARDIAN_SCREENSHOTS=<dir>` also saves each screen as a PNG.
 - `live_server_test.dart` — against a real `guardian-server` (skipped without `GUARDIAN_TEST_SERVER=host:port`;
   `GUARDIAN_TEST_CODE` = the bootstrap code on a fresh data dir): certificate probe, a wrong pin refused and

@@ -112,6 +112,7 @@ class AgentState extends $pb.GeneratedMessage {
     $core.Iterable<Profile>? profiles,
     $fixnum.Int64? roomId,
     $fixnum.Int64? exceptionProfileId,
+    $core.bool? powerOff,
   }) {
     final result = AgentState._();
     if (version != null) result.version = version;
@@ -119,6 +120,7 @@ class AgentState extends $pb.GeneratedMessage {
     if (profiles != null) result.profiles.addAll(profiles);
     if (roomId != null) result.roomId = roomId;
     if (exceptionProfileId != null) result.exceptionProfileId = exceptionProfileId;
+    if (powerOff != null) result.powerOff = powerOff;
     return result;
   }
 
@@ -140,6 +142,7 @@ class AgentState extends $pb.GeneratedMessage {
     ..pPM<Profile>(3, _omitFieldNames ? '' : 'profiles', subBuilder: Profile.$_createMessage)
     ..aInt64(4, _omitFieldNames ? '' : 'roomId')
     ..aInt64(5, _omitFieldNames ? '' : 'exceptionProfileId')
+    ..aOB(6, _omitFieldNames ? '' : 'powerOff')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -202,6 +205,17 @@ class AgentState extends $pb.GeneratedMessage {
   $core.bool hasExceptionProfileId() => $_has(4);
   @$pb.TagNumber(5)
   void clearExceptionProfileId() => $_clearField(5);
+
+  /// Its room is kept off: the agent powers the computer off whenever it gets a
+  /// state with this set. Never saved by the agent: without the server it runs.
+  @$pb.TagNumber(6)
+  $core.bool get powerOff => $_getBF(5);
+  @$pb.TagNumber(6)
+  set powerOff($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPowerOff() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPowerOff() => $_clearField(6);
 }
 
 class MessageCmd extends $pb.GeneratedMessage {

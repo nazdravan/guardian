@@ -51,6 +51,7 @@ pub fn fleet() -> Fleet {
                 id: 10,
                 name: "Sala 1".into(),
                 active_profile_id: 2,
+                power_off: false,
             }],
             computers: vec![
                 Computer {

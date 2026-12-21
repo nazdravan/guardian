@@ -153,6 +153,7 @@ mod tests {
             ],
             room_id: 7,
             exception_profile_id: 0,
+            power_off: false,
         }
     }
 

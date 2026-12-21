@@ -116,6 +116,7 @@ class FakeData {
   final setRoomProfile = <SetRoomProfileRequest>[];
   final setWhitelist = <SetLocalWhitelistRequest>[];
   final commands = <SendCommandRequest>[];
+  final setRoomPower = <SetRoomPowerRequest>[];
 }
 
 class _Auth extends AuthClient {
@@ -171,6 +172,14 @@ class _Control extends ControlClient {
     d.setRoomProfile.add(request);
     final r = d.rooms.firstWhere((r) => r.id == request.roomId);
     return FakeFuture(Room(id: r.id, name: r.name, activeProfileId: request.profileId));
+  }
+
+  @override
+  ResponseFuture<Room> setRoomPower(SetRoomPowerRequest request, {CallOptions? options}) {
+    d.setRoomPower.add(request);
+    final i = d.rooms.indexWhere((r) => r.id == request.roomId);
+    d.rooms[i] = d.rooms[i].deepCopy()..powerOff = request.powerOff;
+    return FakeFuture(d.rooms[i]);
   }
 
   /// Online computers of the room shut down; offline ones stay pending.

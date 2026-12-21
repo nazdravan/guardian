@@ -68,6 +68,12 @@ service only). Every state write is temp file + `sync_all` + `rename`.
    - every other command (message, program start, site, restart) → `unsupported`.
    The local fallback channel still runs no commands: it answers `unsupported` and its `Status` reports
    `LOCAL_CAPABILITIES = ["local.whitelist"]`.
+   A second `shutdown` while the computer is already powering off answers `ok` "already shutting down".
+6a. **Kept off** (`AgentState.power_off`, the room's `SetRoomPower`): after every server state (Welcome or a
+   push) with `power_off` the agent powers off at once (`Platform::power_off(0)`, once). The flag is **never
+   saved**: `state.pb` is written with `power_off = false` and a saved `true` is dropped when loaded, so a
+   computer that starts without the server runs normally; with the server it powers off as soon as it is
+   connected, until the room is let start again.
 7. `revoked` from the server: the connection stops, the last policy keeps being enforced.
 8. A saved state whose `computer_id` is not this enrollment's is ignored (another server, or a re-enrollment),
    and a successful `enroll` deletes `state.pb`, `seen.txt`, `local.pb` and `kills.pb`.

@@ -58,8 +58,8 @@ async fn reopening_runs_no_new_migrations_and_keeps_data() {
         .await
         .unwrap();
     assert_eq!(
-        m, 3,
-        "0001_init, 0002_kill_log and 0003_local_whitelist, each run once"
+        m, 4,
+        "0001_init, 0002_kill_log, 0003_local_whitelist and 0004_room_power, each run once"
     );
 }
 

@@ -32,6 +32,7 @@ fn welcome_carries_profiles() {
                 profiles: vec![p],
                 room_id: 0,
                 exception_profile_id: 0,
+                power_off: false,
             }),
             ..Default::default()
         })),
@@ -57,6 +58,7 @@ fn stored_state_and_worker_frames_roundtrip() {
             profiles: vec![],
             room_id: 1,
             exception_profile_id: 0,
+            power_off: false,
         }),
         consoles: vec![TrustedConsole {
             console_id: 1,

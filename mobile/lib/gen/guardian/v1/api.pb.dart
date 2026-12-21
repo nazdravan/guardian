@@ -643,11 +643,13 @@ class Room extends $pb.GeneratedMessage {
     $fixnum.Int64? id,
     $core.String? name,
     $fixnum.Int64? activeProfileId,
+    $core.bool? powerOff,
   }) {
     final result = Room._();
     if (id != null) result.id = id;
     if (name != null) result.name = name;
     if (activeProfileId != null) result.activeProfileId = activeProfileId;
+    if (powerOff != null) result.powerOff = powerOff;
     return result;
   }
 
@@ -666,6 +668,7 @@ class Room extends $pb.GeneratedMessage {
     ..aInt64(1, _omitFieldNames ? '' : 'id')
     ..aOS(2, _omitFieldNames ? '' : 'name')
     ..aInt64(3, _omitFieldNames ? '' : 'activeProfileId')
+    ..aOB(4, _omitFieldNames ? '' : 'powerOff')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -714,6 +717,16 @@ class Room extends $pb.GeneratedMessage {
   $core.bool hasActiveProfileId() => $_has(2);
   @$pb.TagNumber(3)
   void clearActiveProfileId() => $_clearField(3);
+
+  /// Kept off: its computers power off and power off again whenever started.
+  @$pb.TagNumber(4)
+  $core.bool get powerOff => $_getBF(3);
+  @$pb.TagNumber(4)
+  set powerOff($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPowerOff() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPowerOff() => $_clearField(4);
 }
 
 /// Ids set to 0 mean "none".
@@ -2266,6 +2279,72 @@ class SetRoomProfileRequest extends $pb.GeneratedMessage {
   $core.bool hasProfileId() => $_has(1);
   @$pb.TagNumber(2)
   void clearProfileId() => $_clearField(2);
+}
+
+class SetRoomPowerRequest extends $pb.GeneratedMessage {
+  factory SetRoomPowerRequest({
+    $fixnum.Int64? roomId,
+    $core.bool? powerOff,
+  }) {
+    final result = SetRoomPowerRequest._();
+    if (roomId != null) result.roomId = roomId;
+    if (powerOff != null) result.powerOff = powerOff;
+    return result;
+  }
+
+  SetRoomPowerRequest._();
+
+  factory SetRoomPowerRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRoomPowerRequest()..mergeFromBuffer(data, registry);
+  factory SetRoomPowerRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRoomPowerRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetRoomPowerRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'guardian.v1'),
+      createEmptyInstance: SetRoomPowerRequest.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'roomId')
+    ..aOB(2, _omitFieldNames ? '' : 'powerOff')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRoomPowerRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRoomPowerRequest copyWith(void Function(SetRoomPowerRequest) updates) =>
+      super.copyWith((message) => updates(message as SetRoomPowerRequest)) as SetRoomPowerRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetRoomPowerRequest() / SetRoomPowerRequest.new instead')
+  static SetRoomPowerRequest create() => SetRoomPowerRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetRoomPowerRequest._();
+  @$core.override
+  SetRoomPowerRequest createEmptyInstance() => SetRoomPowerRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetRoomPowerRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetRoomPowerRequest>(SetRoomPowerRequest.$_createMessage);
+  static SetRoomPowerRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get roomId => $_getI64(0);
+  @$pb.TagNumber(1)
+  set roomId($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRoomId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRoomId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get powerOff => $_getBF(1);
+  @$pb.TagNumber(2)
+  set powerOff($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPowerOff() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPowerOff() => $_clearField(2);
 }
 
 class ComputerIds extends $pb.GeneratedMessage {

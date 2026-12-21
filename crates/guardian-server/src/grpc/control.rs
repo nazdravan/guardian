@@ -5,7 +5,7 @@ use std::sync::Arc;
 use guardian_proto::v1::control_server::Control;
 use guardian_proto::v1::{
     CommandStatus, GetCommandRequest, KillList, ListKillsRequest, Role, Room, SendCommandRequest,
-    SendCommandResponse, SetRoomProfileRequest,
+    SendCommandResponse, SetRoomPowerRequest, SetRoomProfileRequest,
 };
 use tonic::{Request, Response, Status};
 
@@ -56,6 +56,29 @@ impl Control for ControlSvc {
             "SetRoomProfile",
             format!("room:{}", r.room_id),
             format!("profile:{}", r.profile_id),
+        );
+        self.state.policy_changed(Scope::Room(r.room_id)).await;
+        self.state.room_changed(r.room_id);
+        Ok(Response::new(room))
+    }
+
+    async fn set_room_power(
+        &self,
+        req: Request<SetRoomPowerRequest>,
+    ) -> Result<Response<Room>, Status> {
+        let c = caller_from_request(&self.state, &req).await?;
+        let r = req.into_inner();
+        if !c.can_control_room(r.room_id) {
+            return Err(Status::permission_denied("not your room"));
+        }
+        let room = db::rooms::set_power_off(&self.state.db, r.room_id, r.power_off)
+            .await?
+            .ok_or_else(|| Status::not_found("room not found"))?;
+        self.state.audit(
+            Some(c.user_id),
+            "SetRoomPower",
+            format!("room:{}", r.room_id),
+            if r.power_off { "off" } else { "on" }.to_string(),
         );
         self.state.policy_changed(Scope::Room(r.room_id)).await;
         self.state.room_changed(r.room_id);

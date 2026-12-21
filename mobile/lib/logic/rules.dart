@@ -225,19 +225,6 @@ String? passwordError(String raw) => raw.length < 8 ? 'At least 8 characters' : 
 /// sent: one that connects later than this does not shut down.
 const shutdownTtlSeconds = 30;
 
-/// The countdowns offered: 0 = now.
-const shutdownCountdowns = [0, 60, 300];
-
-/// "now", "in 1 minute", "in 5 minutes", "in 90 seconds".
-String countdownLabel(int seconds) {
-  if (seconds == 0) return 'now';
-  if (seconds % 60 == 0) {
-    final m = seconds ~/ 60;
-    return m == 1 ? 'in 1 minute' : 'in $m minutes';
-  }
-  return 'in $seconds seconds';
-}
-
 /// One computer's answer to a shutdown, in words; [done] when it will not change.
 ({String text, bool done, bool ok}) shutdownResult(ComputerResult r) => switch (r.status) {
   ResultStatus.RESULT_OK => (text: 'Shutting down', done: true, ok: true),

@@ -24,6 +24,9 @@ message AgentState {
   int64 room_id = 4;
   // The computer's own profile; 0 = none (local fallback must not override it).
   int64 exception_profile_id = 5;
+  // Its room is kept off: the agent powers the computer off whenever it gets a
+  // state with this set. Never saved by the agent: without the server it runs.
+  bool power_off = 6;
 }
 
 message MessageCmd {

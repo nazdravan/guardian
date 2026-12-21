@@ -795,6 +795,14 @@ class ControlClient extends $grpc.Client {
     return $createUnaryCall(_$setRoomProfile, request, options: options);
   }
 
+  /// Keeps a room's computers off (true) or lets them start again (false).
+  $grpc.ResponseFuture<$0.Room> setRoomPower(
+    $0.SetRoomPowerRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setRoomPower, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.SendCommandResponse> sendCommand(
     $0.SendCommandRequest request, {
     $grpc.CallOptions? options,
@@ -822,6 +830,10 @@ class ControlClient extends $grpc.Client {
       '/guardian.v1.Control/SetRoomProfile',
       ($0.SetRoomProfileRequest value) => value.writeToBuffer(),
       $0.Room.fromBuffer);
+  static final _$setRoomPower = $grpc.ClientMethod<$0.SetRoomPowerRequest, $0.Room>(
+      '/guardian.v1.Control/SetRoomPower',
+      ($0.SetRoomPowerRequest value) => value.writeToBuffer(),
+      $0.Room.fromBuffer);
   static final _$sendCommand = $grpc.ClientMethod<$0.SendCommandRequest, $0.SendCommandResponse>(
       '/guardian.v1.Control/SendCommand',
       ($0.SendCommandRequest value) => value.writeToBuffer(),
@@ -847,6 +859,13 @@ abstract class ControlServiceBase extends $grpc.Service {
         false,
         false,
         ($core.List<$core.int> value) => $0.SetRoomProfileRequest.fromBuffer(value),
+        ($0.Room value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetRoomPowerRequest, $0.Room>(
+        'SetRoomPower',
+        setRoomPower_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.SetRoomPowerRequest.fromBuffer(value),
         ($0.Room value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.SendCommandRequest, $0.SendCommandResponse>(
         'SendCommand',
@@ -877,6 +896,13 @@ abstract class ControlServiceBase extends $grpc.Service {
   }
 
   $async.Future<$0.Room> setRoomProfile($grpc.ServiceCall call, $0.SetRoomProfileRequest request);
+
+  $async.Future<$0.Room> setRoomPower_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.SetRoomPowerRequest> $request) async {
+    return setRoomPower($call, await $request);
+  }
+
+  $async.Future<$0.Room> setRoomPower($grpc.ServiceCall call, $0.SetRoomPowerRequest request);
 
   $async.Future<$0.SendCommandResponse> sendCommand_Pre(
       $grpc.ServiceCall $call, $async.Future<$0.SendCommandRequest> $request) async {

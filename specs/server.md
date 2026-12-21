@@ -36,9 +36,10 @@ console all call it).
 | `testing.rs` | feature `testing`: `TestServer`, `SimAgent` |
 | `main.rs`, `service_windows.rs` | binary, clap options, Windows service |
 
-## Database (`migrations/0001_init.sql`, `0002_kill_log.sql`, `0003_local_whitelist.sql`)
+## Database (`migrations/0001_init.sql`, `0002_kill_log.sql`, `0003_local_whitelist.sql`, `0004_room_power.sql`)
 
-Tables: `users`, `sessions`, `profiles`, `profile_apps`, `rooms`, `user_rooms`, `settings` (single row:
+Tables: `users`, `sessions`, `profiles`, `profile_apps`, `rooms` (with `power_off`: the room is kept off, sent
+as `AgentState.power_off`; changing it bumps `state_version`), `user_rooms`, `settings` (single row:
 `default_profile_id`, `retention_days`, `state_version`), `computers`, `consoles`, `enroll_codes`,
 `commands` (payload = encoded `CommandEnvelope`), `command_targets` (status `pending`, `delivered`, `ok`,
 `failed`, `no_user`, `unsupported`, `expired`), `audit_log`, `kill_log` (programs the agents closed:
@@ -69,7 +70,7 @@ is "Lecție". With no user yet, a one-time **bootstrap code** is generated and l
 | RPC | Who |
 |---|---|
 | `Admin.*` | admin |
-| `Control.SetRoomProfile`, `Control.SendCommand` | admin, or a teacher for their rooms (every target must be in them) |
+| `Control.SetRoomProfile`, `Control.SetRoomPower`, `Control.SendCommand` | admin, or a teacher for their rooms (every target must be in them) |
 | `Control.GetCommand` | admin, or the teacher who sent it |
 | `Control.ListKills` | admin; a teacher for computers now in their rooms (the rows follow the computer's current room) |
 | `Watch.Watch` | any user; teachers see only their rooms, admins also see computers without a room |

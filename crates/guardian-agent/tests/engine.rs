@@ -322,6 +322,7 @@ fn policy_from_state_picks_effective_or_default() {
             },
         ],
         exception_profile_id: 0,
+        power_off: false,
     };
     let p = Policy::from_state(&st);
     assert_eq!(

@@ -2,6 +2,7 @@
 //! arrives (newer states only, each command answered once).
 
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -323,6 +324,10 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
             ours
         })
         .unwrap_or_else(store::default_state);
+    let mut stored = stored;
+    if let Some(st) = stored.state.as_mut() {
+        st.power_off = false;
+    }
     let local_store = store::load_local(&opts.paths.local())
         .filter(|l| l.computer_id == computer_id)
         .unwrap_or_else(|| LocalStore {
@@ -377,6 +382,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
     }));
     let (stop, mut stop_rx) = watch::channel(false);
     let mut seen = SeenIds::load(&opts.paths.seen());
+    let powering_off = Arc::new(AtomicBool::new(false));
     let task = tokio::spawn({
         let live = live.clone();
         let engine = engine.clone();
@@ -385,6 +391,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         let kill_log = kill_log.clone();
         let whitelist = whitelist.clone();
         let platform = opts.platform.clone();
+        let powering_off = powering_off.clone();
         async move {
             let mut kills_tick = tokio::time::interval(KILLS_EVERY);
             kills_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -412,6 +419,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
                     kill_log: &kill_log,
                     whitelist: &whitelist,
                     platform: platform.as_ref(),
+                    powering_off: &powering_off,
                 };
                 handle_event(ev, &ctx, &mut seen);
             }
@@ -465,8 +473,14 @@ fn save_kills(log: &KillLog) {
     }
 }
 
+/// Writes `state.pb`. "Kept off" is never saved: it applies only while the
+/// server says so, and a computer that starts without the server runs.
 fn save(paths: &AgentPaths, stored: &StoredState) {
-    if let Err(e) = store::save_state(&paths.state(), stored) {
+    let mut stored = stored.clone();
+    if let Some(st) = stored.state.as_mut() {
+        st.power_off = false;
+    }
+    if let Err(e) = store::save_state(&paths.state(), &stored) {
         tracing::error!("cannot save state: {e}");
     }
 }
@@ -514,6 +528,27 @@ fn unix_now() -> i64 {
         .unwrap_or(0)
 }
 
+/// Powers off now unless that was already done.
+fn power_off_now(platform: &dyn Platform, powering_off: &AtomicBool, why: &str) {
+    if powering_off.load(Ordering::SeqCst) {
+        return;
+    }
+    match platform.power_off(0) {
+        Ok(()) => {
+            powering_off.store(true, Ordering::SeqCst);
+            tracing::warn!("powering off: {why}");
+        }
+        Err(e) => tracing::error!("cannot power off ({why}): {e}"),
+    }
+}
+
+/// After a server state was applied: the room may be kept off.
+fn enforce_power(cx: &EventCtx<'_>) {
+    if with(cx.live, |l| state_of(&l.stored).power_off) {
+        power_off_now(cx.platform, cx.powering_off, "the room is kept off");
+    }
+}
+
 /// Runs a command once (by id) and sends its result.
 fn answer(cmd: &CommandEnvelope, cx: &EventCtx<'_>, seen: &mut SeenIds) {
     if !seen.insert(&cmd.id) {
@@ -524,7 +559,25 @@ fn answer(cmd: &CommandEnvelope, cx: &EventCtx<'_>, seen: &mut SeenIds) {
     if let Err(e) = seen.save(&cx.paths.seen()) {
         tracing::warn!("cannot save seen commands: {e}");
     }
-    let (status, detail) = run_command(cmd, cx.platform, unix_now());
+    let already = cx.powering_off.load(Ordering::SeqCst)
+        && matches!(
+            cmd.command.as_ref().and_then(|c| c.kind.as_ref()),
+            Some(command::Kind::Shutdown(_))
+        );
+    let (status, detail) = if already {
+        (ResultStatus::ResultOk, "already shutting down".to_string())
+    } else {
+        let r = run_command(cmd, cx.platform, unix_now());
+        if r.0 == ResultStatus::ResultOk
+            && matches!(
+                cmd.command.as_ref().and_then(|c| c.kind.as_ref()),
+                Some(command::Kind::Shutdown(_))
+            )
+        {
+            cx.powering_off.store(true, Ordering::SeqCst);
+        }
+        r
+    };
     cx.conn.send_result(CommandResult {
         command_id: cmd.id.clone(),
         status: status as i32,
@@ -579,6 +632,7 @@ struct EventCtx<'a> {
     kill_log: &'a KillLog,
     whitelist: &'a WhitelistSync,
     platform: &'a dyn Platform,
+    powering_off: &'a AtomicBool,
 }
 
 /// Sends the local whitelist if it changed since it was last sent.
@@ -629,6 +683,7 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
         kill_log,
         whitelist,
         platform: _,
+        powering_off: _,
     } = *cx;
     match ev {
         ConnEvent::Online { welcome } => {
@@ -664,11 +719,15 @@ fn handle_event(ev: ConnEvent, cx: &EventCtx<'_>, seen: &mut SeenIds) {
                 // Forced: after a local switch the same version must apply again.
                 apply_state(st, computer_id, live, engine, paths, true);
             }
+            enforce_power(cx);
             for cmd in &welcome.pending {
                 answer(cmd, cx, seen);
             }
         }
-        ConnEvent::State(st) => apply_state(st, computer_id, live, engine, paths, false),
+        ConnEvent::State(st) => {
+            apply_state(st, computer_id, live, engine, paths, false);
+            enforce_power(cx);
+        }
         ConnEvent::LocalAuditAck(up_to) => {
             let l = with(live, |l| {
                 local::ack(&mut l.local, up_to);

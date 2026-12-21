@@ -5,34 +5,34 @@ use guardian_proto::v1 as pb;
 use super::settings::bump_state_version;
 use super::{Db, DbError};
 
+type Row = (i64, String, i64, bool);
+
+fn to_proto((id, name, active_profile_id, power_off): Row) -> pb::Room {
+    pb::Room {
+        id,
+        name,
+        active_profile_id,
+        power_off,
+    }
+}
+
 /// Every room, by name.
 pub async fn list(db: &Db) -> Result<Vec<pb::Room>, DbError> {
-    let rows: Vec<(i64, String, i64)> =
-        sqlx::query_as("SELECT id, name, active_profile_id FROM rooms ORDER BY name")
+    let rows: Vec<Row> =
+        sqlx::query_as("SELECT id, name, active_profile_id, power_off FROM rooms ORDER BY name")
             .fetch_all(&db.read)
             .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(id, name, active_profile_id)| pb::Room {
-            id,
-            name,
-            active_profile_id,
-        })
-        .collect())
+    Ok(rows.into_iter().map(to_proto).collect())
 }
 
 /// One room.
 pub async fn get(db: &Db, id: i64) -> Result<Option<pb::Room>, DbError> {
-    let r: Option<(i64, String, i64)> =
-        sqlx::query_as("SELECT id, name, active_profile_id FROM rooms WHERE id = ?")
+    let r: Option<Row> =
+        sqlx::query_as("SELECT id, name, active_profile_id, power_off FROM rooms WHERE id = ?")
             .bind(id)
             .fetch_optional(&db.read)
             .await?;
-    Ok(r.map(|(id, name, active_profile_id)| pb::Room {
-        id,
-        name,
-        active_profile_id,
-    }))
+    Ok(r.map(to_proto))
 }
 
 /// A room by exact name.
@@ -105,6 +105,28 @@ pub async fn set_active_profile(
         return Ok(None);
     }
     bump_state_version(&mut tx).await?;
+    tx.commit().await?;
+    get(db, room_id).await
+}
+
+/// Keeps the room's computers off or lets them start; `None` if the room does
+/// not exist. The state version changes only when the value does.
+pub async fn set_power_off(
+    db: &Db,
+    room_id: i64,
+    power_off: bool,
+) -> Result<Option<pb::Room>, DbError> {
+    let mut tx = db.write.begin().await?;
+    let n = sqlx::query("UPDATE rooms SET power_off = ? WHERE id = ? AND power_off != ?")
+        .bind(power_off)
+        .bind(room_id)
+        .bind(power_off)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    if n > 0 {
+        bump_state_version(&mut tx).await?;
+    }
     tx.commit().await?;
     get(db, room_id).await
 }

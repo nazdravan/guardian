@@ -1076,11 +1076,13 @@ mod tests {
                 id: 12,
                 name: "Sala 3".into(),
                 active_profile_id: 1,
+                power_off: false,
             },
             pb::Room {
                 id: 3,
                 name: "12".into(),
                 active_profile_id: 1,
+                power_off: false,
             },
         ];
         assert_eq!(

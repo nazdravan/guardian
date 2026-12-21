@@ -17,6 +17,7 @@ fn room(id: i64, name: &str, profile: i64) -> Room {
         id,
         name: name.into(),
         active_profile_id: profile,
+        power_off: false,
     }
 }
 

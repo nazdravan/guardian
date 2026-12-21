@@ -168,6 +168,7 @@ pub fn default_state() -> StoredState {
                 mode: Mode::Blacklist as i32,
                 apps: vec![],
             }],
+            power_off: false,
         }),
         ..Default::default()
     }

@@ -174,20 +174,29 @@ void main() {
 
     await tester.tap(find.text('Shut down all'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('In 5 minutes'));
+    await tester.tap(find.text('Keep them off'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'Shut down'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     final sent = d.commands.single;
     expect(sent.roomId, Int64(10));
-    expect(sent.command.shutdown.countdownSeconds, 300);
+    expect(sent.command.shutdown.countdownSeconds, 0);
     expect(sent.ttlSeconds, 30);
-    expect(find.text('5 of 8 will power off in 5 minutes.'), findsOneWidget);
+    expect(d.setRoomPower.single.powerOff, isTrue);
+    expect(find.text('5 of 8 shutting down.'), findsOneWidget);
     expect(find.text('Agent too old: update it'), findsOneWidget);
     expect(find.text('Offline, skipped'), findsNWidgets(2));
     await _shot(tester, '17-shutdown-result');
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Kept off:'), findsOneWidget);
+    await _shot(tester, '18-kept-off');
+    await tester.tap(find.text('Let them start'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(d.setRoomPower.last.powerOff, isFalse);
+    expect(find.textContaining('Kept off:'), findsNothing);
     await _end(tester);
   });
 
