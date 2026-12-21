@@ -1,4 +1,4 @@
-package com.example.procsentinel_mobile
+package io.github.nazdravan.guardian
 
 import io.flutter.embedding.android.FlutterActivity
 

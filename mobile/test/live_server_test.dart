@@ -6,9 +6,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:procsentinel_mobile/api/client.dart';
-import 'package:procsentinel_mobile/api/tls.dart';
-import 'package:procsentinel_mobile/logic/rules.dart';
+import 'package:guardian_mobile/api/client.dart';
+import 'package:guardian_mobile/api/tls.dart';
+import 'package:guardian_mobile/logic/rules.dart';
 
 void main() {
   final server = Platform.environment['GUARDIAN_TEST_SERVER'];

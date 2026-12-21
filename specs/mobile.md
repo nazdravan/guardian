@@ -6,6 +6,9 @@ shows what the console shows a teacher or an administrator, on a phone. The UI i
 It is not in the release archive yet (`scripts/test-package.sh` still refuses `.apk`, and `check-workflows.py`
 still refuses Flutter in the workflows): build it with `mobile/build.sh`.
 
+Android application ID (and Kotlin namespace) `io.github.nazdravan.guardian`, label "Guardian"; the Dart package is
+`guardian_mobile`. A different ID is a different app on the phone, so it does not change.
+
 ## Layers (`mobile/lib`)
 
 | Path | What |

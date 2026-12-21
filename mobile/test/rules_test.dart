@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:procsentinel_mobile/api/client.dart';
-import 'package:procsentinel_mobile/logic/rules.dart';
-import 'package:procsentinel_mobile/logic/time.dart';
+import 'package:guardian_mobile/api/client.dart';
+import 'package:guardian_mobile/logic/rules.dart';
+import 'package:guardian_mobile/logic/time.dart';
 
 void main() {
   test('program names follow guardian-core', () {

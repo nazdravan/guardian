@@ -4,8 +4,8 @@ import 'dart:async';
 
 import 'package:async/async.dart';
 import 'package:grpc/grpc.dart';
-import 'package:procsentinel_mobile/api/client.dart';
-import 'package:procsentinel_mobile/logic/rules.dart';
+import 'package:guardian_mobile/api/client.dart';
+import 'package:guardian_mobile/logic/rules.dart';
 
 class FakeFuture<R> extends DelegatingFuture<R> implements ResponseFuture<R> {
   FakeFuture(R value) : super(Future.value(value));
