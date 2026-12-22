@@ -21,11 +21,19 @@ fn wait_exit(child: &mut std::process::Child, within: Duration) -> bool {
 fn spawn_game(dir: &std::path::Path) -> std::process::Child {
     let exe = dir.join("guardian-test-game");
     std::fs::copy("/bin/sleep", &exe).unwrap();
-    Command::new(&exe)
-        .arg("30")
-        .stdout(Stdio::null())
-        .spawn()
-        .unwrap()
+    // Another test forking while the copy was open for writing keeps a writable
+    // descriptor in its child until that child execs: the start fails with
+    // ETXTBSY ("Text file busy") for a moment, so it is retried.
+    let end = Instant::now() + Duration::from_secs(5);
+    loop {
+        match Command::new(&exe).arg("30").stdout(Stdio::null()).spawn() {
+            Ok(child) => return child,
+            Err(e) if e.raw_os_error() == Some(26) && Instant::now() < end => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(e) => panic!("cannot start {}: {e}", exe.display()),
+        }
+    }
 }
 
 fn find(p: &dyn Platform, pid: u32) -> ProcessInfo {
