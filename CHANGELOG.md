@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.0.2]
+
+### Added
+- **Install with one command from GitHub**: the server (`install-server.sh` / `install-server.ps1`) and the
+  agents (`install-agent.sh` / `install-agent.ps1`) download the package of their release and check its SHA-256;
+  no unpacking, no need to run anything from the release folder. The console's Connection info and the phone
+  app's *Add computers* print the agent command with the server, the code and the pin filled in; the archive
+  commands stay folded under *Without internet*
+- `guardian-console.exe` is published alone next to the archive
+- The phone app speaks **English, Română, Русский, Español and Deutsch**: it follows the phone's language, and
+  *More → App → Language* (or the button on the sign-in screen) picks another
+- `README.md` holds every install, upgrade and removal step
+
 ## [3.0.1]
 
 The first published 3.x release (3.0.0 was never tagged).
