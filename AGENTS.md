@@ -16,7 +16,7 @@ written in Rust (on `main` since 3.0.1; the 2.x Go code was removed in stage 3c 
 - **Setup** (`guardian-setup`) — Windows installer/diagnostics for the agent, window + command line
 - **CLI** (`guardian-cli`) — the gRPC API for scripts
 - **Mobile** (`mobile/`, Flutter) — the Android app, rewritten for 3.0, in five languages: the gRPC API over pinned TLS (rooms,
-  profile switch, opening a link on a room, shutting a room down, collecting works, stopped programs, local whitelist, admin screens); not in the release archive yet
+  profile switch, opening a link on a room, shutting a room down, collecting works, stopped programs, local whitelist, admin screens); each release carries `guardian.apk`
 
 Design: [`specs/2026-11-17-rust-rewrite-design.md`](specs/2026-11-17-rust-rewrite-design.md). Per component:
 [`specs/server.md`](specs/server.md), [`specs/agent.md`](specs/agent.md), [`specs/console.md`](specs/console.md),
@@ -84,6 +84,10 @@ GUARDIAN_SCREENSHOTS=/some/dir flutter test test/ui_test.dart   # PNG of every s
 bash build.sh                   # release APK → dist/guardian.apk
 ```
 
+CI: `.github/workflows/mobile.yml` (analyze, test, generated translations up to date) on every push touching
+`mobile/`; the `android` job of `release.yml` builds the signed APK (secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; a release without them fails).
+
 ## Rules
 
 - The `.proto` files are the contract: field numbers never change.
@@ -114,13 +118,13 @@ guardian-<VERSION>.zip
     └── agent-linux/     # guardian-agent, guardian-worker, guardian-agent.service, install.sh, uninstall.sh
 ```
 
-`.github/workflows/release.yml` runs **only on push to `main`**: a `linux` and a `windows` job build and test,
+`.github/workflows/release.yml` runs **only on push to `main`**: a `linux`, a `windows` and an `android` job build and test,
 `package` packs the zip and publishes a GitHub Release only when `VERSION` names a version with no tag yet.
 Windows binaries are signed (Authenticode) only when the `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`
 secrets exist. Next to the zip, a release carries the online installers (`guardian-{server,agent}-windows.zip`,
 `guardian-{server,agent}-linux.tar.gz`, `install-{server,agent}.ps1`, `install-{server,agent}.sh`, from
 `packaging/online/*.in`; `README.md` gives the server's one-line commands, the phone app and the console print
-the agent's, see `specs/setup.md`), `guardian-console.exe` alone and the agents' self-update files (`scripts/agent-update.sh`:
+the agent's, see `specs/setup.md`), `guardian-console.exe` alone, `guardian.apk` (the Android app) and the agents' self-update files (`scripts/agent-update.sh`:
 `guardian-agent-<platform>[.exe]`, `guardian-worker-<platform>[.exe]` for `linux-x86_64`, `windows-x86_64`,
 `windows-x86`, and `agent-update.txt` + `.sig`), signed with the secret `AGENT_UPDATE_SIGNING_KEY` (PEM of the
 ed25519 key whose public half is `guardian_core::update::RELEASE_PUBLIC_KEY`; the maintainer keeps a copy

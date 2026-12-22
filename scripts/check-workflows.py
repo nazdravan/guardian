@@ -1,5 +1,6 @@
-"""Checks the GitHub workflows: they load, the release has its three jobs in
-order, and nothing still builds 2.x (Go, Flutter, the Go tools).
+"""Checks the GitHub workflows: they load, the release has its four jobs in
+order (the Android app signed with the release keystore), and nothing still
+builds 2.x (Go, the Go tools).
 
     python3 -I scripts/check-workflows.py
 """
@@ -17,7 +18,7 @@ except ImportError:  # pragma: no cover - CI has PyYAML
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WF = ROOT / ".github" / "workflows"
 FORBIDDEN = [r"setup-go", r"go-version", r"(?<![A-Za-z-])go (vet|test|build|run)\b",
-             r"flutter", r"whitelist-gui", r"server-gui", r"-v3/", r"ANDROID_KEYSTORE"]
+             r"whitelist-gui", r"server-gui", r"-v3/"]
 
 errors = []
 loaded = {}
@@ -34,13 +35,13 @@ for f in sorted(WF.glob("*.yml")):
 
 rel = loaded.get("release.yml") or {}
 jobs = rel.get("jobs") or {}
-for j in ("linux", "windows", "package"):
+for j in ("linux", "windows", "android", "package"):
     if j not in jobs:
         errors.append(f"release.yml: no job {j!r}")
 needs = (jobs.get("package") or {}).get("needs") or []
 if isinstance(needs, str):
     needs = [needs]
-for j in ("linux", "windows"):
+for j in ("linux", "windows", "android"):
     if j not in needs:
         errors.append(f"release.yml: package does not need {j!r}")
 on = rel.get("on", rel.get(True)) or {}
@@ -50,6 +51,17 @@ if branches != ["main"]:
 steps = " ".join(str(s) for s in (jobs.get("package") or {}).get("steps") or [])
 if "scripts/package.sh" not in steps:
     errors.append("release.yml: package does not run scripts/package.sh")
+android = " ".join(str(s) for s in (jobs.get("android") or {}).get("steps") or [])
+for need in ("flutter test", "flutter analyze", "build.sh", "ANDROID_KEYSTORE_BASE64",
+             "refusing to publish a debug-signed APK"):
+    if need not in android:
+        errors.append(f"release.yml: the android job never mentions {need!r}")
+if "guardian.apk" not in steps:
+    errors.append("release.yml: the release does not publish guardian.apk")
+mobile = " ".join(str(s) for s in ((loaded.get("mobile.yml") or {}).get("jobs") or {}).get("flutter", {}).get("steps") or [])
+for need in ("flutter analyze", "flutter test", "gen-l10n"):
+    if need not in mobile:
+        errors.append(f"mobile.yml: never runs {need!r}")
 win = " ".join(str(s) for s in (jobs.get("windows") or {}).get("steps") or [])
 for need in ("guardian-setup", "i686-pc-windows-msvc", "x86_64-pc-windows-msvc", "WINDOWS_CERT_PFX_BASE64"):
     if need not in win:

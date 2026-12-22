@@ -115,9 +115,14 @@ room of its code, and follows the room's profile. One code can enroll a whole ro
 
 ### 4. Android app
 
-The app is in `mobile/` and not in the releases yet: build it with `cd mobile && bash build.sh` (Flutter; the APK
-is written to `dist/guardian.apk`). Sign in with the server address, the pin and your account. Teachers
-switch profiles, open a link, shut a room down and collect works; administrators also add computers.
+Download [`guardian.apk`](https://github.com/nazdravan/guardian/releases/latest/download/guardian.apk) on the
+phone and open it (allow installing from this source when Android asks; Android 7 or newer). Sign in with the
+server address, the pin and your account; on a brand-new server the app can also create the first administrator
+with the bootstrap code. Teachers switch profiles, open a link, shut a room down and collect works;
+administrators also add computers. The app speaks English, Română, Русский, Español and Deutsch (*More → App →
+Language*). A newer release installs over it and keeps the sign-in.
+
+To build it yourself: `cd mobile && bash build.sh` (Flutter; the APK is written to `dist/guardian.apk`).
 
 ### Without internet on the computers
 
@@ -190,7 +195,7 @@ Windows release binaries are built for `x86_64-pc-windows-msvc` (server, CLI, 64
 | [`specs/api.md`](specs/api.md) | the gRPC API reference |
 
 Guardian 3.0 does not work with 2.x agents, servers or the 2.x Android app. The Android app in `mobile/` is
-rewritten for 3.0 ([`specs/mobile.md`](specs/mobile.md)) and is not in the release archive yet. The
+rewritten for 3.0 ([`specs/mobile.md`](specs/mobile.md)); each release carries it as `guardian.apk`. The
 2.x video walkthrough (in Romanian) is still on [YouTube](https://www.youtube.com/watch?v=CkksD9YpDVw).
 
 ## License

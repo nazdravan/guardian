@@ -1,0 +1,35 @@
+# Checks the Android app (mobile/) on every push touching it: flutter analyze,
+# flutter test, and that the committed translations (lib/l10n/gen/) match the
+# .arb files. The release APK is built by release.yml.
+name: mobile
+
+on:
+  push:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile.yml"
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.41.x
+          cache: true
+      - run: flutter pub get
+      - name: The generated translations are committed
+        run: |
+          flutter gen-l10n
+          git diff --exit-code -- lib/l10n/gen
+      - run: flutter analyze
+      - run: flutter test

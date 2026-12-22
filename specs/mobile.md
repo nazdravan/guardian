@@ -4,8 +4,14 @@ The 2.x app (REST to the Go server: one global blacklist/whitelist, a power swit
 rewritten for the 3.0 server. It talks the same gRPC API as the console and the CLI ([`api.md`](api.md)) and
 shows what the console shows a teacher or an administrator, on a phone. The UI is in five languages (see
 [Languages](#languages)); the console stays in English.
-It is not in the release archive yet (`scripts/test-package.sh` still refuses `.apk`, and `check-workflows.py`
-still refuses Flutter in the workflows): build it with `mobile/build.sh`.
+Each release carries it as `guardian.apk` next to the zip (not inside it: `scripts/test-package.sh` still refuses
+an `.apk` in the archive), built by the `android` job of `.github/workflows/release.yml`: Flutter 3.41.x, Java 17,
+`flutter analyze`, `flutter test`, then `build.sh` signed with the release keystore from the secrets
+`ANDROID_KEYSTORE_BASE64` / `_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; without them a release is
+refused (a debug-signed APK cannot be updated by the next one). `.github/workflows/mobile.yml` runs `flutter
+analyze`, `flutter test` and checks that `lib/l10n/gen/` matches the `.arb` files on every push touching
+`mobile/`. Local builds (`mobile/build.sh` without the keystore variables) are debug-signed: uninstall one before
+installing a release APK.
 
 Android application ID (and Kotlin namespace) `io.github.nazdravan.guardian`, label "Guardian"; the Dart package is
 `guardian_mobile`. A different ID is a different app on the phone, so it does not change.
