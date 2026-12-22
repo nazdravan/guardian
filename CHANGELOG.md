@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.0.1]
+
+The first published 3.x release (3.0.0 was never tagged).
+
+### Added
+- **Shut down a room** from the console, the phone app or the CLI: now, or "keep them off", stored on the server
+  (the computers keep nothing locally)
+- **Collect works**: each computer copies the Documents of the signed-in user to cloud storage set once on the
+  server (an rclone remote such as Google Drive, Dropbox), into `<folder>/<computer name>`; files over 30 MB
+  are skipped and Drive is paced; Linux agents for now (Windows answers "not supported"), and `rclone` must be
+  installed on the computer
+- **Open a link** on every computer of a room, in the signed-in user's default browser
+- **Agents update themselves** from GitHub releases with one button (console, phone app, `guardian-cli settings
+  agent-update`): the update files are signed (ed25519), checked file by file, and rolled back when the new
+  version cannot reach the server; agents installed before 3.0.1 need one manual reinstall
+
 ## [3.0.0]
 
 Guardian 3.0 is a rewrite in Rust with a new architecture; it does not talk to 2.x agents, servers or the
