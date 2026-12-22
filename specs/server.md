@@ -214,5 +214,3 @@ incremental_vacuum`. Commands with a `pending`/`delivered` target are kept.
 - Every authorization check runs on the server, on every call, from the database.
 - Constant-time comparison for the bootstrap code; tokens are compared by SHA-256 lookup.
 - Message limits: 1 MiB WebSocket, 4 MiB gRPC.
-- `cargo deny` ignores RUSTSEC-2026-0459 (bundled SQLite in `libsqlite3-sys` < 0.39, pinned by sqlx 0.9):
-  it needs a database file written by a less trusted party, and the server opens only its own.

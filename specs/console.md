@@ -13,7 +13,7 @@ described in [`agent.md`](agent.md). The UI is in English.
 | `fleet` | `Fleet`: rooms, computers, profiles built from `Watch` events; `RoomView`, `ComputerView`, `connection_text` | no |
 | `connect_info` | `AgentTarget`, the Windows/Linux enrollment commands, LAN fallback addresses, the "no agent yet" rule | no |
 | `embedded` | `start_embedded` (the `guardian-server` library in process), `EmbeddedState`, data-dir ACL | no |
-| `kills` | the "Stopped programs" query (`KillsQuery`, `Period`) and local times (`chrono`) | no |
+| `kills` | the "Stopped programs" query (`KillsQuery`, `Period`) and local times (`chrono`; `cargo deny` ignores its "unmaintained" advisory RUSTSEC-2026-0543 until it is replaced with `jiff`) | no |
 | `instance` | single instance: `console.lock` taken with `File::try_lock` | no |
 | `firewall` | the Windows Firewall rule (`netsh`, elevated through `Start-Process -Verb RunAs` when needed) | no |
 | `backend` | a thread with its own tokio runtime: `Action` in, `Event` out; connection, login, `Watch`, admin calls | no |
