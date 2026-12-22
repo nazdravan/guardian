@@ -45,8 +45,12 @@ jobs:
       - run: sh -n packaging/agent-linux/install.sh && sh -n packaging/agent-linux/uninstall.sh && sh -n packaging/server-linux/install.sh
       - run: bash scripts/test-package.sh
       - run: python3 -I scripts/check-workflows.py
-      # As root: the proc connector delivers real exec events.
-      - run: sudo -E env "PATH=$PATH" cargo test -p guardian-platform --features testing --test linux -- --include-ignored
+      # As root: the proc connector delivers real exec events. The toolchain's
+      # variables are passed by name: the sudo of Ubuntu 26.04 (sudo-rs) ignores -E.
+      - run: >-
+          sudo env "PATH=$PATH" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}"
+          "CARGO_TERM_COLOR=$CARGO_TERM_COLOR" "CARGO_INCREMENTAL=$CARGO_INCREMENTAL"
+          cargo test -p guardian-platform --features testing --test linux -- --include-ignored
 
   windows:
     runs-on: windows-latest
