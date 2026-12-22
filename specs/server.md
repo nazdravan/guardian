@@ -1,7 +1,7 @@
 # Guardian 3.0 Server (Rust)
 
-Status: stage 1 of [`2026-11-17-rust-rewrite-design.md`](2026-11-17-rust-rewrite-design.md), implemented on
-branch `rust-rewrite` (plan: [`plans/2026-11-17-rust-3-stage1-server.md`](plans/2026-11-17-rust-3-stage1-server.md)).
+Status: stage 1 of [`2026-11-17-rust-rewrite-design.md`](2026-11-17-rust-rewrite-design.md), implemented, on `main`
+since 3.0.1 (plan: [`plans/2026-11-17-rust-3-stage1-server.md`](plans/2026-11-17-rust-3-stage1-server.md)).
 No compatibility with 2.x: new protocol, new database, fresh install.
 
 ## Crates

@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 Guardian 3.0 (formerly ProcSentinel) controls which programs run on the computers of a school class. It is
-written in Rust (branch `rust-rewrite`; the 2.x Go code was removed in stage 3c and lives in git history):
+written in Rust (on `main` since 3.0.1; the 2.x Go code was removed in stage 3c and is kept on branch `old-main`):
 
 - **Server** (`guardian-server`) — gRPC API + WebSocket hub for agents + SQLite; a Linux systemd service, a
   Windows service, or embedded in the console

@@ -1,7 +1,7 @@
 # Guardian 3.0 Agent (Rust)
 
-Status: stage 2 of [`2026-11-17-rust-rewrite-design.md`](2026-11-17-rust-rewrite-design.md) (§10), implemented on
-branch `rust-rewrite` (plan: [`plans/2026-11-18-rust-3-stage2-agent.md`](plans/2026-11-18-rust-3-stage2-agent.md)).
+Status: stage 2 of [`2026-11-17-rust-rewrite-design.md`](2026-11-17-rust-rewrite-design.md) (§10), implemented, on `main`
+since 3.0.1 (plan: [`plans/2026-11-18-rust-3-stage2-agent.md`](plans/2026-11-18-rust-3-stage2-agent.md)).
 It talks to the stage 1 server described in [`server.md`](server.md). No compatibility with the 2.x Go agent.
 
 ## Crates

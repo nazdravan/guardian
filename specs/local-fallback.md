@@ -1,7 +1,7 @@
 # Guardian 3.0 Local fallback mode (Rust)
 
-Status: stage 3b of [`2026-11-17-rust-rewrite-design.md`](2026-11-17-rust-rewrite-design.md) (§11), implemented on
-branch `rust-rewrite` (plan: [`plans/2026-11-18-rust-3-stage3b-local-fallback.md`](plans/2026-11-18-rust-3-stage3b-local-fallback.md)).
+Status: stage 3b of [`2026-11-17-rust-rewrite-design.md`](2026-11-17-rust-rewrite-design.md) (§11), implemented, on `main`
+since 3.0.1 (plan: [`plans/2026-11-18-rust-3-stage3b-local-fallback.md`](plans/2026-11-18-rust-3-stage3b-local-fallback.md)).
 When the internet (or the server) is down, a teacher switches a room's profile from the console directly over the
 school network. Server: [`server.md`](server.md); agent: [`agent.md`](agent.md); console:
 [`console.md`](console.md).

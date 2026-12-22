@@ -1,7 +1,7 @@
 # Guardian 3.0 Console (Rust, egui)
 
 Status: stage 3a of [`2026-11-17-rust-rewrite-design.md`](2026-11-17-rust-rewrite-design.md) (§9.6, §14 point 3),
-implemented on branch `rust-rewrite` (plan: [`plans/2026-11-18-rust-3-stage3a-console.md`](plans/2026-11-18-rust-3-stage3a-console.md)).
+implemented, on `main` since 3.0.1 (plan: [`plans/2026-11-18-rust-3-stage3a-console.md`](plans/2026-11-18-rust-3-stage3a-console.md)).
 It replaces `tools/server-gui` (Go). It talks to the server of [`server.md`](server.md); agents are
 described in [`agent.md`](agent.md). The UI is in English.
 
