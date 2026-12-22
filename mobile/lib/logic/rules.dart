@@ -4,6 +4,7 @@
 
 import '../gen/guardian/v1/api.pb.dart';
 import '../gen/guardian/v1/common.pb.dart';
+import '../l10n/l10n.dart';
 
 final _appName = RegExp(r'^[A-Za-z0-9 ._-]{3,64}$');
 
@@ -16,14 +17,12 @@ String? parseAppName(String raw) {
 }
 
 /// Why [raw] is not a valid program name, or `null` when it is.
-String? appNameError(String raw) {
+String? appNameError(AppLocalizations l, String raw) {
   final t = raw.trim();
-  if (t.isEmpty) return 'Type a program name, e.g. chrome.exe';
-  if (t.length < 3) return 'At least 3 characters';
-  if (t.length > 64) return 'At most 64 characters';
-  if (!_appName.hasMatch(t)) {
-    return 'Only letters, digits, space, ".", "_" and "-"';
-  }
+  if (t.isEmpty) return l.appNameEmpty;
+  if (t.length < 3) return l.atLeastChars(3);
+  if (t.length > 64) return l.atMostChars(64);
+  if (!_appName.hasMatch(t)) return l.appNameChars;
   return null;
 }
 
@@ -198,6 +197,31 @@ String groupPin(String pin) {
   return b.toString();
 }
 
+/// The repository whose newest release holds the online installers (the one
+/// agents update from: `guardian_core::update::REPO`).
+const releaseRepo = 'nazdravan/guardian';
+
+String _onlineUrl(String file) => 'https://github.com/$releaseRepo/releases/latest/download/$file';
+
+/// One line for a command prompt or PowerShell opened as administrator on a
+/// Windows student computer: downloads `install-agent.ps1` from the newest
+/// release, which fetches the agent, checks it and runs `guardian-setup.exe
+/// install`. Same text as the console's `connect_info::windows_online_command`.
+String windowsOnlineCommand(String agentUrl, String? pin, String code) {
+  final p = pin == null ? '' : " -CertSha256 '$pin'";
+  final url = _onlineUrl('install-agent.ps1');
+  return "powershell -NoProfile -Command \"[Net.ServicePointManager]::SecurityProtocol='Tls12'; "
+      "& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('$url'))) "
+      "-Server '$agentUrl' -Code '$code'$p\"";
+}
+
+/// One line for a Linux student computer: downloads `install-agent.sh` from the
+/// newest release, which fetches the agent, checks it and runs `install.sh`.
+String linuxOnlineCommand(String agentUrl, String? pin, String code) {
+  final p = pin == null ? '' : ' $pin';
+  return 'wget -qO- ${_onlineUrl('install-agent.sh')} | sudo sh -s -- $agentUrl $code$p';
+}
+
 /// The elevated-prompt command for a Windows student computer.
 String windowsEnrollCommand(String agentUrl, String? pin, String code) {
   final p = pin == null ? '' : ' --cert-sha256 $pin';
@@ -209,15 +233,13 @@ String linuxEnrollCommand(String agentUrl, String? pin, String code) =>
     pin == null ? 'sudo ./install.sh $agentUrl $code' : 'sudo ./install.sh $agentUrl $code $pin';
 
 /// Login rules of the server: `[a-z0-9._-]`, 3–32 characters.
-String? loginError(String raw) {
+String? loginError(AppLocalizations l, String raw) {
   final t = raw.trim();
-  if (!RegExp(r'^[a-z0-9._-]{3,32}$').hasMatch(t)) {
-    return '3–32 characters: lowercase letters, digits, ".", "_", "-"';
-  }
+  if (!RegExp(r'^[a-z0-9._-]{3,32}$').hasMatch(t)) return l.loginRules;
   return null;
 }
 
-String? passwordError(String raw) => raw.length < 8 ? 'At least 8 characters' : null;
+String? passwordError(AppLocalizations l, String raw) => raw.length < 8 ? l.atLeastChars(8) : null;
 
 // ---- Shutdown (Control.SendCommand with a ShutdownCmd) ----
 
@@ -226,19 +248,20 @@ String? passwordError(String raw) => raw.length < 8 ? 'At least 8 characters' : 
 const shutdownTtlSeconds = 30;
 
 /// One computer's answer to a shutdown, in words; [done] when it will not change.
-({String text, bool done, bool ok}) shutdownResult(ComputerResult r) => switch (r.status) {
-  ResultStatus.RESULT_OK => (text: 'Shutting down', done: true, ok: true),
-  ResultStatus.RESULT_DELIVERED => (text: 'Sent…', done: false, ok: false),
-  ResultStatus.RESULT_PENDING => (text: 'Offline, skipped', done: true, ok: false),
-  ResultStatus.RESULT_EXPIRED => (text: 'Offline, skipped', done: true, ok: false),
-  ResultStatus.RESULT_UNSUPPORTED => (text: 'Agent too old: update it', done: true, ok: false),
-  ResultStatus.RESULT_FAILED => (
-    text: r.detail.isEmpty ? 'Failed' : 'Failed: ${r.detail}',
-    done: true,
-    ok: false,
-  ),
-  _ => (text: 'Unknown', done: true, ok: false),
-};
+({String text, bool done, bool ok}) shutdownResult(AppLocalizations l, ComputerResult r) =>
+    switch (r.status) {
+      ResultStatus.RESULT_OK => (text: l.resultShuttingDown, done: true, ok: true),
+      ResultStatus.RESULT_DELIVERED => (text: l.resultSent, done: false, ok: false),
+      ResultStatus.RESULT_PENDING ||
+      ResultStatus.RESULT_EXPIRED => (text: l.resultOffline, done: true, ok: false),
+      ResultStatus.RESULT_UNSUPPORTED => (text: l.resultTooOld, done: true, ok: false),
+      ResultStatus.RESULT_FAILED => (text: _failed(l, r), done: true, ok: false),
+      _ => (text: l.resultUnknown, done: true, ok: false),
+    };
+
+/// "Failed" or "Failed: …" with the agent's words (those stay as the agent sent them).
+String _failed(AppLocalizations l, ComputerResult r) =>
+    r.detail.isEmpty ? l.resultFailed : l.resultFailedWith(r.detail);
 
 // ---- Collect works (Control.SendCommand with a CollectWorksCmd) ----
 
@@ -247,34 +270,34 @@ const collectTtlSeconds = 3600;
 
 /// One computer's answer to "Collect works", in words; [done] when it will not
 /// change; [files] uploaded, when known.
-({String text, bool done, bool ok, int files}) collectResult(ComputerResult r) =>
-    switch (r.status) {
-      ResultStatus.RESULT_OK => (
-        text: r.detail.isEmpty ? 'Uploaded' : _cap(r.detail),
-        done: true,
-        ok: true,
-        files: int.tryParse(r.detail.split(' ').first) ?? 0,
-      ),
-      ResultStatus.RESULT_DELIVERED => (text: 'Uploading…', done: false, ok: false, files: 0),
-      ResultStatus.RESULT_PENDING ||
-      ResultStatus.RESULT_EXPIRED => (text: 'Offline, skipped', done: true, ok: false, files: 0),
-      ResultStatus.RESULT_NO_USER => (text: 'Nobody signed in', done: true, ok: false, files: 0),
-      ResultStatus.RESULT_UNSUPPORTED => (
-        text: 'Agent too old: update it',
-        done: true,
-        ok: false,
-        files: 0,
-      ),
-      ResultStatus.RESULT_FAILED => (
-        text: r.detail.isEmpty ? 'Failed' : 'Failed: ${r.detail}',
-        done: true,
-        ok: false,
-        files: 0,
-      ),
-      _ => (text: 'Unknown', done: true, ok: false, files: 0),
-    };
+({String text, bool done, bool ok, int files}) collectResult(
+  AppLocalizations l,
+  ComputerResult r,
+) => switch (r.status) {
+  ResultStatus.RESULT_OK => (
+    text: _uploaded(l, r.detail),
+    done: true,
+    ok: true,
+    files: int.tryParse(r.detail.split(' ').first) ?? 0,
+  ),
+  ResultStatus.RESULT_DELIVERED => (text: l.resultUploading, done: false, ok: false, files: 0),
+  ResultStatus.RESULT_PENDING ||
+  ResultStatus.RESULT_EXPIRED => (text: l.resultOffline, done: true, ok: false, files: 0),
+  ResultStatus.RESULT_NO_USER => (text: l.resultNobody, done: true, ok: false, files: 0),
+  ResultStatus.RESULT_UNSUPPORTED => (text: l.resultTooOld, done: true, ok: false, files: 0),
+  ResultStatus.RESULT_FAILED => (text: _failed(l, r), done: true, ok: false, files: 0),
+  _ => (text: l.resultUnknown, done: true, ok: false, files: 0),
+};
 
-String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+/// The agent's summary ("nothing new to upload", "1 file uploaded", "7 files
+/// uploaded") in the language on screen; anything else as the agent wrote it.
+String _uploaded(AppLocalizations l, String detail) {
+  if (detail.isEmpty) return l.resultUploaded;
+  if (detail == 'nothing new to upload') return l.resultNothingNew;
+  final m = RegExp(r'^(\d+) files? uploaded$').firstMatch(detail);
+  if (m != null) return l.resultFilesUploaded(int.parse(m.group(1)!));
+  return detail[0].toUpperCase() + detail.substring(1);
+}
 
 // ---- Open a link (Control.SendCommand with a SiteOpenCmd) ----
 
@@ -285,9 +308,9 @@ const openLinkTtlSeconds = 60;
 /// What a teacher typed, made into a web address the server accepts (the same
 /// rules as `guardian_core::site`): trimmed, `https://` added when there is no
 /// scheme; [error] says why it cannot be opened.
-({String? url, String? error}) normalizeUrl(String input) {
+({String? url, String? error}) normalizeUrl(AppLocalizations l, String input) {
   final t = input.trim();
-  if (t.isEmpty) return (url: null, error: 'Type a link');
+  if (t.isEmpty) return (url: null, error: l.linkEmpty);
   final lower = t.toLowerCase();
   final String url;
   if (lower.startsWith('http://') || lower.startsWith('https://')) {
@@ -295,35 +318,32 @@ const openLinkTtlSeconds = 60;
   } else if (lower.contains('://') ||
       lower.startsWith('javascript:') ||
       lower.startsWith('file:')) {
-    return (url: null, error: 'The link must start with http:// or https://');
+    return (url: null, error: l.linkScheme);
   } else {
     url = 'https://$t';
   }
-  if (url.length > 2048) return (url: null, error: 'The link is too long');
+  if (url.length > 2048) return (url: null, error: l.linkTooLong);
   if (RegExp(r'[\s"<>\x00-\x1f\x7f]').hasMatch(url)) {
-    return (url: null, error: 'The link is not a valid web address');
+    return (url: null, error: l.linkInvalid);
   }
   final rest = url.substring(url.indexOf('://') + 3);
   var host = rest.split(RegExp(r'[/?#]')).first;
   host = host.split('@').last;
   if (host.isEmpty || host.startsWith(':')) {
-    return (url: null, error: 'The link is not a valid web address');
+    return (url: null, error: l.linkInvalid);
   }
   return (url: url, error: null);
 }
 
 /// One computer's answer to "Open link", in words; [done] when it will not change.
-({String text, bool done, bool ok}) openLinkResult(ComputerResult r) => switch (r.status) {
-  ResultStatus.RESULT_OK => (text: 'Opened', done: true, ok: true),
-  ResultStatus.RESULT_DELIVERED => (text: 'Opening…', done: false, ok: false),
-  ResultStatus.RESULT_PENDING ||
-  ResultStatus.RESULT_EXPIRED => (text: 'Offline, skipped', done: true, ok: false),
-  ResultStatus.RESULT_NO_USER => (text: 'Nobody signed in', done: true, ok: false),
-  ResultStatus.RESULT_UNSUPPORTED => (text: 'Agent too old: update it', done: true, ok: false),
-  ResultStatus.RESULT_FAILED => (
-    text: r.detail.isEmpty ? 'Failed' : 'Failed: ${r.detail}',
-    done: true,
-    ok: false,
-  ),
-  _ => (text: 'Unknown', done: true, ok: false),
-};
+({String text, bool done, bool ok}) openLinkResult(AppLocalizations l, ComputerResult r) =>
+    switch (r.status) {
+      ResultStatus.RESULT_OK => (text: l.resultOpened, done: true, ok: true),
+      ResultStatus.RESULT_DELIVERED => (text: l.resultOpening, done: false, ok: false),
+      ResultStatus.RESULT_PENDING ||
+      ResultStatus.RESULT_EXPIRED => (text: l.resultOffline, done: true, ok: false),
+      ResultStatus.RESULT_NO_USER => (text: l.resultNobody, done: true, ok: false),
+      ResultStatus.RESULT_UNSUPPORTED => (text: l.resultTooOld, done: true, ok: false),
+      ResultStatus.RESULT_FAILED => (text: _failed(l, r), done: true, ok: false),
+      _ => (text: l.resultUnknown, done: true, ok: false),
+    };

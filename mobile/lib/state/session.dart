@@ -38,6 +38,7 @@ class Session extends ChangeNotifier {
   static const _kUserId = 'user_id';
   static const _kRole = 'role';
   static const _kRooms = 'room_ids';
+  static const _kLanguage = 'language';
 
   Phase phase = Phase.starting;
   ServerAddress? address;
@@ -49,9 +50,14 @@ class Session extends ChangeNotifier {
   /// Shown once on the sign-in screen (why the session ended).
   String? notice;
 
+  /// The language chosen in More → Language (`en`, `ro`, …); `null` = the
+  /// phone's language.
+  String? language;
+
   bool get isAdmin => user?.role == Role.ROLE_ADMIN;
 
   Future<void> start() async {
+    language = await _prefs.getString(_kLanguage);
     final server = await _prefs.getString(_kServer);
     pin = await _prefs.getString(_kPin);
     lastLogin = await _prefs.getString(_kLogin) ?? '';
@@ -140,6 +146,17 @@ class Session extends ChangeNotifier {
     }
     api = _connect(a, newPin);
     _go(Phase.login);
+  }
+
+  /// Chooses the app's language; `null` = follow the phone.
+  Future<void> setLanguage(String? code) async {
+    language = code;
+    if (code == null) {
+      await _prefs.remove(_kLanguage);
+    } else {
+      await _prefs.setString(_kLanguage, code);
+    }
+    notifyListeners();
   }
 
   /// Back to choosing a server.

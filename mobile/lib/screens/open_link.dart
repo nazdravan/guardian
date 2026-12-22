@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../logic/rules.dart';
 import '../ui/common.dart';
 
@@ -57,7 +58,7 @@ class _AskDialogState extends State<_AskDialog> {
   }
 
   void _open() {
-    final r = normalizeUrl(_text.text);
+    final r = normalizeUrl(context.l, _text.text);
     if (r.url == null) {
       setState(() => _error = r.error);
       return;
@@ -67,15 +68,14 @@ class _AskDialogState extends State<_AskDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l;
     return AlertDialog(
-      title: Text('Open a link on ${widget.room.name}'),
+      title: Text(l.openLinkOn(widget.room.name)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'It opens in the default browser of every computer where someone is signed in.',
-          ),
+          Text(l.openLinkHelp),
           const SizedBox(height: 12),
           TextField(
             controller: _text,
@@ -88,7 +88,7 @@ class _AskDialogState extends State<_AskDialog> {
               if (_error != null) setState(() => _error = null);
             },
             decoration: InputDecoration(
-              labelText: 'Link',
+              labelText: l.link,
               hintText: 'https://…',
               errorText: _error,
               prefixIcon: const Icon(Icons.link_rounded),
@@ -97,8 +97,8 @@ class _AskDialogState extends State<_AskDialog> {
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _open, child: const Text('Open')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
+        FilledButton(onPressed: _open, child: Text(l.open)),
       ],
     );
   }
@@ -133,7 +133,7 @@ class _ResultDialogState extends State<_ResultDialog> {
     super.dispose();
   }
 
-  bool get _busy => _results.isEmpty || _results.any((r) => !openLinkResult(r).done);
+  bool get _busy => _results.isEmpty || _results.any((r) => !openLinkResult(context.l, r).done);
 
   Future<void> _poll() async {
     try {
@@ -161,12 +161,13 @@ class _ResultDialogState extends State<_ResultDialog> {
   Widget build(BuildContext context) {
     final fleet = context.fleet;
     final t = Theme.of(context);
-    final ok = _results.where((r) => openLinkResult(r).ok).length;
+    final l = context.l;
+    final ok = _results.where((r) => openLinkResult(context.l, r).ok).length;
     final rows = [
       ..._results,
     ]..sort((a, b) => fleet.computerName(a.computerId).compareTo(fleet.computerName(b.computerId)));
     return AlertDialog(
-      title: Text('Link on ${widget.room.name}'),
+      title: Text(l.linkOn(widget.room.name)),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
@@ -180,7 +181,7 @@ class _ResultDialogState extends State<_ResultDialog> {
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 8),
-            Text('Opened on $ok of ${_results.length}.', style: t.textTheme.titleSmall),
+            Text(l.openedOnOf(ok, _results.length), style: t.textTheme.titleSmall),
             if (_busy) ...[const SizedBox(height: 8), const LinearProgressIndicator()],
             if (_error != null) ...[
               const SizedBox(height: 8),
@@ -196,13 +197,13 @@ class _ResultDialogState extends State<_ResultDialog> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(
-                        openLinkResult(r).ok
+                        openLinkResult(context.l, r).ok
                             ? Icons.open_in_browser_rounded
                             : Icons.error_outline_rounded,
-                        color: openLinkResult(r).ok ? t.colorScheme.primary : null,
+                        color: openLinkResult(context.l, r).ok ? t.colorScheme.primary : null,
                       ),
                       title: Text(fleet.computerName(r.computerId)),
-                      subtitle: Text(openLinkResult(r).text),
+                      subtitle: Text(openLinkResult(context.l, r).text),
                     ),
                 ],
               ),
@@ -210,7 +211,7 @@ class _ResultDialogState extends State<_ResultDialog> {
           ],
         ),
       ),
-      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(l.close))],
     );
   }
 }

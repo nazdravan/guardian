@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../state/fleet.dart';
 import '../ui/common.dart';
 import 'collect.dart';
@@ -18,13 +19,14 @@ class RoomsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final fleet = context.fleet;
     final session = context.session;
+    final l = context.l;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Rooms'),
+        title: Text(l.navRooms),
         actions: [
           if (session.isAdmin)
             IconButton(
-              tooltip: 'Add computers',
+              tooltip: l.addComputers,
               icon: const Icon(Icons.add_link_rounded),
               onPressed: () =>
                   Navigator.push(context, MaterialPageRoute(builder: (_) => const EnrollScreen())),
@@ -35,7 +37,7 @@ class RoomsScreen extends StatelessWidget {
           ? FloatingActionButton.extended(
               onPressed: () => createRoom(context),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('New room'),
+              label: Text(l.newRoom),
             )
           : null,
       body: ListenableBuilder(
@@ -49,10 +51,8 @@ class RoomsScreen extends StatelessWidget {
           if (rooms.isEmpty && !unassigned) {
             return EmptyState(
               icon: Icons.meeting_room_outlined,
-              title: 'No rooms yet',
-              message: session.isAdmin
-                  ? 'Create a room, then add its computers with a room code.'
-                  : 'Ask an administrator to give you a room.',
+              title: l.noRoomsYet,
+              message: session.isAdmin ? l.noRoomsAdmin : l.noRoomsTeacher,
             );
           }
           return RefreshIndicator(
@@ -85,6 +85,7 @@ class RoomCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final fleet = context.fleet;
     final t = Theme.of(context);
+    final l = context.l;
     final room = fleet.rooms[roomId];
     final pcs = fleet.computersIn(roomId);
     final online = pcs.where((c) => c.online).length;
@@ -111,7 +112,7 @@ class RoomCard extends StatelessWidget {
                   if (room != null && room.powerOff)
                     Chip(
                       avatar: Icon(Icons.power_off_rounded, size: 16, color: t.colorScheme.error),
-                      label: const Text('Kept off'),
+                      label: Text(l.keptOff),
                       visualDensity: VisualDensity.compact,
                     ),
                   const Icon(Icons.chevron_right_rounded),
@@ -123,7 +124,7 @@ class RoomCard extends StatelessWidget {
                   StatusDot(online: online > 0),
                   const SizedBox(width: 8),
                   Text(
-                    pcs.isEmpty ? 'No computers' : '$online of ${pcs.length} online',
+                    pcs.isEmpty ? l.noComputers : l.onlineOf(online, pcs.length),
                     style: t.textTheme.bodyMedium,
                   ),
                 ],
@@ -151,16 +152,13 @@ class RoomCard extends StatelessWidget {
                     TextButton.icon(
                       onPressed: () => switchRoomProfile(context, room),
                       icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                      label: const Text('Switch'),
+                      label: Text(l.switchProfile),
                     ),
                   ],
                 ),
               ] else ...[
                 const SizedBox(height: 4),
-                Text(
-                  'They follow the school default profile or their own exception.',
-                  style: t.textTheme.bodySmall,
-                ),
+                Text(l.unassignedHelp, style: t.textTheme.bodySmall),
               ],
             ],
           ),
@@ -174,12 +172,13 @@ class RoomCard extends StatelessWidget {
 Future<void> switchRoomProfile(BuildContext context, Room room) async {
   final fleet = context.fleet;
   final session = context.session;
+  final l = context.l;
   final picked = await showModalBottomSheet<Profile>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (ctx) => _ProfilePicker(
-      title: 'Profile for ${room.name}',
+      title: l.profileFor(room.name),
       current: room.activeProfileId,
       profiles: fleet.profileList,
     ),
@@ -191,9 +190,9 @@ Future<void> switchRoomProfile(BuildContext context, Room room) async {
     final n = fleet.computersIn(room.id).length;
     final ok = await confirm(
       context,
-      title: 'Let them run anything?',
-      message: 'All $n computers in ${room.name} will run any program. Continue?',
-      yes: 'Switch to ${picked.name}',
+      title: l.freeTitle,
+      message: l.freeMessage(n, room.name),
+      yes: l.switchTo(picked.name),
     );
     if (!ok || !context.mounted) return;
   }
@@ -218,6 +217,7 @@ class _ProfilePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final l = context.l;
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
@@ -242,8 +242,8 @@ class _ProfilePicker extends StatelessWidget {
                       title: Text(p.name),
                       subtitle: Text(
                         p.mode == Mode.MODE_FREE
-                            ? modeLabel(p.mode)
-                            : '${modeLabel(p.mode)} · ${programs(p.apps.length)}',
+                            ? modeLabel(l, p.mode)
+                            : '${modeLabel(l, p.mode)} · ${programs(l, p.apps.length)}',
                       ),
                       trailing: p.id == current
                           ? Icon(Icons.check_circle_rounded, color: t.colorScheme.primary)
@@ -262,12 +262,13 @@ class _ProfilePicker extends StatelessWidget {
 }
 
 Future<void> createRoom(BuildContext context) async {
+  final l = context.l;
   final name = await promptText(
     context,
-    title: 'New room',
-    label: 'Name',
-    ok: 'Create',
-    validate: _roomNameError,
+    title: l.newRoom,
+    label: l.name,
+    ok: l.create,
+    validate: (v) => _roomNameError(l, v),
   );
   if (name == null || !context.mounted) return;
   final fleet = context.fleet;
@@ -276,13 +277,13 @@ Future<void> createRoom(BuildContext context) async {
       (a) => a.admin.createRoom(CreateRoomRequest(name: name), options: GuardianApi.unary),
     );
     fleet.putRoom(r);
-  }, done: 'Room $name created');
+  }, done: l.roomCreated(name));
 }
 
-String? _roomNameError(String v) {
+String? _roomNameError(AppLocalizations l, String v) {
   final n = v.trim().length;
-  if (n == 0) return 'Type a name';
-  if (n > 64) return 'At most 64 characters';
+  if (n == 0) return l.typeName;
+  if (n > 64) return l.atMostChars(64);
   return null;
 }
 
@@ -293,12 +294,13 @@ class RoomScreen extends StatelessWidget {
   final Int64 roomId;
 
   Future<void> _rename(BuildContext context, Room room) async {
+    final l = context.l;
     final name = await promptText(
       context,
-      title: 'Rename room',
-      label: 'Name',
+      title: l.renameRoom,
+      label: l.name,
       initial: room.name,
-      validate: _roomNameError,
+      validate: (v) => _roomNameError(l, v),
     );
     if (name == null || name == room.name || !context.mounted) return;
     final fleet = context.fleet;
@@ -310,17 +312,16 @@ class RoomScreen extends StatelessWidget {
         ),
       );
       fleet.putRoom(r);
-    }, done: 'Renamed');
+    }, done: l.renamed);
   }
 
   Future<void> _delete(BuildContext context, Room room) async {
+    final l = context.l;
     final ok = await confirm(
       context,
-      title: 'Delete ${room.name}?',
-      message:
-          'Its computers keep running, without a room: they follow the school '
-          'default profile until you put them in another room.',
-      yes: 'Delete',
+      title: l.deleteNamed(room.name),
+      message: l.deleteRoomMessage,
+      yes: l.delete,
       danger: true,
     );
     if (!ok || !context.mounted) return;
@@ -329,7 +330,7 @@ class RoomScreen extends StatelessWidget {
       await context.session.call(
         (a) => a.admin.deleteRoom(IdRequest(id: room.id), options: GuardianApi.unary),
       );
-    }, done: '${room.name} deleted');
+    }, done: l.deletedNamed(room.name));
     if (done) nav.pop();
   }
 
@@ -345,6 +346,7 @@ class RoomScreen extends StatelessWidget {
         final pcs = fleet.computersIn(roomId);
         final online = pcs.where((c) => c.online).length;
         final t = Theme.of(context);
+        final l = context.l;
         return Scaffold(
           appBar: AppBar(
             title: Text(fleet.roomName(roomId)),
@@ -353,18 +355,15 @@ class RoomScreen extends StatelessWidget {
                 PopupMenuButton<String>(
                   onSelected: (v) =>
                       v == 'rename' ? _rename(context, room) : _delete(context, room),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'rename', child: Text('Rename')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete room')),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'rename', child: Text(l.rename)),
+                    PopupMenuItem(value: 'delete', child: Text(l.deleteRoom)),
                   ],
                 ),
             ],
           ),
           body: gone
-              ? const EmptyState(
-                  icon: Icons.meeting_room_outlined,
-                  title: 'This room no longer exists',
-                )
+              ? EmptyState(icon: Icons.meeting_room_outlined, title: l.roomGone)
               : ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
@@ -372,12 +371,10 @@ class RoomScreen extends StatelessWidget {
                       Banner2(
                         icon: Icons.power_off_rounded,
                         color: t.colorScheme.error,
-                        text:
-                            'Kept off: a computer started here shuts down as soon as it '
-                            'reaches the server.',
+                        text: l.keptOffBanner,
                         action: TextButton(
                           onPressed: () => letRoomStart(context, room),
-                          child: const Text('Let them start'),
+                          child: Text(l.letThemStart),
                         ),
                       ),
                     Padding(
@@ -389,7 +386,7 @@ class RoomScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               if (room != null) ...[
-                                Text('Active profile', style: t.textTheme.labelLarge),
+                                Text(l.activeProfile, style: t.textTheme.labelLarge),
                                 const SizedBox(height: 8),
                                 Row(
                                   children: [
@@ -404,7 +401,7 @@ class RoomScreen extends StatelessWidget {
                                     FilledButton.tonalIcon(
                                       onPressed: () => switchRoomProfile(context, room),
                                       icon: const Icon(Icons.swap_horiz_rounded),
-                                      label: const Text('Switch'),
+                                      label: Text(l.switchProfile),
                                     ),
                                   ],
                                 ),
@@ -415,9 +412,7 @@ class RoomScreen extends StatelessWidget {
                                   StatusDot(online: online > 0),
                                   const SizedBox(width: 8),
                                   Text(
-                                    pcs.isEmpty
-                                        ? 'No computers'
-                                        : '$online of ${pcs.length} online',
+                                    pcs.isEmpty ? l.noComputers : l.onlineOf(online, pcs.length),
                                   ),
                                 ],
                               ),
@@ -438,7 +433,7 @@ class RoomScreen extends StatelessWidget {
                                       ),
                                     ),
                                     icon: const Icon(Icons.block_rounded),
-                                    label: const Text('Stopped programs'),
+                                    label: Text(l.stoppedPrograms),
                                   ),
                                   if (admin && room != null)
                                     OutlinedButton.icon(
@@ -449,19 +444,19 @@ class RoomScreen extends StatelessWidget {
                                         ),
                                       ),
                                       icon: const Icon(Icons.add_link_rounded),
-                                      label: const Text('Add computers'),
+                                      label: Text(l.addComputers),
                                     ),
                                   if (room != null && pcs.isNotEmpty)
                                     OutlinedButton.icon(
                                       onPressed: () => openLink(context, room),
                                       icon: const Icon(Icons.open_in_browser_rounded),
-                                      label: const Text('Open link'),
+                                      label: Text(l.openLink),
                                     ),
                                   if (room != null && pcs.isNotEmpty)
                                     OutlinedButton.icon(
                                       onPressed: () => collectWorks(context, room),
                                       icon: const Icon(Icons.cloud_upload_rounded),
-                                      label: const Text('Collect works'),
+                                      label: Text(l.collectWorks),
                                     ),
                                   if (room != null && pcs.isNotEmpty)
                                     OutlinedButton.icon(
@@ -470,7 +465,7 @@ class RoomScreen extends StatelessWidget {
                                       ),
                                       onPressed: () => shutdownRoom(context, room),
                                       icon: const Icon(Icons.power_settings_new_rounded),
-                                      label: const Text('Shut down all'),
+                                      label: Text(l.shutDownAll),
                                     ),
                                 ],
                               ),
@@ -480,13 +475,13 @@ class RoomScreen extends StatelessWidget {
                       ),
                     ),
                     if (pcs.isEmpty)
-                      const EmptyState(
+                      EmptyState(
                         icon: Icons.computer_outlined,
-                        title: 'No computers here yet',
-                        message: 'Computers join with a room code from "Add computers".',
+                        title: l.noComputersHere,
+                        message: l.noComputersHereHelp,
                       )
                     else ...[
-                      const SectionTitle('Computers'),
+                      SectionTitle(l.navComputers),
                       for (final c in pcs) ComputerTile(computer: c),
                     ],
                   ],
@@ -509,10 +504,12 @@ class ComputerTile extends StatelessWidget {
     final fleet = context.fleet;
     final c = computer;
     final now = DateTime.now();
+    final l = context.l;
+    final profile = fleet.profileName(c.effectiveProfileId);
     final parts = <String>[
-      computerStatus(c, now),
+      computerStatus(l, c, now),
       if (showRoom) fleet.roomName(c.roomId),
-      fleet.profileName(c.effectiveProfileId) + (c.exceptionProfileId != 0 ? ' (exception)' : ''),
+      c.exceptionProfileId != 0 ? l.profileException(profile) : profile,
     ];
     return ListTile(
       leading: Stack(

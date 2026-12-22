@@ -1,0 +1,1079 @@
+{
+  "@@locale": "en",
+  "appTitle": "Guardian",
+  "periodHour": "Last hour",
+  "periodToday": "Today",
+  "periodWeek": "Last 7 days",
+  "periodAll": "Everything kept",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "agoNever": "never",
+  "agoJustNow": "just now",
+  "agoMinutes": "{n} min ago",
+  "@agoMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agoHours": "{n} h ago",
+  "@agoHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "agoDays": "{n, plural, =1{1 day ago} other{{n} days ago}}",
+  "@agoDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{n} min",
+  "@durationMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "durationHours": "{n} h",
+  "@durationHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "durationDays": "{n, plural, =1{1 day} other{{n} days}}",
+  "@durationDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "appNameEmpty": "Type a program name, e.g. chrome.exe",
+  "atLeastChars": "At least {n} characters",
+  "@atLeastChars": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "atMostChars": "At most {n} characters",
+  "@atMostChars": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "appNameChars": "Only letters, digits, space, \".\", \"_\" and \"-\"",
+  "loginRules": "3–32 characters: lowercase letters, digits, \".\", \"_\", \"-\"",
+  "resultShuttingDown": "Shutting down",
+  "resultSent": "Sent…",
+  "resultOffline": "Offline, skipped",
+  "resultTooOld": "Agent too old: update it",
+  "resultFailed": "Failed",
+  "resultFailedWith": "Failed: {detail}",
+  "@resultFailedWith": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "resultUnknown": "Unknown",
+  "resultUploaded": "Uploaded",
+  "resultUploading": "Uploading…",
+  "resultNobody": "Nobody signed in",
+  "resultNothingNew": "Nothing new to upload",
+  "resultFilesUploaded": "{n, plural, =1{1 file uploaded} other{{n} files uploaded}}",
+  "@resultFilesUploaded": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "resultOpened": "Opened",
+  "resultOpening": "Opening…",
+  "linkEmpty": "Type a link",
+  "linkScheme": "The link must start with http:// or https://",
+  "linkTooLong": "The link is too long",
+  "linkInvalid": "The link is not a valid web address",
+  "errPinMismatch": "The server's certificate does not match the saved fingerprint. If the server was reinstalled, connect again to trust its new certificate.",
+  "errSessionEnded": "Your session has ended. Sign in again.",
+  "errNotAllowed": "You are not allowed to do that.",
+  "errRefused": "The server refused the request.",
+  "errTooMany": "Too many attempts. Wait a minute and try again.",
+  "errTimeout": "The server took too long to answer.",
+  "errCertUntrusted": "The server's certificate is not trusted.",
+  "errUnreachable": "Cannot reach the server. Check the address and that the phone is on the school network.",
+  "errCode": "Error {code}",
+  "@errCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "errNotGuardian": "The address answered, but not with Guardian's secure connection.",
+  "errClosed": "The server closed the connection.",
+  "none": "None",
+  "notInRoom": "Not in a room",
+  "profileNumber": "Profile #{id}",
+  "@profileNumber": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "roomNumber": "Room #{id}",
+  "@roomNumber": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "computerNumber": "Computer #{id}",
+  "@computerNumber": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "programCount": "{n, plural, =1{1 program} other{{n} programs}}",
+  "@programCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "modeFree": "Free",
+  "modeBlacklist": "Blocks listed programs",
+  "modeWhitelist": "Allows only listed programs",
+  "modeBlacklistShort": "Blocked list",
+  "modeWhitelistShort": "Allowed list",
+  "online": "Online",
+  "neverConnected": "Never connected",
+  "offlineSince": "Offline · {ago}",
+  "@offlineSince": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "reconnecting": "Reconnecting… (attempt {n}). Showing the last state.",
+  "@reconnecting": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "connecting": "Connecting… (attempt {n})",
+  "@connecting": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "retry": "Retry",
+  "no": "No",
+  "save": "Save",
+  "cancel": "Cancel",
+  "copy": "Copy",
+  "copied": "Copied",
+  "navRooms": "Rooms",
+  "navStopped": "Stopped",
+  "stoppedPrograms": "Stopped programs",
+  "navComputers": "Computers",
+  "navMore": "More",
+  "connectTagline": "Programs on the class computers, from your phone",
+  "connectHttpsOnly": "Guardian always uses https://",
+  "connectAddressHint": "Type the server address, e.g. 192.168.1.10 or https://server:8443",
+  "connectPinFormat": "The fingerprint is 64 hex digits (SHA-256).",
+  "connectOtherCert": "The server answered with another certificate:\n{pin}",
+  "@connectOtherCert": {
+    "placeholders": {
+      "pin": {
+        "type": "String"
+      }
+    }
+  },
+  "trustTitle": "Trust this server?",
+  "trustOwnCert": "{url} uses its own certificate. Its fingerprint is:",
+  "@trustOwnCert": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "trustCompare": "Compare it with \"Certificate SHA-256\" in the Guardian console (Settings, or Connection info…). The phone remembers it and refuses any other certificate later.",
+  "trust": "Trust",
+  "connectTitle": "Connect to the school server",
+  "serverAddress": "Server address",
+  "serverAddressExample": "192.168.1.10 or https://server:8443",
+  "serverPortDefault": "Port 8443 when none is given",
+  "havePin": "I have the certificate fingerprint",
+  "pinOptional": "Certificate SHA-256 (optional)",
+  "pinOptionalHelp": "Leave empty to see it and confirm it on connect",
+  "continueButton": "Continue",
+  "typeLogin": "Type your login.",
+  "typePassword": "Type your password.",
+  "typeBootstrapCode": "Type the code from the server log.",
+  "passwordsDiffer": "The passwords are not the same.",
+  "bootstrapCodeWrong": "The code is wrong or was already used.",
+  "wrongLogin": "Wrong login or password.",
+  "certTrustedByPhone": "Certificate trusted by the phone",
+  "fingerprintShort": "Fingerprint {start}…",
+  "@fingerprintShort": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      }
+    }
+  },
+  "change": "Change",
+  "createAdmin": "Create the administrator",
+  "signIn": "Sign in",
+  "createAdminHelp": "Only on a brand-new server: the one-time code is in its log.",
+  "bootstrapCode": "Bootstrap code",
+  "login": "Login",
+  "password": "Password",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "passwordAgain": "Password again",
+  "createAndSignIn": "Create and sign in",
+  "haveAccount": "I already have an account",
+  "newServer": "New server? Create the administrator",
+  "languageTitle": "Language",
+  "languagePhone": "Phone language",
+  "addComputers": "Add computers",
+  "enrollIntro": "Make a code, then run the command on each student computer: it downloads the agent from GitHub and installs it.",
+  "room": "Room",
+  "noRoom": "No room",
+  "wholeRoom": "Whole room",
+  "oneComputer": "One computer",
+  "codeForRoom": "Up to {n} computers, valid {duration}.",
+  "@codeForRoom": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "codeForOne": "One computer, valid {duration}.",
+  "@codeForOne": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "createCode": "Create code",
+  "createAnotherCode": "Create another code",
+  "code": "Code",
+  "codeSummary": "{room} · {uses, plural, =1{one computer} other{up to {uses} computers}} · until {until}",
+  "@codeSummary": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      },
+      "uses": {
+        "type": "int"
+      },
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "windowsFolder": "Windows (folder agent-windows)",
+  "linuxFolder": "Linux (folder agent-linux)",
+  "certSha256": "Certificate SHA-256",
+  "newRoom": "New room",
+  "noRoomsYet": "No rooms yet",
+  "noRoomsAdmin": "Create a room, then add its computers with a room code.",
+  "noRoomsTeacher": "Ask an administrator to give you a room.",
+  "keptOff": "Kept off",
+  "noComputers": "No computers",
+  "onlineOf": "{online} of {total} online",
+  "@onlineOf": {
+    "placeholders": {
+      "online": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "switchProfile": "Switch",
+  "unassignedHelp": "They follow the school default profile or their own exception.",
+  "profileFor": "Profile for {room}",
+  "@profileFor": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "freeTitle": "Let them run anything?",
+  "freeMessage": "{n, plural, =1{The computer in {room} will run any program. Continue?} other{All {n} computers in {room} will run any program. Continue?}}",
+  "@freeMessage": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "switchTo": "Switch to {profile}",
+  "@switchTo": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "name": "Name",
+  "create": "Create",
+  "roomCreated": "Room {name} created",
+  "@roomCreated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "typeName": "Type a name",
+  "renameRoom": "Rename room",
+  "renamed": "Renamed",
+  "deleteNamed": "Delete {name}?",
+  "@deleteNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteRoomMessage": "Its computers keep running, without a room: they follow the school default profile until you put them in another room.",
+  "delete": "Delete",
+  "deletedNamed": "{name} deleted",
+  "@deletedNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rename": "Rename",
+  "deleteRoom": "Delete room",
+  "roomGone": "This room no longer exists",
+  "keptOffBanner": "Kept off: a computer started here shuts down as soon as it reaches the server.",
+  "letThemStart": "Let them start",
+  "activeProfile": "Active profile",
+  "openLink": "Open link",
+  "collectWorks": "Collect works",
+  "shutDownAll": "Shut down all",
+  "noComputersHere": "No computers here yet",
+  "noComputersHereHelp": "Computers join with a room code from \"Add computers\".",
+  "profileException": "{profile} (exception)",
+  "@profileException": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "allRooms": "All rooms",
+  "computer": "Computer",
+  "allComputers": "All computers",
+  "period": "Period",
+  "unknownUser": "unknown user",
+  "closedTimes": "{n, plural, =1{closed once} other{closed {n} times}}",
+  "@closedTimes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "inWhitelistOf": "In the whitelist of {computer}",
+  "@inWhitelistOf": {
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "allowOn": "Allow on {computer}",
+  "@allowOn": {
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "allowOnHelp": "Adds it to this computer's local whitelist. Helps only while it runs a profile that allows listed programs.",
+  "inProfile": "In profile {profile}",
+  "@inProfile": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "allowInProfile": "Allow in profile {profile}",
+  "@allowInProfile": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "stoppedByBlacklist": "It was stopped because it is on the blocked list. Remove it from the profile to allow it.",
+  "profileRunsAnything": "This profile runs anything.",
+  "onlyComputer": "Only {computer}",
+  "@onlyComputer": {
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "profileUse": "Every computer using {profile} gets it.",
+  "@profileUse": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "profileUseNow": "Every computer using {profile} gets it (now: {rooms}).",
+  "@profileUseNow": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      },
+      "rooms": {
+        "type": "String"
+      }
+    }
+  },
+  "badWhitelistName": "\"{program}\" is not a name a whitelist can hold.",
+  "@badWhitelistName": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "whitelistNotReported": "{computer} has not reported its whitelist yet (agent too old or never connected), so it cannot be changed safely.",
+  "@whitelistNotReported": {
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyInWhitelist": "{program} is already in the whitelist of {computer}",
+  "@alreadyInWhitelist": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      },
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "allowedOn": "{program} allowed on {computer}",
+  "@allowedOn": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      },
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "allowedOnLater": "{program} allowed on {computer}; it applies when the computer connects",
+  "@allowedOnLater": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      },
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "profileGone": "The profile no longer exists.",
+  "badProfileName": "\"{program}\" is not a name a profile can hold.",
+  "@badProfileName": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      }
+    }
+  },
+  "profileNotWhitelist": "{profile} no longer allows only listed programs.",
+  "@profileNotWhitelist": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyInProfile": "{program} is already in {profile}",
+  "@alreadyInProfile": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      },
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "allowedIn": "{program} allowed in {profile}",
+  "@allowedIn": {
+    "placeholders": {
+      "program": {
+        "type": "String"
+      },
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "stoppedOn": "Stopped on {computer}",
+  "@stoppedOn": {
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "stoppedIn": "Stopped · {room}",
+  "@stoppedIn": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "refresh": "Refresh",
+  "loadFailed": "Could not load the list",
+  "tryAgain": "Try again",
+  "nothingStopped": "Nothing was stopped",
+  "nothingStoppedIn": "{period}: no program was closed here.",
+  "@nothingStoppedIn": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "newestRowsOnly": "Only the newest {n} rows are shown.",
+  "@newestRowsOnly": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "allowedMark": "allowed",
+  "startsClosedHelp": "Starts closed (closes less than 3 s apart count once)",
+  "searchComputers": "Search by name or address",
+  "clear": "Clear",
+  "onlineCount": "Online ({online}/{total})",
+  "@onlineCount": {
+    "placeholders": {
+      "online": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "noComputersYet": "No computers yet",
+  "noComputersYetHelp": "Install the agent on a student computer with a code from \"Add computers\".",
+  "noComputerMatches": "No computer matches",
+  "renameComputer": "Rename computer",
+  "roomOf": "Room of {computer}",
+  "@roomOf": {
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "movedTo": "Moved to {room}",
+  "@movedTo": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "exceptionProfile": "Exception profile",
+  "exceptionHelp": "This computer follows it whatever its room runs.",
+  "noException": "No exception (follow the room)",
+  "exceptionRemoved": "Exception removed",
+  "exceptionSet": "Exception: {profile}",
+  "@exceptionSet": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "revokeTitle": "Revoke {computer}?",
+  "@revokeTitle": {
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "revokeMessage": "The server forgets this computer and refuses its key. To bring it back, enroll it again with a new code.",
+  "revoke": "Revoke",
+  "revoked": "{computer} revoked",
+  "@revoked": {
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "computerGone": "This computer is no longer here",
+  "revokeMenu": "Revoke…",
+  "localWhitelist": "Local whitelist",
+  "policy": "Policy",
+  "noExceptionShort": "None — follows the room",
+  "runsNow": "Runs now",
+  "details": "Details",
+  "hostname": "Name on the computer",
+  "system": "System",
+  "agentVersion": "Agent version",
+  "addresses": "Addresses",
+  "lastSeen": "Last seen",
+  "now": "Now",
+  "id": "Id",
+  "schoolDefault": "school default",
+  "exceptionCount": "{n, plural, =1{1 exception} other{{n} exceptions}}",
+  "@exceptionCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "profiles": "Profiles",
+  "newProfile": "New profile",
+  "notUsed": "Not used",
+  "usedBy": "Used by {uses}",
+  "@usedBy": {
+    "placeholders": {
+      "uses": {
+        "type": "String"
+      }
+    }
+  },
+  "profileCreated": "Profile {name} created",
+  "@profileCreated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileSaved": "Saved; computers using it get it now",
+  "deleteProfileMessage": "A profile used by a room, a computer or as the school default cannot be deleted.",
+  "discardTitle": "Discard changes?",
+  "discardProfile": "The profile was not saved.",
+  "discard": "Discard",
+  "whatItDoes": "What it does",
+  "modeBlacklistHelp": "Everything runs except the programs below.",
+  "modeWhitelistHelp": "Only the programs below (and the system) run.",
+  "modeFreeHelp": "Nothing is stopped.",
+  "programsTitle": "Programs",
+  "emptyWhitelist": "Empty: only system programs will run.",
+  "emptyBlacklist": "Empty: nothing is blocked yet.",
+  "keptWhileFree": "{n, plural, =1{The listed program is kept but not used while the profile is free.} other{The {n} listed programs are kept but not used while the profile is free.}}",
+  "@keptWhileFree": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "addPrograms": "Add programs",
+  "addProgramsHelp": "Executable names; several separated by commas",
+  "add": "Add",
+  "searchList": "Search the list",
+  "noProgramsYet": "No programs yet.",
+  "removeNamed": "Remove {name}",
+  "@removeNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "users": "Users",
+  "newUser": "New user",
+  "usersLoadFailed": "Could not load the users",
+  "you": "{login} (you)",
+  "@you": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "administrator": "Administrator",
+  "teacher": "Teacher",
+  "admin": "Admin",
+  "disabledMark": "disabled",
+  "noRoomsMark": "no rooms",
+  "userCreated": "User {login} created",
+  "@userCreated": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "disableTitle": "Disable {login}?",
+  "@disableTitle": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "disableMessage": "They are signed out everywhere and cannot sign in until enabled again.",
+  "disable": "Disable",
+  "disabled": "Disabled",
+  "enabled": "Enabled",
+  "newPasswordFor": "New password for {login}",
+  "@newPasswordFor": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
+  "newPassword": "New password",
+  "setPassword": "Set password",
+  "passwordChanged": "Password changed",
+  "role": "Role",
+  "roleChanged": "Role changed",
+  "adminHelp": "Administrators see and change everything.",
+  "teacherHelp": "Teachers see only their rooms and can switch their profile.",
+  "noRoomsYetDot": "No rooms yet.",
+  "account": "Account",
+  "canSignIn": "Can sign in",
+  "active": "Active",
+  "resetPassword": "Reset password",
+  "resetPasswordSelf": "Use \"Change password\" under More for your own",
+  "resetPasswordHelp": "Signs them out everywhere",
+  "replaceUnseenTitle": "Replace an unseen list?",
+  "replaceUnseenMessage": "This computer has not reported its whitelist yet. Saving replaces whatever its whitelist.txt holds now.",
+  "replace": "Replace",
+  "saved": "Saved",
+  "discardWhitelist": "The whitelist was not saved.",
+  "whitelistOf": "Whitelist · {computer}",
+  "@whitelistOf": {
+    "placeholders": {
+      "computer": {
+        "type": "String"
+      }
+    }
+  },
+  "undoChanges": "Undo changes",
+  "whitelistLoadFailed": "Could not load the whitelist",
+  "whitelistIntro": "Programs allowed on this computer on top of its profile's list, while it runs a profile that allows only listed programs. A program on a blocked list is still stopped.",
+  "whitelistEmpty": "The whitelist is empty.",
+  "whitelistReported": "{n, plural, =1{The computer reported 1 program {ago}.} other{The computer reported {n} programs {ago}.}}",
+  "@whitelistReported": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "whitelistNotReportedYet": "The computer has not reported its whitelist yet.",
+  "whitelistWaiting": "Waiting for the computer to apply the change…",
+  "whitelistAgentOldLater": "Its agent is too old to change the whitelist; it applies after an update.",
+  "whitelistOffline": "The computer is offline; it applies the change when it connects.",
+  "whitelistAgentOld": "Its agent is too old to change the whitelist from here.",
+  "whitelistError": "The computer could not apply the last change: {error}",
+  "@whitelistError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "passwordChangedOthers": "Password changed; your other sessions were signed out",
+  "signOutTitle": "Sign out?",
+  "signOutMessage": "You will need your password to sign in again.",
+  "signOut": "Sign out",
+  "changeServerTitle": "Change server?",
+  "changeServerMessage": "You are signed out of this server.",
+  "changeServer": "Change server",
+  "administration": "Administration",
+  "profilesHelp": "What each profile blocks or allows",
+  "usersHelp": "Teachers, administrators and their rooms",
+  "addComputersHelp": "Enrollment codes and install commands",
+  "consoles": "Consoles",
+  "consolesHelp": "Consoles allowed to work without the server",
+  "serverSettings": "Server settings",
+  "serverSettingsHelp": "School default profile, history kept, agent updates",
+  "changePassword": "Change password",
+  "app": "App",
+  "connection": "Connection",
+  "aboutApp": "Guardian for Android",
+  "version": "Version {version}",
+  "@version": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "newPasswordsDiffer": "The new passwords are not the same.",
+  "typeCurrentPassword": "Type your current password.",
+  "currentPasswordWrong": "The current password is wrong.",
+  "currentPassword": "Current password",
+  "newPasswordAgain": "New password again",
+  "daysRange": "1–3650 days",
+  "updatesStopped": "Agents are no longer asked to update",
+  "updatingTo": "Agents are updating to {version}",
+  "@updatingTo": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "agentUpdates": "Agent updates",
+  "agentsVersions": "Agents: {versions}",
+  "@agentsVersions": {
+    "placeholders": {
+      "versions": {
+        "type": "String"
+      }
+    }
+  },
+  "versionOn": "{version} on {n}",
+  "@versionOn": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "newestReleaseNone": "Newest release on GitHub: none with signed agent files yet",
+  "newestRelease": "Newest release on GitHub: {version}",
+  "@newestRelease": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "agentsAskedToRun": "Agents are asked to run {version}: online ones update now, the others when they connect.",
+  "@agentsAskedToRun": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateAllTo": "Update all agents to {version}",
+  "@updateAllTo": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "checkNow": "Check now",
+  "stopUpdating": "Stop updating",
+  "settingsLoadFailed": "Could not load the settings",
+  "schoolDefaultProfile": "School default profile",
+  "schoolDefaultHelp": "For computers without a room and rooms without a profile.",
+  "keepHistory": "Keep history (days)",
+  "keepHistoryHelp": "Stopped programs, commands and the audit log older than this are deleted",
+  "revokeConsoleMessage": "This console can no longer switch rooms while the server is down.",
+  "consolesIntro": "An enrolled Guardian console can still switch room profiles over the school network while the server is down (local fallback mode). Enroll one from the console's \"Local fallback…\" window with a console code.",
+  "createConsoleCode": "Create console code",
+  "consoleCodeUntil": "Console code · until {until}",
+  "@consoleCodeUntil": {
+    "placeholders": {
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "enrolled": "Enrolled",
+  "noConsoles": "No console is enrolled.",
+  "consoleNumber": "Console #{id}",
+  "@consoleNumber": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "enrolledAgo": "Enrolled {ago}",
+  "@enrolledAgo": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "openLinkOn": "Open a link on {room}",
+  "@openLinkOn": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "openLinkHelp": "It opens in the default browser of every computer where someone is signed in.",
+  "link": "Link",
+  "open": "Open",
+  "linkOn": "Link on {room}",
+  "@linkOn": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "openedOnOf": "Opened on {ok} of {total}.",
+  "@openedOnOf": {
+    "placeholders": {
+      "ok": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "close": "Close",
+  "canStart": "{room}: computers can start",
+  "@canStart": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "shutDownTitle": "Shut down {room}?",
+  "@shutDownTitle": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "shutDownNow": "{n, plural, =1{1 online computer will power off now. Unsaved work on it is lost.} other{{n} online computers will power off now. Unsaved work on them is lost.}}",
+  "@shutDownNow": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "offlineSkipped": "{n} offline: skipped.",
+  "@offlineSkipped": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "keepOff": "Keep them off",
+  "keepOffHelp": "A computer started later shuts down again as soon as it reaches the server, until you let them start. Without internet it runs.",
+  "shutDown": "Shut down",
+  "shuttingDownRoom": "Shutting down {room}",
+  "@shuttingDownRoom": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "shuttingDownOf": "{ok} of {total} shutting down.",
+  "@shuttingDownOf": {
+    "placeholders": {
+      "ok": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "worksOf": "Works of {room}",
+  "@worksOf": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "uploadedOf": "{ok} of {total} uploaded ({files, plural, =1{1 file} other{{files} files}}).",
+  "@uploadedOf": {
+    "placeholders": {
+      "ok": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "files": {
+        "type": "int"
+      }
+    }
+  },
+  "windowsOnline": "Windows: command prompt or PowerShell opened as administrator",
+  "linuxOnline": "Linux: in a terminal",
+  "fromArchive": "Without internet: from the unpacked release archive"
+}

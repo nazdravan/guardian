@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../logic/rules.dart';
 import '../ui/common.dart';
 
@@ -54,21 +55,22 @@ class _UsersScreenState extends State<UsersScreen> {
     final fleet = context.fleet;
     final me = context.session.user?.id;
     final users = _users;
+    final l = context.l;
     return Scaffold(
-      appBar: AppBar(title: const Text('Users')),
+      appBar: AppBar(title: Text(l.users)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,
         icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: const Text('New user'),
+        label: Text(l.newUser),
       ),
       body: users == null
           ? (_error == null
                 ? const Center(child: CircularProgressIndicator())
                 : EmptyState(
                     icon: Icons.error_outline_rounded,
-                    title: 'Could not load the users',
+                    title: l.usersLoadFailed,
                     message: _error,
-                    action: FilledButton.tonal(onPressed: _load, child: const Text('Try again')),
+                    action: FilledButton.tonal(onPressed: _load, child: Text(l.tryAgain)),
                   ))
           : RefreshIndicator(
               onRefresh: _load,
@@ -86,18 +88,18 @@ class _UsersScreenState extends State<UsersScreen> {
                         ),
                       ),
                       title: Text(
-                        u.id == me ? '${u.login} (you)' : u.login,
+                        u.id == me ? l.you(u.login) : u.login,
                         style: u.active
                             ? null
                             : const TextStyle(decoration: TextDecoration.lineThrough),
                       ),
                       subtitle: Text(
                         [
-                          u.role == Role.ROLE_ADMIN ? 'Administrator' : 'Teacher',
-                          if (!u.active) 'disabled',
+                          u.role == Role.ROLE_ADMIN ? l.administrator : l.teacher,
+                          if (!u.active) l.disabledMark,
                           if (u.role == Role.ROLE_TEACHER)
                             u.roomIds.isEmpty
-                                ? 'no rooms'
+                                ? l.noRoomsMark
                                 : u.roomIds.map(fleet.roomName).join(', '),
                         ].join(' · '),
                         maxLines: 2,
@@ -141,9 +143,10 @@ class _NewUserDialogState extends State<_NewUserDialog> {
   }
 
   Future<void> _submit() async {
+    final l = context.l;
     setState(() {
-      _loginErr = loginError(_login.text);
-      _passErr = passwordError(_password.text);
+      _loginErr = loginError(l, _login.text);
+      _passErr = passwordError(l, _password.text);
     });
     if (_loginErr != null || _passErr != null) return;
     setState(() => _busy = true);
@@ -155,7 +158,7 @@ class _NewUserDialogState extends State<_NewUserDialog> {
           options: GuardianApi.unary,
         ),
       );
-    }, done: 'User ${_login.text.trim()} created');
+    }, done: l.userCreated(_login.text.trim()));
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) nav.pop(true);
@@ -163,7 +166,7 @@ class _NewUserDialogState extends State<_NewUserDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('New user'),
+    title: Text(context.l.newUser),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -172,23 +175,27 @@ class _NewUserDialogState extends State<_NewUserDialog> {
             controller: _login,
             autofocus: true,
             autocorrect: false,
-            decoration: InputDecoration(labelText: 'Login', errorText: _loginErr, errorMaxLines: 2),
+            decoration: InputDecoration(
+              labelText: context.l.login,
+              errorText: _loginErr,
+              errorMaxLines: 2,
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _password,
             obscureText: true,
             decoration: InputDecoration(
-              labelText: 'Password',
+              labelText: context.l.password,
               errorText: _passErr,
-              helperText: 'At least 8 characters',
+              helperText: context.l.atLeastChars(8),
             ),
           ),
           const SizedBox(height: 16),
           SegmentedButton<Role>(
-            segments: const [
-              ButtonSegment(value: Role.ROLE_TEACHER, label: Text('Teacher')),
-              ButtonSegment(value: Role.ROLE_ADMIN, label: Text('Admin')),
+            segments: [
+              ButtonSegment(value: Role.ROLE_TEACHER, label: Text(context.l.teacher)),
+              ButtonSegment(value: Role.ROLE_ADMIN, label: Text(context.l.admin)),
             ],
             selected: {_role},
             onSelectionChanged: (s) => setState(() => _role = s.first),
@@ -199,9 +206,9 @@ class _NewUserDialogState extends State<_NewUserDialog> {
     actions: [
       TextButton(
         onPressed: _busy ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(context.l.cancel),
       ),
-      FilledButton(onPressed: _busy ? null : _submit, child: const Text('Create')),
+      FilledButton(onPressed: _busy ? null : _submit, child: Text(context.l.create)),
     ],
   );
 }
@@ -246,33 +253,35 @@ class _UserScreenState extends State<UserScreen> {
   }
 
   Future<void> _toggleActive() async {
+    final l = context.l;
     if (_u.active) {
       final ok = await confirm(
         context,
-        title: 'Disable ${_u.login}?',
-        message: 'They are signed out everywhere and cannot sign in until enabled again.',
-        yes: 'Disable',
+        title: l.disableTitle(_u.login),
+        message: l.disableMessage,
+        yes: l.disable,
         danger: true,
       );
       if (!ok) return;
     }
     await _update(
       UpdateUserRequest(id: _u.id, active: !_u.active),
-      _u.active ? 'Disabled' : 'Enabled',
+      _u.active ? l.disabled : l.enabled,
     );
   }
 
   Future<void> _resetPassword() async {
+    final l = context.l;
     final p = await promptText(
       context,
-      title: 'New password for ${_u.login}',
-      label: 'New password',
-      ok: 'Set password',
+      title: l.newPasswordFor(_u.login),
+      label: l.newPassword,
+      ok: l.setPassword,
       obscure: true,
-      validate: passwordError,
+      validate: (v) => passwordError(l, v),
     );
     if (p == null || !mounted) return;
-    await _update(UpdateUserRequest(id: _u.id, newPassword: p), 'Password changed');
+    await _update(UpdateUserRequest(id: _u.id, newPassword: p), l.passwordChanged);
   }
 
   @override
@@ -281,6 +290,7 @@ class _UserScreenState extends State<UserScreen> {
     final t = Theme.of(context);
     final me = context.session.user?.id == _u.id;
     final rooms = fleet.roomList;
+    final l = context.l;
     return Scaffold(
       appBar: AppBar(title: Text(_u.login)),
       body: AbsorbPointer(
@@ -289,42 +299,40 @@ class _UserScreenState extends State<UserScreen> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             if (_busy) const LinearProgressIndicator(minHeight: 2),
-            const SectionTitle('Role'),
+            SectionTitle(l.role),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: SegmentedButton<Role>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: Role.ROLE_TEACHER,
-                    icon: Icon(Icons.school_rounded),
-                    label: Text('Teacher'),
+                    icon: const Icon(Icons.school_rounded),
+                    label: Text(l.teacher),
                   ),
                   ButtonSegment(
                     value: Role.ROLE_ADMIN,
-                    icon: Icon(Icons.admin_panel_settings_rounded),
-                    label: Text('Administrator'),
+                    icon: const Icon(Icons.admin_panel_settings_rounded),
+                    label: Text(l.administrator),
                   ),
                 ],
                 selected: {_u.role},
                 onSelectionChanged: (s) =>
-                    _update(UpdateUserRequest(id: _u.id, role: s.first), 'Role changed'),
+                    _update(UpdateUserRequest(id: _u.id, role: s.first), l.roleChanged),
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
-                _u.role == Role.ROLE_ADMIN
-                    ? 'Administrators see and change everything.'
-                    : 'Teachers see only their rooms and can switch their profile.',
+                _u.role == Role.ROLE_ADMIN ? l.adminHelp : l.teacherHelp,
                 style: t.textTheme.bodySmall,
               ),
             ),
             if (_u.role == Role.ROLE_TEACHER) ...[
-              const SectionTitle('Rooms'),
+              SectionTitle(l.navRooms),
               if (rooms.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: Text('No rooms yet.'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(l.noRoomsYetDot),
                 )
               else
                 Padding(
@@ -347,20 +355,18 @@ class _UserScreenState extends State<UserScreen> {
                   ),
                 ),
             ],
-            const SectionTitle('Account'),
+            SectionTitle(l.account),
             SwitchListTile(
               secondary: const Icon(Icons.person_rounded),
-              title: const Text('Can sign in'),
-              subtitle: Text(_u.active ? 'Active' : 'Disabled'),
+              title: Text(l.canSignIn),
+              subtitle: Text(_u.active ? l.active : l.disabled),
               value: _u.active,
               onChanged: me && _u.active ? null : (_) => _toggleActive(),
             ),
             ListTile(
               leading: const Icon(Icons.password_rounded),
-              title: const Text('Reset password'),
-              subtitle: Text(
-                me ? 'Use "Change password" under More for your own' : 'Signs them out everywhere',
-              ),
+              title: Text(l.resetPassword),
+              subtitle: Text(me ? l.resetPasswordSelf : l.resetPasswordHelp),
               enabled: !me,
               onTap: _resetPassword,
             ),

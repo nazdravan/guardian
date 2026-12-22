@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../ui/common.dart';
 import 'computers_screen.dart';
 import 'kills_screen.dart';
@@ -24,38 +25,39 @@ class _HomeShellState extends State<HomeShell> {
       listenable: session,
       builder: (context, _) {
         final admin = session.isAdmin;
+        final l = context.l;
         final tabs = <(NavigationDestination, Widget)>[
           (
-            const NavigationDestination(
-              icon: Icon(Icons.meeting_room_outlined),
-              selectedIcon: Icon(Icons.meeting_room_rounded),
-              label: 'Rooms',
+            NavigationDestination(
+              icon: const Icon(Icons.meeting_room_outlined),
+              selectedIcon: const Icon(Icons.meeting_room_rounded),
+              label: l.navRooms,
             ),
             const RoomsScreen(),
           ),
           (
-            const NavigationDestination(
-              icon: Icon(Icons.block_outlined),
-              selectedIcon: Icon(Icons.block_rounded),
-              label: 'Stopped',
-              tooltip: 'Stopped programs',
+            NavigationDestination(
+              icon: const Icon(Icons.block_outlined),
+              selectedIcon: const Icon(Icons.block_rounded),
+              label: l.navStopped,
+              tooltip: l.stoppedPrograms,
             ),
             const KillsScreen(),
           ),
           if (admin)
             (
-              const NavigationDestination(
-                icon: Icon(Icons.computer_outlined),
-                selectedIcon: Icon(Icons.computer_rounded),
-                label: 'Computers',
+              NavigationDestination(
+                icon: const Icon(Icons.computer_outlined),
+                selectedIcon: const Icon(Icons.computer_rounded),
+                label: l.navComputers,
               ),
               const ComputersScreen(),
             ),
           (
-            const NavigationDestination(
-              icon: Icon(Icons.more_horiz_rounded),
-              selectedIcon: Icon(Icons.more_horiz_rounded),
-              label: 'More',
+            NavigationDestination(
+              icon: const Icon(Icons.more_horiz_rounded),
+              selectedIcon: const Icon(Icons.more_horiz_rounded),
+              label: l.navMore,
             ),
             const MoreScreen(),
           ),

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:grpc/grpc.dart';
 
 import '../gen/guardian/v1/api.pbgrpc.dart';
+import '../l10n/l10n.dart';
 import '../logic/rules.dart';
 import 'tls.dart';
 
@@ -68,48 +69,38 @@ class GuardianApi {
 /// disabled user).
 bool isUnauthenticated(Object e) => e is GrpcError && e.code == StatusCode.unauthenticated;
 
-/// Words for the user, never a stack trace.
+/// Words for the user, never a stack trace, in the language on screen. The
+/// server's own explanations (refused requests) stay as the server wrote them.
 String describeError(Object e, {GuardianApi? api}) {
-  if (api?.pinMismatch != null) {
-    return "The server's certificate does not match the saved fingerprint. "
-        'If the server was reinstalled, connect again to trust its new '
-        'certificate.';
-  }
+  final l = currentL10n;
+  if (api?.pinMismatch != null) return l.errPinMismatch;
   if (e is GrpcError) {
     final msg = (e.message ?? '').trim();
     switch (e.code) {
       case StatusCode.unauthenticated:
-        return msg.isEmpty || msg.toLowerCase().contains('session')
-            ? 'Your session has ended. Sign in again.'
-            : msg;
+        return msg.isEmpty || msg.toLowerCase().contains('session') ? l.errSessionEnded : msg;
       case StatusCode.permissionDenied:
-        return 'You are not allowed to do that.';
+        return l.errNotAllowed;
       case StatusCode.invalidArgument:
       case StatusCode.failedPrecondition:
       case StatusCode.alreadyExists:
       case StatusCode.notFound:
-        return msg.isEmpty ? 'The server refused the request.' : _cap(msg);
+        return msg.isEmpty ? l.errRefused : _cap(msg);
       case StatusCode.resourceExhausted:
-        return 'Too many attempts. Wait a minute and try again.';
+        return l.errTooMany;
       case StatusCode.deadlineExceeded:
-        return 'The server took too long to answer.';
+        return l.errTimeout;
       case StatusCode.unavailable:
         if (msg.contains('CERTIFICATE_VERIFY_FAILED') || msg.contains('HandshakeException')) {
-          return "The server's certificate is not trusted.";
+          return l.errCertUntrusted;
         }
-        return 'Cannot reach the server. Check the address and that the phone '
-            'is on the school network.';
+        return l.errUnreachable;
       default:
-        return msg.isEmpty ? 'Error ${e.codeName}' : _cap(msg);
+        return msg.isEmpty ? l.errCode(e.codeName) : _cap(msg);
     }
   }
-  if (e is SocketException || e is TimeoutException) {
-    return 'Cannot reach the server. Check the address and that the phone is '
-        'on the school network.';
-  }
-  if (e is HandshakeException || e is TlsException) {
-    return 'The address answered, but not with Guardian\'s secure connection.';
-  }
+  if (e is SocketException || e is TimeoutException) return l.errUnreachable;
+  if (e is HandshakeException || e is TlsException) return l.errNotGuardian;
   return e.toString();
 }
 

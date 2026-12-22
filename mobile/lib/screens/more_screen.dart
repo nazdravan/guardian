@@ -2,12 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../logic/rules.dart';
 import '../logic/time.dart';
 import '../ui/common.dart';
+import '../ui/language.dart';
 import 'enroll_screen.dart';
 import 'profiles_screen.dart';
 import 'users_screen.dart';
+
+/// The app's version, asked once (rebuilds, e.g. a language change, reuse it);
+/// empty when the platform cannot tell.
+final Future<String> _appVersion = PackageInfo.fromPlatform().then(
+  (i) => i.version,
+  onError: (Object _) => '',
+);
 
 /// Account, administration and the connection.
 class MoreScreen extends StatelessWidget {
@@ -19,26 +28,28 @@ class MoreScreen extends StatelessWidget {
       builder: (_) => const _ChangePasswordDialog(),
     );
     if (ok == true && context.mounted) {
-      toast(context, 'Password changed; your other sessions were signed out');
+      toast(context, context.l.passwordChangedOthers);
     }
   }
 
   Future<void> _logout(BuildContext context) async {
+    final l = context.l;
     final ok = await confirm(
       context,
-      title: 'Sign out?',
-      message: 'You will need your password to sign in again.',
-      yes: 'Sign out',
+      title: l.signOutTitle,
+      message: l.signOutMessage,
+      yes: l.signOut,
     );
     if (ok && context.mounted) await context.session.logout();
   }
 
   Future<void> _changeServer(BuildContext context) async {
+    final l = context.l;
     final ok = await confirm(
       context,
-      title: 'Change server?',
-      message: 'You are signed out of this server.',
-      yes: 'Change server',
+      title: l.changeServerTitle,
+      message: l.changeServerMessage,
+      yes: l.changeServer,
     );
     if (!ok || !context.mounted) return;
     final s = context.session;
@@ -55,8 +66,9 @@ class MoreScreen extends StatelessWidget {
     final t = Theme.of(context);
     final u = session.user;
     final admin = session.isAdmin;
+    final l = context.l;
     return Scaffold(
-      appBar: AppBar(title: const Text('More')),
+      appBar: AppBar(title: Text(l.navMore)),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
@@ -75,68 +87,76 @@ class MoreScreen extends StatelessWidget {
                 ),
                 title: Text(u?.login ?? '', style: t.textTheme.titleMedium),
                 subtitle: Text(
-                  '${admin ? 'Administrator' : 'Teacher'} · ${session.address?.url ?? ''}',
+                  '${admin ? l.administrator : l.teacher} · ${session.address?.url ?? ''}',
                 ),
               ),
             ),
           ),
           if (admin) ...[
-            const SectionTitle('Administration'),
+            SectionTitle(l.administration),
             ListTile(
               leading: const Icon(Icons.tune_rounded),
-              title: const Text('Profiles'),
-              subtitle: const Text('What each profile blocks or allows'),
+              title: Text(l.profiles),
+              subtitle: Text(l.profilesHelp),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => _push(context, const ProfilesScreen()),
             ),
             ListTile(
               leading: const Icon(Icons.group_rounded),
-              title: const Text('Users'),
-              subtitle: const Text('Teachers, administrators and their rooms'),
+              title: Text(l.users),
+              subtitle: Text(l.usersHelp),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => _push(context, const UsersScreen()),
             ),
             ListTile(
               leading: const Icon(Icons.add_link_rounded),
-              title: const Text('Add computers'),
-              subtitle: const Text('Enrollment codes and install commands'),
+              title: Text(l.addComputers),
+              subtitle: Text(l.addComputersHelp),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => _push(context, const EnrollScreen()),
             ),
             ListTile(
               leading: const Icon(Icons.wifi_tethering_rounded),
-              title: const Text('Consoles'),
-              subtitle: const Text('Consoles allowed to work without the server'),
+              title: Text(l.consoles),
+              subtitle: Text(l.consolesHelp),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => _push(context, const ConsolesScreen()),
             ),
             ListTile(
               leading: const Icon(Icons.settings_rounded),
-              title: const Text('Server settings'),
-              subtitle: const Text('School default profile, history kept, agent updates'),
+              title: Text(l.serverSettings),
+              subtitle: Text(l.serverSettingsHelp),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => _push(context, const ServerSettingsScreen()),
             ),
           ],
-          const SectionTitle('Account'),
+          SectionTitle(l.account),
           ListTile(
             leading: const Icon(Icons.password_rounded),
-            title: const Text('Change password'),
+            title: Text(l.changePassword),
             onTap: () => _changePassword(context),
           ),
           ListTile(
             leading: const Icon(Icons.logout_rounded),
-            title: const Text('Sign out'),
+            title: Text(l.signOut),
             onTap: () => _logout(context),
           ),
-          const SectionTitle('Connection'),
+          SectionTitle(l.app),
+          ListTile(
+            leading: const Icon(Icons.translate_rounded),
+            title: Text(l.languageTitle),
+            subtitle: Text(languageName(l, session.language)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => pickLanguage(context),
+          ),
+          SectionTitle(l.connection),
           ListTile(
             leading: const Icon(Icons.dns_rounded),
             title: Text(session.address?.url ?? ''),
             subtitle: Text(
               session.pin == null
-                  ? 'Certificate trusted by the phone'
-                  : 'Certificate SHA-256\n${groupPin(session.pin!)}',
+                  ? l.certTrustedByPhone
+                  : '${l.certSha256}\n${groupPin(session.pin!)}',
               style: session.pin == null
                   ? null
                   : const TextStyle(fontFamily: 'monospace', fontSize: 12),
@@ -145,15 +165,15 @@ class MoreScreen extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.swap_horiz_rounded),
-            title: const Text('Change server'),
+            title: Text(l.changeServer),
             onTap: () => _changeServer(context),
           ),
           FutureBuilder(
-            future: PackageInfo.fromPlatform(),
+            future: _appVersion,
             builder: (context, snap) => ListTile(
               leading: const Icon(Icons.info_outline_rounded),
-              title: const Text('Guardian for Android'),
-              subtitle: Text(snap.hasData ? 'Version ${snap.data!.version}' : ''),
+              title: Text(l.aboutApp),
+              subtitle: Text(snap.data?.isNotEmpty ?? false ? l.version(snap.data!) : ''),
             ),
           ),
         ],
@@ -185,9 +205,10 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   }
 
   Future<void> _submit() async {
-    var err = passwordError(_new.text);
-    if (err == null && _new.text != _new2.text) err = 'The new passwords are not the same.';
-    if (_old.text.isEmpty) err = 'Type your current password.';
+    final l = context.l;
+    var err = passwordError(l, _new.text);
+    if (err == null && _new.text != _new2.text) err = l.newPasswordsDiffer;
+    if (_old.text.isEmpty) err = l.typeCurrentPassword;
     if (err != null) {
       setState(() => _error = err);
       return;
@@ -205,7 +226,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       setState(() {
         _busy = false;
         _error = e is GrpcError && e.code == StatusCode.permissionDenied
-            ? 'The current password is wrong.'
+            ? l.currentPasswordWrong
             : describeError(e, api: session.api);
       });
     }
@@ -213,7 +234,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Change password'),
+    title: Text(context.l.changePassword),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -222,22 +243,22 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
             controller: _old,
             obscureText: true,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Current password'),
+            decoration: InputDecoration(labelText: context.l.currentPassword),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _new,
             obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'New password',
-              helperText: 'At least 8 characters',
+            decoration: InputDecoration(
+              labelText: context.l.newPassword,
+              helperText: context.l.atLeastChars(8),
             ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _new2,
             obscureText: true,
-            decoration: const InputDecoration(labelText: 'New password again'),
+            decoration: InputDecoration(labelText: context.l.newPasswordAgain),
             onSubmitted: (_) => _submit(),
           ),
           if (_error != null) ...[
@@ -250,9 +271,9 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     actions: [
       TextButton(
         onPressed: _busy ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(context.l.cancel),
       ),
-      FilledButton(onPressed: _busy ? null : _submit, child: const Text('Change')),
+      FilledButton(onPressed: _busy ? null : _submit, child: Text(context.l.change)),
     ],
   );
 }
@@ -311,7 +332,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   Future<void> _save() async {
     final days = int.tryParse(_days.text.trim());
     if (days == null || days < 1 || days > 3650) {
-      setState(() => _daysError = '1–3650 days');
+      setState(() => _daysError = context.l.daysRange);
       return;
     }
     setState(() => _busy = true);
@@ -323,7 +344,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
         ),
       );
       if (mounted) setState(() => _s = s);
-    }, done: 'Saved');
+    }, done: context.l.saved);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -338,25 +359,21 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   }
 
   Future<void> _setUpdate(String version) async {
-    await run(
-      context,
-      () async {
-        final u = await context.session.call(
-          (a) => a.admin.setAgentUpdate(
-            SetAgentUpdateRequest(version: version),
-            options: GuardianApi.unary,
-          ),
-        );
-        if (mounted) setState(() => _update = u);
-      },
-      done: version.isEmpty
-          ? 'Agents are no longer asked to update'
-          : 'Agents are updating to $version',
-    );
+    final l = context.l;
+    await run(context, () async {
+      final u = await context.session.call(
+        (a) => a.admin.setAgentUpdate(
+          SetAgentUpdateRequest(version: version),
+          options: GuardianApi.unary,
+        ),
+      );
+      if (mounted) setState(() => _update = u);
+    }, done: version.isEmpty ? l.updatesStopped : l.updatingTo(version));
   }
 
   Widget _updates(BuildContext context) {
     final t = Theme.of(context);
+    final l = context.l;
     final u = _update;
     final pcs = context.fleet.computers.values.toList();
     final versions = <String, int>{};
@@ -371,22 +388,19 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Agent updates', style: t.textTheme.titleMedium),
+            Text(l.agentUpdates, style: t.textTheme.titleMedium),
             const SizedBox(height: 8),
             if (versions.isNotEmpty)
-              Text('Agents: ${versions.entries.map((e) => '${e.key} on ${e.value}').join(', ')}'),
-            if (u != null) ...[
               Text(
-                u.latest.isEmpty
-                    ? 'Newest release on GitHub: none with signed agent files yet'
-                    : 'Newest release on GitHub: ${u.latest}',
+                l.agentsVersions(
+                  versions.entries.map((e) => l.versionOn(e.key, e.value)).join(', '),
+                ),
               ),
+            if (u != null) ...[
+              Text(u.latest.isEmpty ? l.newestReleaseNone : l.newestRelease(u.latest)),
               if (u.checkError.isNotEmpty)
                 Text(u.checkError, style: TextStyle(color: t.colorScheme.error)),
-              if (u.target.isNotEmpty)
-                Text(
-                  'Agents are asked to run ${u.target}: online ones update now, the others when they connect.',
-                ),
+              if (u.target.isNotEmpty) Text(l.agentsAskedToRun(u.target)),
               for (final c in failed)
                 Text(
                   '${c.name.isEmpty ? c.hostname : c.name}: ${c.updateError}',
@@ -401,14 +415,11 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
                     FilledButton.icon(
                       onPressed: () => _setUpdate(u.latest),
                       icon: const Icon(Icons.system_update_alt_rounded),
-                      label: Text('Update all agents to ${u.latest}'),
+                      label: Text(l.updateAllTo(u.latest)),
                     ),
-                  OutlinedButton(onPressed: _checkUpdate, child: const Text('Check now')),
+                  OutlinedButton(onPressed: _checkUpdate, child: Text(l.checkNow)),
                   if (u.target.isNotEmpty)
-                    OutlinedButton(
-                      onPressed: () => _setUpdate(''),
-                      child: const Text('Stop updating'),
-                    ),
+                    OutlinedButton(onPressed: () => _setUpdate(''), child: Text(l.stopUpdating)),
                 ],
               ),
             ],
@@ -423,51 +434,48 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
     final fleet = context.fleet;
     final t = Theme.of(context);
     final s = _s;
+    final l = context.l;
     return Scaffold(
-      appBar: AppBar(title: const Text('Server settings')),
+      appBar: AppBar(title: Text(l.serverSettings)),
       body: s == null
           ? (_error == null
                 ? const Center(child: CircularProgressIndicator())
                 : EmptyState(
                     icon: Icons.error_outline_rounded,
-                    title: 'Could not load the settings',
+                    title: l.settingsLoadFailed,
                     message: _error,
-                    action: FilledButton.tonal(onPressed: _load, child: const Text('Try again')),
+                    action: FilledButton.tonal(onPressed: _load, child: Text(l.tryAgain)),
                   ))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 DropdownButtonFormField<Int64>(
                   initialValue: fleet.profiles.containsKey(_default) ? _default : null,
-                  decoration: const InputDecoration(
-                    labelText: 'School default profile',
-                    prefixIcon: Icon(Icons.school_rounded),
+                  decoration: InputDecoration(
+                    labelText: l.schoolDefaultProfile,
+                    prefixIcon: const Icon(Icons.school_rounded),
                   ),
                   items: [
                     for (final p in fleet.profileList)
                       DropdownMenuItem(
                         value: p.id,
-                        child: Text('${p.name} · ${modeShort(p.mode)}'),
+                        child: Text('${p.name} · ${modeShort(l, p.mode)}'),
                       ),
                   ],
                   onChanged: _busy ? null : (v) => setState(() => _default = v ?? _default),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 6, 12, 20),
-                  child: Text(
-                    'For computers without a room and rooms without a profile.',
-                    style: t.textTheme.bodySmall,
-                  ),
+                  child: Text(l.schoolDefaultHelp, style: t.textTheme.bodySmall),
                 ),
                 TextField(
                   controller: _days,
                   enabled: !_busy,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: 'Keep history (days)',
+                    labelText: l.keepHistory,
                     prefixIcon: const Icon(Icons.history_rounded),
-                    helperText:
-                        'Stopped programs, commands and the audit log older than this are deleted',
+                    helperText: l.keepHistoryHelp,
                     helperMaxLines: 2,
                     errorText: _daysError,
                   ),
@@ -482,7 +490,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
                       ? null
                       : _save,
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  child: const Text('Save'),
+                  child: Text(l.save),
                 ),
                 const SizedBox(height: 24),
                 _updates(context),
@@ -541,11 +549,12 @@ class _ConsolesScreenState extends State<ConsolesScreen> {
   }
 
   Future<void> _revoke(Console c) async {
+    final l = context.l;
     final ok = await confirm(
       context,
-      title: 'Revoke ${c.name}?',
-      message: 'This console can no longer switch rooms while the server is down.',
-      yes: 'Revoke',
+      title: l.revokeTitle(c.name),
+      message: l.revokeConsoleMessage,
+      yes: l.revoke,
       danger: true,
     );
     if (!ok || !mounted) return;
@@ -553,7 +562,7 @@ class _ConsolesScreenState extends State<ConsolesScreen> {
       await context.session.call(
         (a) => a.admin.revokeConsole(IdRequest(id: c.id), options: GuardianApi.unary),
       );
-    }, done: '${c.name} revoked');
+    }, done: l.revoked(c.name));
     if (done) _load();
   }
 
@@ -562,8 +571,9 @@ class _ConsolesScreenState extends State<ConsolesScreen> {
     final t = Theme.of(context);
     final list = _list;
     final now = DateTime.now();
+    final l = context.l;
     return Scaffold(
-      appBar: AppBar(title: const Text('Consoles')),
+      appBar: AppBar(title: Text(l.consoles)),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
@@ -572,10 +582,7 @@ class _ConsolesScreenState extends State<ConsolesScreen> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'An enrolled Guardian console can still switch room profiles over '
-                'the school network while the server is down (local fallback '
-                'mode). Enroll one from the console\'s "Local fallback…" window '
-                'with a console code.',
+                l.consolesIntro,
                 style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
               ),
             ),
@@ -584,19 +591,18 @@ class _ConsolesScreenState extends State<ConsolesScreen> {
               child: FilledButton.tonalIcon(
                 onPressed: _newCode,
                 icon: const Icon(Icons.vpn_key_rounded),
-                label: const Text('Create console code'),
+                label: Text(l.createConsoleCode),
               ),
             ),
             if (_code != null)
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: CopyBox(
-                  label:
-                      'Console code · until ${formatKillTime(_code!.expiresAtUnix.toInt(), now)}',
+                  label: l.consoleCodeUntil(formatKillTime(l, _code!.expiresAtUnix.toInt(), now)),
                   text: _code!.code,
                 ),
               ),
-            const SectionTitle('Enrolled'),
+            SectionTitle(l.enrolled),
             if (_error != null)
               Banner2(icon: Icons.error_outline_rounded, text: _error!, color: t.colorScheme.error),
             if (list == null && _error == null)
@@ -605,18 +611,18 @@ class _ConsolesScreenState extends State<ConsolesScreen> {
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (list != null && list.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('No console is enrolled.'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(l.noConsoles),
               )
             else if (list != null)
               for (final c in list)
                 ListTile(
                   leading: const Icon(Icons.desktop_windows_outlined),
-                  title: Text(c.name.isEmpty ? 'Console #${c.id}' : c.name),
-                  subtitle: Text('Enrolled ${ago(c.createdAtUnix.toInt(), now)}'),
+                  title: Text(c.name.isEmpty ? l.consoleNumber('${c.id}') : c.name),
+                  subtitle: Text(l.enrolledAgo(ago(l, c.createdAtUnix.toInt(), now))),
                   trailing: IconButton(
-                    tooltip: 'Revoke',
+                    tooltip: l.revoke,
                     icon: const Icon(Icons.delete_outline_rounded),
                     onPressed: () => _revoke(c),
                   ),

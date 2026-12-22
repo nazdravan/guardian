@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import 'session.dart';
 
 enum Link {
@@ -98,7 +99,7 @@ class Fleet extends ChangeNotifier {
       },
       onDone: () {
         if (gen != _generation) return;
-        _lost('The server closed the connection.');
+        _lost(currentL10n.errClosed);
       },
       cancelOnError: true,
     );
@@ -167,13 +168,17 @@ class Fleet extends ChangeNotifier {
 
   Profile? profile(Int64 id) => id == 0 ? null : profiles[id];
 
-  String profileName(Int64 id) => id == 0 ? 'None' : profiles[id]?.name ?? 'Profile #$id';
+  // The fallback words are in the language on screen (currentL10n): the
+  // screens calling these rebuild with the language.
+  String profileName(Int64 id) =>
+      id == 0 ? currentL10n.none : profiles[id]?.name ?? currentL10n.profileNumber('$id');
 
-  String roomName(Int64 id) => id == 0 ? 'Not in a room' : rooms[id]?.name ?? 'Room #$id';
+  String roomName(Int64 id) =>
+      id == 0 ? currentL10n.notInRoom : rooms[id]?.name ?? currentL10n.roomNumber('$id');
 
   String computerName(Int64 id) {
     final c = computers[id];
-    if (c == null) return 'Computer #$id';
+    if (c == null) return currentL10n.computerNumber('$id');
     return displayName(c);
   }
 

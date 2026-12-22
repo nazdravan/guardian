@@ -1,0 +1,7 @@
+# flutter gen-l10n: lib/l10n/app_<lang>.arb → lib/l10n/gen/ (committed, like lib/gen/).
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-dir: lib/l10n/gen
+output-localization-file: app_localizations.dart
+nullable-getter: false
+format: true

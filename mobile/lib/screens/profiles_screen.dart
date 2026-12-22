@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../state/fleet.dart';
 import '../ui/app_list_editor.dart';
 import '../ui/common.dart';
@@ -36,13 +37,13 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     }
   }
 
-  List<String> _uses(Fleet fleet, Profile p) {
+  List<String> _uses(AppLocalizations l, Fleet fleet, Profile p) {
     final out = <String>[
-      if (p.id == _default) 'school default',
+      if (p.id == _default) l.schoolDefault,
       ...fleet.roomList.where((r) => r.activeProfileId == p.id).map((r) => r.name),
     ];
     final ex = fleet.computers.values.where((c) => c.exceptionProfileId == p.id).length;
-    if (ex > 0) out.add(ex == 1 ? '1 exception' : '$ex exceptions');
+    if (ex > 0) out.add(l.exceptionCount(ex));
     return out;
   }
 
@@ -54,12 +55,13 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
   @override
   Widget build(BuildContext context) {
     final fleet = context.fleet;
+    final l = context.l;
     return Scaffold(
-      appBar: AppBar(title: const Text('Profiles')),
+      appBar: AppBar(title: Text(l.profiles)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _open(null),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('New profile'),
+        label: Text(l.newProfile),
       ),
       body: ListenableBuilder(
         listenable: fleet,
@@ -84,12 +86,8 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                     ),
                     title: Text(p.name),
                     subtitle: Text(
-                      (p.mode == Mode.MODE_FREE
-                              ? modeLabel(p.mode)
-                              : '${modeShort(p.mode)} · ${programs(p.apps.length)}') +
-                          (_uses(fleet, p).isEmpty
-                              ? '\nNot used'
-                              : '\nUsed by ${_uses(fleet, p).join(', ')}'),
+                      '${p.mode == Mode.MODE_FREE ? modeLabel(l, p.mode) : '${modeShort(l, p.mode)} · ${programs(l, p.apps.length)}'}'
+                      '\n${_uses(l, fleet, p).isEmpty ? l.notUsed : l.usedBy(_uses(l, fleet, p).join(', '))}',
                     ),
                     isThreeLine: true,
                     trailing: const Icon(Icons.chevron_right_rounded),
@@ -139,8 +137,9 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   Future<void> _save() async {
     final name = _name.text.trim();
+    final l = context.l;
     if (name.isEmpty || name.length > 64) {
-      setState(() => _nameError = name.isEmpty ? 'Type a name' : 'At most 64 characters');
+      setState(() => _nameError = name.isEmpty ? l.typeName : l.atMostChars(64));
       return;
     }
     final fleet = context.fleet;
@@ -155,7 +154,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             : a.admin.updateProfile(msg, options: GuardianApi.unary),
       );
       fleet.putProfile(saved);
-    }, done: _isNew ? 'Profile $name created' : 'Saved; computers using it get it now');
+    }, done: _isNew ? l.profileCreated(name) : l.profileSaved);
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) nav.pop();
@@ -163,11 +162,12 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   Future<void> _delete() async {
     final p = widget.profile!;
+    final l = context.l;
     final ok = await confirm(
       context,
-      title: 'Delete ${p.name}?',
-      message: 'A profile used by a room, a computer or as the school default cannot be deleted.',
-      yes: 'Delete',
+      title: l.deleteNamed(p.name),
+      message: l.deleteProfileMessage,
+      yes: l.delete,
       danger: true,
     );
     if (!ok || !mounted) return;
@@ -179,13 +179,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         (a) => a.admin.deleteProfile(IdRequest(id: p.id), options: GuardianApi.unary),
       );
       fleet.profiles.remove(p.id);
-    }, done: '${p.name} deleted');
+    }, done: l.deletedNamed(p.name));
     if (done) nav.pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final l = context.l;
     return PopScope(
       canPop: !_dirty || _busy,
       onPopInvokedWithResult: (didPop, _) async {
@@ -193,20 +194,20 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         final nav = Navigator.of(context);
         final leave = await confirm(
           context,
-          title: 'Discard changes?',
-          message: 'The profile was not saved.',
-          yes: 'Discard',
+          title: l.discardTitle,
+          message: l.discardProfile,
+          yes: l.discard,
           danger: true,
         );
         if (leave) nav.pop();
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_isNew ? 'New profile' : widget.profile!.name),
+          title: Text(_isNew ? l.newProfile : widget.profile!.name),
           actions: [
             if (!_isNew)
               IconButton(
-                tooltip: 'Delete',
+                tooltip: l.delete,
                 icon: const Icon(Icons.delete_outline_rounded),
                 onPressed: _busy ? null : _delete,
               ),
@@ -218,7 +219,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
             child: FilledButton(
               onPressed: _busy || !_dirty ? null : _save,
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              child: Text(_isNew ? 'Create' : 'Save'),
+              child: Text(_isNew ? l.create : l.save),
             ),
           ),
         ),
@@ -230,11 +231,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               child: TextField(
                 controller: _name,
                 enabled: !_busy,
-                decoration: InputDecoration(labelText: 'Name', errorText: _nameError),
+                decoration: InputDecoration(labelText: l.name, errorText: _nameError),
                 onChanged: (_) => setState(() => _nameError = null),
               ),
             ),
-            const SectionTitle('What it does'),
+            SectionTitle(l.whatItDoes),
             RadioGroup<Mode>(
               groupValue: _mode,
               onChanged: (v) {
@@ -247,33 +248,28 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                       value: m,
                       enabled: !_busy,
                       secondary: Icon(modeIcon(m), color: modeColor(context, m)),
-                      title: Text(modeLabel(m)),
+                      title: Text(modeLabel(l, m)),
                       subtitle: Text(switch (m) {
-                        Mode.MODE_BLACKLIST => 'Everything runs except the programs below.',
-                        Mode.MODE_WHITELIST => 'Only the programs below (and the system) run.',
-                        _ => 'Nothing is stopped.',
+                        Mode.MODE_BLACKLIST => l.modeBlacklistHelp,
+                        Mode.MODE_WHITELIST => l.modeWhitelistHelp,
+                        _ => l.modeFreeHelp,
                       }),
                     ),
                 ],
               ),
             ),
             if (_mode != Mode.MODE_FREE) ...[
-              const SectionTitle('Programs'),
+              SectionTitle(l.programsTitle),
               AppListEditor(
                 apps: _apps,
                 enabled: !_busy,
-                emptyText: _mode == Mode.MODE_WHITELIST
-                    ? 'Empty: only system programs will run.'
-                    : 'Empty: nothing is blocked yet.',
+                emptyText: _mode == Mode.MODE_WHITELIST ? l.emptyWhitelist : l.emptyBlacklist,
                 onChanged: (v) => setState(() => _apps = v),
               ),
             ] else if (_apps.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(
-                  'The ${_apps.length} listed programs are kept but not used while the profile is free.',
-                  style: t.textTheme.bodySmall,
-                ),
+                child: Text(l.keptWhileFree(_apps.length), style: t.textTheme.bodySmall),
               ),
           ],
         ),

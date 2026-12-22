@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
+import '../logic/time.dart';
 import '../state/fleet.dart';
 import '../state/session.dart';
 
@@ -55,19 +57,19 @@ ThemeData buildTheme(Brightness b) {
 // ---- Profile modes ----
 
 /// "1 program", "3 programs".
-String programs(int n) => n == 1 ? '1 program' : '$n programs';
+String programs(AppLocalizations l, int n) => l.programCount(n);
 
-String modeLabel(Mode m) => switch (m) {
-  Mode.MODE_FREE => 'Free',
-  Mode.MODE_BLACKLIST => 'Blocks listed programs',
-  Mode.MODE_WHITELIST => 'Allows only listed programs',
-  _ => 'Unknown',
+String modeLabel(AppLocalizations l, Mode m) => switch (m) {
+  Mode.MODE_FREE => l.modeFree,
+  Mode.MODE_BLACKLIST => l.modeBlacklist,
+  Mode.MODE_WHITELIST => l.modeWhitelist,
+  _ => l.resultUnknown,
 };
 
-String modeShort(Mode m) => switch (m) {
-  Mode.MODE_FREE => 'Free',
-  Mode.MODE_BLACKLIST => 'Blocked list',
-  Mode.MODE_WHITELIST => 'Allowed list',
+String modeShort(AppLocalizations l, Mode m) => switch (m) {
+  Mode.MODE_FREE => l.modeFree,
+  Mode.MODE_BLACKLIST => l.modeBlacklistShort,
+  Mode.MODE_WHITELIST => l.modeWhitelistShort,
   _ => '?',
 };
 
@@ -113,7 +115,7 @@ class ProfileChip extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              p?.name ?? fallback ?? 'None',
+              p?.name ?? fallback ?? context.l.none,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: color, fontWeight: FontWeight.w600),
             ),
@@ -142,15 +144,10 @@ class StatusDot extends StatelessWidget {
 }
 
 /// "Online" / "Offline · 5 min ago".
-String computerStatus(Computer c, DateTime now) {
-  if (c.online) return 'Online';
-  final s = now.millisecondsSinceEpoch ~/ 1000 - c.lastSeenUnix.toInt();
-  if (c.lastSeenUnix == 0) return 'Never connected';
-  if (s < 60) return 'Offline · just now';
-  if (s < 3600) return 'Offline · ${s ~/ 60} min ago';
-  if (s < 86400) return 'Offline · ${s ~/ 3600} h ago';
-  final d = s ~/ 86400;
-  return 'Offline · ${d == 1 ? '1 day' : '$d days'} ago';
+String computerStatus(AppLocalizations l, Computer c, DateTime now) {
+  if (c.online) return l.online;
+  if (c.lastSeenUnix == 0) return l.neverConnected;
+  return l.offlineSince(ago(l, c.lastSeenUnix.toInt(), now));
 }
 
 IconData osIcon(String os) {
@@ -242,14 +239,13 @@ class LinkBanner extends StatelessWidget {
         if (fleet.link == Link.connecting && fleet.attempt == 0) {
           return const LinearProgressIndicator(minHeight: 2);
         }
-        final what = fleet.loaded
-            ? 'Reconnecting… (attempt ${fleet.attempt}). Showing the last state.'
-            : 'Connecting… (attempt ${fleet.attempt})';
+        final l = context.l;
+        final what = fleet.loaded ? l.reconnecting(fleet.attempt) : l.connecting(fleet.attempt);
         return Banner2(
           icon: Icons.cloud_off_rounded,
           color: Theme.of(context).colorScheme.error,
           text: fleet.error == null ? what : '$what\n${fleet.error}',
-          action: TextButton(onPressed: fleet.retryNow, child: const Text('Retry')),
+          action: TextButton(onPressed: fleet.retryNow, child: Text(l.retry)),
         );
       },
     );
@@ -300,7 +296,7 @@ Future<bool> confirm(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.no)),
         FilledButton(
           style: danger
               ? FilledButton.styleFrom(
@@ -323,13 +319,13 @@ Future<String?> promptText(
   required String title,
   required String label,
   String initial = '',
-  String ok = 'Save',
+  String? ok,
   String? Function(String)? validate,
   bool obscure = false,
 }) {
   return showDialog<String>(
     context: context,
-    builder: (ctx) => _PromptDialog(title, label, initial, ok, validate, obscure),
+    builder: (ctx) => _PromptDialog(title, label, initial, ok ?? ctx.l.save, validate, obscure),
   );
 }
 
@@ -380,7 +376,7 @@ class _PromptDialogState extends State<_PromptDialog> {
       onSubmitted: (_) => _submit(),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l.cancel)),
       FilledButton(onPressed: _submit, child: Text(widget.ok)),
     ],
   );
@@ -418,11 +414,11 @@ class CopyBox extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Copy',
+                tooltip: context.l.copy,
                 icon: const Icon(Icons.copy_rounded, size: 20),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: text));
-                  if (context.mounted) toast(context, 'Copied');
+                  if (context.mounted) toast(context, context.l.copied);
                 },
               ),
             ],

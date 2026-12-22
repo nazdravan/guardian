@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../logic/rules.dart';
 import '../logic/time.dart';
 import '../ui/app_list_editor.dart';
@@ -79,14 +80,13 @@ class _WhitelistScreenState extends State<WhitelistScreen> {
   Future<void> _save() async {
     final info = _info;
     if (info == null) return;
+    final l = context.l;
     if (!info.reported && !info.pending && _draft.isNotEmpty) {
       final ok = await confirm(
         context,
-        title: 'Replace an unseen list?',
-        message:
-            'This computer has not reported its whitelist yet. Saving replaces '
-            'whatever its whitelist.txt holds now.',
-        yes: 'Replace',
+        title: l.replaceUnseenTitle,
+        message: l.replaceUnseenMessage,
+        yes: l.replace,
       );
       if (!ok || !mounted) return;
     }
@@ -104,7 +104,7 @@ class _WhitelistScreenState extends State<WhitelistScreen> {
         _info = r;
         _draft = List.of(whitelistNames(r));
       });
-    }, done: 'Saved');
+    }, done: l.saved);
     if (mounted) {
       setState(() => _saving = false);
       if (ok) _schedule();
@@ -116,6 +116,7 @@ class _WhitelistScreenState extends State<WhitelistScreen> {
     final fleet = context.fleet;
     final t = Theme.of(context);
     final info = _info;
+    final l = context.l;
     return PopScope(
       canPop: !_dirty,
       onPopInvokedWithResult: (didPop, _) async {
@@ -123,9 +124,9 @@ class _WhitelistScreenState extends State<WhitelistScreen> {
         final nav = Navigator.of(context);
         final leave = await confirm(
           context,
-          title: 'Discard changes?',
-          message: 'The whitelist was not saved.',
-          yes: 'Discard',
+          title: l.discardTitle,
+          message: l.discardWhitelist,
+          yes: l.discard,
           danger: true,
         );
         if (leave) nav.pop();
@@ -133,12 +134,12 @@ class _WhitelistScreenState extends State<WhitelistScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            'Whitelist · ${fleet.computerName(widget.computerId)}',
+            l.whitelistOf(fleet.computerName(widget.computerId)),
             overflow: TextOverflow.ellipsis,
           ),
           actions: [
             IconButton(
-              tooltip: 'Refresh',
+              tooltip: l.refresh,
               icon: const Icon(Icons.refresh_rounded),
               onPressed: _load,
             ),
@@ -153,15 +154,12 @@ class _WhitelistScreenState extends State<WhitelistScreen> {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: _saving ? null : () => setState(() => _draft = List.of(_base)),
-                          child: const Text('Undo changes'),
+                          child: Text(l.undoChanges),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: FilledButton(
-                          onPressed: _saving ? null : _save,
-                          child: const Text('Save'),
-                        ),
+                        child: FilledButton(onPressed: _saving ? null : _save, child: Text(l.save)),
                       ),
                     ],
                   ),
@@ -173,9 +171,9 @@ class _WhitelistScreenState extends State<WhitelistScreen> {
                   ? const Center(child: CircularProgressIndicator())
                   : EmptyState(
                       icon: Icons.error_outline_rounded,
-                      title: 'Could not load the whitelist',
+                      title: l.whitelistLoadFailed,
                       message: _error,
-                      action: FilledButton.tonal(onPressed: _load, child: const Text('Try again')),
+                      action: FilledButton.tonal(onPressed: _load, child: Text(l.tryAgain)),
                     ))
             : ListView(
                 padding: const EdgeInsets.only(bottom: 24),
@@ -183,20 +181,18 @@ class _WhitelistScreenState extends State<WhitelistScreen> {
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      'Programs allowed on this computer on top of its profile\'s '
-                      'list, while it runs a profile that allows only listed '
-                      'programs. A program on a blocked list is still stopped.',
+                      l.whitelistIntro,
                       style: t.textTheme.bodyMedium?.copyWith(
                         color: t.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-                  ..._status(info, t),
+                  ..._status(l, info, t),
                   const SizedBox(height: 8),
                   AppListEditor(
                     apps: _draft,
                     enabled: !_saving,
-                    emptyText: 'The whitelist is empty.',
+                    emptyText: l.whitelistEmpty,
                     onChanged: (v) => setState(() => _draft = v),
                   ),
                 ],
@@ -205,7 +201,7 @@ class _WhitelistScreenState extends State<WhitelistScreen> {
     );
   }
 
-  List<Widget> _status(LocalWhitelistInfo info, ThemeData t) {
+  List<Widget> _status(AppLocalizations l, LocalWhitelistInfo info, ThemeData t) {
     final now = DateTime.now();
     final out = <Widget>[];
     void add(IconData icon, String text, Color color) =>
@@ -213,40 +209,25 @@ class _WhitelistScreenState extends State<WhitelistScreen> {
     if (info.reported) {
       add(
         Icons.check_circle_outline_rounded,
-        'The computer reported ${info.apps.length} program${info.apps.length == 1 ? '' : 's'} '
-        '${ago(info.reportedAtUnix.toInt(), now)}.',
+        l.whitelistReported(info.apps.length, ago(l, info.reportedAtUnix.toInt(), now)),
         t.colorScheme.primary,
       );
     } else {
-      add(
-        Icons.help_outline_rounded,
-        'The computer has not reported its whitelist yet.',
-        t.colorScheme.outline,
-      );
+      add(Icons.help_outline_rounded, l.whitelistNotReportedYet, t.colorScheme.outline);
     }
     if (info.pending) {
       add(
         Icons.hourglass_top_rounded,
         info.online
-            ? (info.editableNow
-                  ? 'Waiting for the computer to apply the change…'
-                  : 'Its agent is too old to change the whitelist; it applies after an update.')
-            : 'The computer is offline; it applies the change when it connects.',
+            ? (info.editableNow ? l.whitelistWaiting : l.whitelistAgentOldLater)
+            : l.whitelistOffline,
         Colors.orange.shade700,
       );
     } else if (info.online && !info.editableNow) {
-      add(
-        Icons.update_rounded,
-        'Its agent is too old to change the whitelist from here.',
-        Colors.orange.shade700,
-      );
+      add(Icons.update_rounded, l.whitelistAgentOld, Colors.orange.shade700);
     }
     if (info.error.isNotEmpty) {
-      add(
-        Icons.error_outline_rounded,
-        'The computer could not apply the last change: ${info.error}',
-        t.colorScheme.error,
-      );
+      add(Icons.error_outline_rounded, l.whitelistError(info.error), t.colorScheme.error);
     }
     if (_error != null) add(Icons.cloud_off_rounded, _error!, t.colorScheme.error);
     return [for (final w in out) Padding(padding: const EdgeInsets.only(bottom: 2), child: w)];

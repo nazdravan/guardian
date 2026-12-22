@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../logic/rules.dart';
 import '../logic/time.dart';
 import '../ui/common.dart';
@@ -61,26 +62,25 @@ class _EnrollScreenState extends State<EnrollScreen> {
     final code = _code;
     final target = session.address?.agentUrl ?? '';
     final pin = session.pin;
+    final l = context.l;
     return Scaffold(
-      appBar: AppBar(title: const Text('Add computers')),
+      appBar: AppBar(title: Text(l.addComputers)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Make a code, then run the command on each student computer as '
-            'administrator (Windows) or with sudo (Linux), next to the files of '
-            'the release archive.',
+            l.enrollIntro,
             style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 20),
           DropdownButtonFormField<Int64>(
             initialValue: _room,
-            decoration: const InputDecoration(
-              labelText: 'Room',
-              prefixIcon: Icon(Icons.meeting_room_outlined),
+            decoration: InputDecoration(
+              labelText: l.room,
+              prefixIcon: const Icon(Icons.meeting_room_outlined),
             ),
             items: [
-              const DropdownMenuItem(value: Int64.ZERO, child: Text('No room')),
+              DropdownMenuItem(value: Int64.ZERO, child: Text(l.noRoom)),
               for (final r in fleet.roomList) DropdownMenuItem(value: r.id, child: Text(r.name)),
             ],
             onChanged: _busy
@@ -92,16 +92,16 @@ class _EnrollScreenState extends State<EnrollScreen> {
           ),
           const SizedBox(height: 16),
           SegmentedButton<bool>(
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: true,
-                icon: Icon(Icons.groups_rounded),
-                label: Text('Whole room'),
+                icon: const Icon(Icons.groups_rounded),
+                label: Text(l.wholeRoom),
               ),
               ButtonSegment(
                 value: false,
-                icon: Icon(Icons.computer_rounded),
-                label: Text('One computer'),
+                icon: const Icon(Icons.computer_rounded),
+                label: Text(l.oneComputer),
               ),
             ],
             selected: {_wholeRoom},
@@ -115,8 +115,8 @@ class _EnrollScreenState extends State<EnrollScreen> {
           const SizedBox(height: 8),
           Text(
             _wholeRoom
-                ? 'Up to $_roomUses computers, valid ${formatDuration(_roomTtl)}.'
-                : 'One computer, valid ${formatDuration(_oneTtl)}.',
+                ? l.codeForRoom(_roomUses, formatDuration(l, _roomTtl))
+                : l.codeForOne(formatDuration(l, _oneTtl)),
             style: t.textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
@@ -124,7 +124,7 @@ class _EnrollScreenState extends State<EnrollScreen> {
             onPressed: _busy ? null : _create,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             icon: const Icon(Icons.vpn_key_rounded),
-            label: Text(code == null ? 'Create code' : 'Create another code'),
+            label: Text(code == null ? l.createCode : l.createAnotherCode),
           ),
           if (code != null) ...[
             const SizedBox(height: 24),
@@ -133,7 +133,7 @@ class _EnrollScreenState extends State<EnrollScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    Text('Code', style: t.textTheme.labelLarge),
+                    Text(l.code, style: t.textTheme.labelLarge),
                     const SizedBox(height: 4),
                     SelectableText(
                       code.code,
@@ -145,8 +145,11 @@ class _EnrollScreenState extends State<EnrollScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${fleet.roomName(code.roomId)} · ${code.maxUses == 1 ? 'one computer' : 'up to ${code.maxUses} computers'}'
-                      ' · until ${formatKillTime(code.expiresAtUnix.toInt(), DateTime.now())}',
+                      l.codeSummary(
+                        fleet.roomName(code.roomId),
+                        code.maxUses,
+                        formatKillTime(l, code.expiresAtUnix.toInt(), DateTime.now()),
+                      ),
                       style: t.textTheme.bodySmall,
                       textAlign: TextAlign.center,
                     ),
@@ -155,18 +158,24 @@ class _EnrollScreenState extends State<EnrollScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            CopyBox(
-              label: 'Windows (folder agent-windows)',
-              text: windowsEnrollCommand(target, pin, code.code),
-            ),
+            // Downloaded from GitHub: nothing to unpack on the student computer.
+            CopyBox(label: l.windowsOnline, text: windowsOnlineCommand(target, pin, code.code)),
             const SizedBox(height: 16),
-            CopyBox(
-              label: 'Linux (folder agent-linux)',
-              text: linuxEnrollCommand(target, pin, code.code),
+            CopyBox(label: l.linuxOnline, text: linuxOnlineCommand(target, pin, code.code)),
+            const SizedBox(height: 8),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 8),
+              title: Text(l.fromArchive),
+              children: [
+                CopyBox(label: l.windowsFolder, text: windowsEnrollCommand(target, pin, code.code)),
+                const SizedBox(height: 16),
+                CopyBox(label: l.linuxFolder, text: linuxEnrollCommand(target, pin, code.code)),
+              ],
             ),
             if (pin != null) ...[
               const SizedBox(height: 16),
-              CopyBox(label: 'Certificate SHA-256', text: pin),
+              CopyBox(label: l.certSha256, text: pin),
             ],
           ],
         ],

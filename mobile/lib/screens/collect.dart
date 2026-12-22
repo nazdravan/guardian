@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../logic/rules.dart';
 import '../ui/common.dart';
 
@@ -60,7 +61,7 @@ class _CollectDialogState extends State<_CollectDialog> {
     super.dispose();
   }
 
-  bool get _busy => _results.isEmpty || _results.any((r) => !collectResult(r).done);
+  bool get _busy => _results.isEmpty || _results.any((r) => !collectResult(context.l, r).done);
 
   Future<void> _poll() async {
     try {
@@ -89,24 +90,22 @@ class _CollectDialogState extends State<_CollectDialog> {
   Widget build(BuildContext context) {
     final fleet = context.fleet;
     final t = Theme.of(context);
-    final res = _results.map(collectResult).toList();
+    final l = context.l;
+    final res = _results.map((r) => collectResult(l, r)).toList();
     final ok = res.where((r) => r.ok).length;
     final files = res.fold<int>(0, (n, r) => n + r.files);
     final rows = [
       ..._results,
     ]..sort((a, b) => fleet.computerName(a.computerId).compareTo(fleet.computerName(b.computerId)));
     return AlertDialog(
-      title: Text('Works of ${widget.room.name}'),
+      title: Text(l.worksOf(widget.room.name)),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '$ok of ${_results.length} uploaded ($files ${files == 1 ? 'file' : 'files'}).',
-              style: t.textTheme.titleSmall,
-            ),
+            Text(l.uploadedOf(ok, _results.length, files), style: t.textTheme.titleSmall),
             if (_busy) ...[const SizedBox(height: 8), const LinearProgressIndicator()],
             if (_error != null) ...[
               const SizedBox(height: 8),
@@ -121,13 +120,13 @@ class _CollectDialogState extends State<_CollectDialog> {
                     ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(switch (collectResult(r)) {
+                      leading: Icon(switch (collectResult(context.l, r)) {
                         (ok: true, done: _, text: _, files: _) => Icons.cloud_done_rounded,
                         (ok: false, done: false, text: _, files: _) => Icons.cloud_upload_rounded,
                         _ => Icons.error_outline_rounded,
-                      }, color: collectResult(r).ok ? t.colorScheme.primary : null),
+                      }, color: collectResult(context.l, r).ok ? t.colorScheme.primary : null),
                       title: Text(fleet.computerName(r.computerId)),
-                      subtitle: Text(collectResult(r).text),
+                      subtitle: Text(collectResult(context.l, r).text),
                     ),
                 ],
               ),
@@ -135,7 +134,7 @@ class _CollectDialogState extends State<_CollectDialog> {
           ],
         ),
       ),
-      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(l.close))],
     );
   }
 }

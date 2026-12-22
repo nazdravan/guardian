@@ -132,6 +132,52 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('sign-in screen: the language button', (tester) async {
+    final (session, _, _) = await _app(tester, admin: false, signedIn: false);
+    await tester.tap(find.byTooltip('Language'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Русский'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilledButton, 'Войти'), findsOneWidget);
+    expect(session.language, 'ru');
+    await _end(tester);
+  });
+
+  testWidgets('teacher: the language is chosen in More and kept', (tester) async {
+    final (session, _, _) = await _app(tester, admin: false);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Phone language'), findsOneWidget);
+    await tester.tap(find.text('Language'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Română'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    // Still on More, now in Romanian.
+    expect(find.text('Limba'), findsOneWidget);
+    expect(find.text('Română'), findsOneWidget);
+    await _shot(tester, '23-language-ro');
+    expect(session.language, 'ro');
+    final saved = await tester.runAsync(() => SharedPreferencesAsync().getString('language'));
+    expect(saved, 'ro');
+    await tester.tap(find.text('Săli'));
+    await tester.pumpAndSettle();
+    expect(find.text('6 din 8 conectate'), findsOneWidget);
+    await _shot(tester, '24-rooms-ro');
+    // Back to the phone's language (English in tests).
+    await tester.tap(find.text('Mai mult'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Limba'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Limba telefonului'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.text('Language'), findsOneWidget);
+    expect(session.language, isNull);
+    await _end(tester);
+  });
+
   testWidgets('teacher: rooms, switch profile, stopped programs', (tester) async {
     final (_, _, d) = await _app(tester, admin: false);
     expect(find.text('Sala 12 · Informatică'), findsOneWidget);
@@ -346,8 +392,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Create code'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('--cert-sha256 e0796b1c'), findsOneWidget);
+    // First the online commands, which download the agent from GitHub.
+    expect(find.textContaining("-CertSha256 'e0796b1c"), findsOneWidget);
+    expect(find.textContaining('| sudo sh -s -- wss://192.168.1.10:8443'), findsOneWidget);
+    expect(find.textContaining('--cert-sha256 e0796b1c'), findsNothing);
     await _shot(tester, '15-enroll');
+    // The archive commands are folded.
+    // The list builds lazily: scroll until the folded section exists.
+    await tester.dragUntilVisible(
+      find.text('Without internet: from the unpacked release archive'),
+      find.byType(ListView),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Without internet: from the unpacked release archive'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('--cert-sha256 e0796b1c'), findsOneWidget);
     await _end(tester);
   });
 }

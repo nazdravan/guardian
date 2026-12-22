@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../state/fleet.dart';
 import '../ui/common.dart';
 import 'enroll_screen.dart';
@@ -28,12 +29,13 @@ class _ComputersScreenState extends State<ComputersScreen> {
   @override
   Widget build(BuildContext context) {
     final fleet = context.fleet;
+    final l = context.l;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Computers'),
+        title: Text(l.navComputers),
         actions: [
           IconButton(
-            tooltip: 'Add computers',
+            tooltip: l.addComputers,
             icon: const Icon(Icons.add_link_rounded),
             onPressed: () =>
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const EnrollScreen())),
@@ -64,11 +66,11 @@ class _ComputersScreenState extends State<ComputersScreen> {
                   decoration: InputDecoration(
                     isDense: true,
                     prefixIcon: const Icon(Icons.search_rounded),
-                    hintText: 'Search by name or address',
+                    hintText: l.searchComputers,
                     suffixIcon: _q.text.isEmpty
                         ? null
                         : IconButton(
-                            tooltip: 'Clear',
+                            tooltip: l.clear,
                             icon: const Icon(Icons.close_rounded),
                             onPressed: () => setState(_q.clear),
                           ),
@@ -83,13 +85,13 @@ class _ComputersScreenState extends State<ComputersScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   children: [
                     FilterChip(
-                      label: Text('Online ($online/${all.length})'),
+                      label: Text(l.onlineCount(online, all.length)),
                       selected: _onlineOnly,
                       onSelected: (v) => setState(() => _onlineOnly = v),
                     ),
                     const SizedBox(width: 8),
                     ChoiceChip(
-                      label: const Text('All rooms'),
+                      label: Text(l.allRooms),
                       selected: _room == null,
                       onSelected: (_) => setState(() => _room = null),
                     ),
@@ -111,20 +113,19 @@ class _ComputersScreenState extends State<ComputersScreen> {
                 child: all.isEmpty
                     ? EmptyState(
                         icon: Icons.computer_outlined,
-                        title: 'No computers yet',
-                        message:
-                            'Install the agent on a student computer with a code from "Add computers".',
+                        title: l.noComputersYet,
+                        message: l.noComputersYetHelp,
                         action: FilledButton.tonalIcon(
                           onPressed: () => Navigator.push(
                             context,
                             MaterialPageRoute(builder: (_) => const EnrollScreen()),
                           ),
                           icon: const Icon(Icons.add_link_rounded),
-                          label: const Text('Add computers'),
+                          label: Text(l.addComputers),
                         ),
                       )
                     : shown.isEmpty
-                    ? const EmptyState(icon: Icons.search_off_rounded, title: 'No computer matches')
+                    ? EmptyState(icon: Icons.search_off_rounded, title: l.noComputerMatches)
                     : RefreshIndicator(
                         onRefresh: () async => fleet.retryNow(),
                         child: ListView.builder(

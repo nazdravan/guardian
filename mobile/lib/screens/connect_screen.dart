@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../api/client.dart';
 import '../api/tls.dart';
+import '../l10n/l10n.dart';
 import '../logic/rules.dart';
 import '../state/session.dart';
 import '../ui/common.dart';
+import '../ui/language.dart';
 
 /// Choosing the server (and trusting its certificate), then signing in.
 class ConnectScreen extends StatelessWidget {
@@ -15,25 +17,33 @@ class ConnectScreen extends StatelessWidget {
     final s = context.session;
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _Header(),
-                  const SizedBox(height: 32),
-                  if (s.phase == Phase.server) const _ServerForm() else const _LoginForm(),
-                ],
-              ),
-            ),
-          ),
+        child: Stack(
+          children: [
+            Center(child: _body(s)),
+            // Before sign-in More is out of reach: the language is chosen here.
+            const Positioned(top: 4, right: 4, child: LanguageButton()),
+          ],
         ),
       ),
     );
   }
+
+  Widget _body(Session s) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _Header(),
+            const SizedBox(height: 32),
+            if (s.phase == Phase.server) const _ServerForm() else const _LoginForm(),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _Header extends StatelessWidget {
@@ -49,10 +59,13 @@ class _Header extends StatelessWidget {
           child: Image.asset('assets/icon/ic_launcher.webp', width: 80, height: 80),
         ),
         const SizedBox(height: 16),
-        Text('Guardian', style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Text(
+          context.l.appTitle,
+          style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 4),
         Text(
-          'Programs on the class computers, from your phone',
+          context.l.connectTagline,
           style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
           textAlign: TextAlign.center,
         ),
@@ -93,8 +106,8 @@ class _ServerFormState extends State<_ServerForm> {
     if (a == null) {
       setState(
         () => _error = _address.text.trim().toLowerCase().startsWith('http://')
-            ? 'Guardian always uses https://'
-            : 'Type the server address, e.g. 192.168.1.10 or https://server:8443',
+            ? context.l.connectHttpsOnly
+            : context.l.connectAddressHint,
       );
       return;
     }
@@ -102,7 +115,7 @@ class _ServerFormState extends State<_ServerForm> {
     if (_pin.text.trim().isNotEmpty) {
       pin = normalizePin(_pin.text);
       if (pin == null) {
-        setState(() => _error = 'The fingerprint is 64 hex digits (SHA-256).');
+        setState(() => _error = context.l.connectPinFormat);
         return;
       }
     }
@@ -116,10 +129,7 @@ class _ServerFormState extends State<_ServerForm> {
       if (!mounted) return;
       if (pin != null) {
         if (probe.sha256 != pin) {
-          setState(
-            () =>
-                _error = 'The server answered with another certificate:\n${groupPin(probe.sha256)}',
-          );
+          setState(() => _error = context.l.connectOtherCert(groupPin(probe.sha256)));
           return;
         }
         await session.setServer(a, pin);
@@ -141,14 +151,15 @@ class _ServerFormState extends State<_ServerForm> {
       context: context,
       builder: (ctx) {
         final t = Theme.of(ctx);
+        final l = ctx.l;
         return AlertDialog(
           icon: const Icon(Icons.fingerprint_rounded),
-          title: const Text('Trust this server?'),
+          title: Text(l.trustTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${a.url} uses its own certificate. Its fingerprint is:'),
+              Text(l.trustOwnCert(a.url)),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -162,17 +173,12 @@ class _ServerFormState extends State<_ServerForm> {
                 ),
               ),
               const SizedBox(height: 12),
-              Text(
-                'Compare it with "Certificate SHA-256" in the Guardian console '
-                '(Settings, or Connection info…). The phone remembers it and '
-                'refuses any other certificate later.',
-                style: t.textTheme.bodySmall,
-              ),
+              Text(l.trustCompare, style: t.textTheme.bodySmall),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Trust')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.trust)),
           ],
         );
       },
@@ -183,22 +189,23 @@ class _ServerFormState extends State<_ServerForm> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final l = context.l;
     return AutofillGroup(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Connect to the school server', style: t.textTheme.titleLarge),
+          Text(l.connectTitle, style: t.textTheme.titleLarge),
           const SizedBox(height: 16),
           TextField(
             controller: _address,
             enabled: !_busy,
             keyboardType: TextInputType.url,
             autocorrect: false,
-            decoration: const InputDecoration(
-              labelText: 'Server address',
-              hintText: '192.168.1.10 or https://server:8443',
-              prefixIcon: Icon(Icons.dns_rounded),
-              helperText: 'Port 8443 when none is given',
+            decoration: InputDecoration(
+              labelText: l.serverAddress,
+              hintText: l.serverAddressExample,
+              prefixIcon: const Icon(Icons.dns_rounded),
+              helperText: l.serverPortDefault,
             ),
             onSubmitted: (_) => _continue(),
           ),
@@ -209,7 +216,7 @@ class _ServerFormState extends State<_ServerForm> {
               child: TextButton.icon(
                 onPressed: () => setState(() => _showPin = true),
                 icon: const Icon(Icons.fingerprint_rounded),
-                label: const Text('I have the certificate fingerprint'),
+                label: Text(l.havePin),
               ),
             )
           else ...[
@@ -218,10 +225,10 @@ class _ServerFormState extends State<_ServerForm> {
               controller: _pin,
               enabled: !_busy,
               autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Certificate SHA-256 (optional)',
-                prefixIcon: Icon(Icons.fingerprint_rounded),
-                helperText: 'Leave empty to see it and confirm it on connect',
+              decoration: InputDecoration(
+                labelText: l.pinOptional,
+                prefixIcon: const Icon(Icons.fingerprint_rounded),
+                helperText: l.pinOptionalHelp,
               ),
             ),
           ],
@@ -238,7 +245,7 @@ class _ServerFormState extends State<_ServerForm> {
                     dimension: 22,
                     child: CircularProgressIndicator(strokeWidth: 2.5),
                   )
-                : const Text('Continue'),
+                : Text(l.continueButton),
           ),
         ],
       ),
@@ -274,15 +281,16 @@ class _LoginFormState extends State<_LoginForm> {
 
   Future<void> _submit() async {
     final session = context.session;
+    final l = context.l;
     String? err;
-    if (_login.text.trim().isEmpty) err = 'Type your login.';
-    if (_password.text.isEmpty) err ??= 'Type your password.';
+    if (_login.text.trim().isEmpty) err = l.typeLogin;
+    if (_password.text.isEmpty) err ??= l.typePassword;
     if (_first) {
-      if (_code.text.trim().isEmpty) err = 'Type the code from the server log.';
-      err ??= loginError(_login.text);
-      err ??= passwordError(_password.text);
+      if (_code.text.trim().isEmpty) err = l.typeBootstrapCode;
+      err ??= loginError(l, _login.text);
+      err ??= passwordError(l, _password.text);
       if (err == null && _password.text != _password2.text) {
-        err = 'The passwords are not the same.';
+        err = l.passwordsDiffer;
       }
     }
     if (err != null) {
@@ -303,7 +311,7 @@ class _LoginFormState extends State<_LoginForm> {
       if (!mounted) return;
       var msg = describeError(e, api: session.api);
       if (e is GrpcError && e.code == StatusCode.unauthenticated) {
-        msg = _first ? 'The code is wrong or was already used.' : 'Wrong login or password.';
+        msg = _first ? l.bootstrapCodeWrong : l.wrongLogin;
       }
       setState(() => _error = msg);
     } finally {
@@ -315,6 +323,7 @@ class _LoginFormState extends State<_LoginForm> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final session = context.session;
+    final l = context.l;
     return AutofillGroup(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -349,31 +358,28 @@ class _LoginFormState extends State<_LoginForm> {
               title: Text(session.address?.url ?? ''),
               subtitle: Text(
                 session.pin == null
-                    ? 'Certificate trusted by the phone'
-                    : 'Fingerprint ${session.pin!.substring(0, 16)}…',
+                    ? l.certTrustedByPhone
+                    : l.fingerprintShort(session.pin!.substring(0, 16)),
               ),
               trailing: TextButton(
                 onPressed: _busy ? null : session.changeServer,
-                child: const Text('Change'),
+                child: Text(l.change),
               ),
             ),
           ),
           const SizedBox(height: 24),
-          Text(_first ? 'Create the administrator' : 'Sign in', style: t.textTheme.titleLarge),
+          Text(_first ? l.createAdmin : l.signIn, style: t.textTheme.titleLarge),
           if (_first) ...[
             const SizedBox(height: 4),
-            Text(
-              'Only on a brand-new server: the one-time code is in its log.',
-              style: t.textTheme.bodySmall,
-            ),
+            Text(l.createAdminHelp, style: t.textTheme.bodySmall),
             const SizedBox(height: 16),
             TextField(
               controller: _code,
               enabled: !_busy,
               autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'Bootstrap code',
-                prefixIcon: Icon(Icons.key_rounded),
+              decoration: InputDecoration(
+                labelText: l.bootstrapCode,
+                prefixIcon: const Icon(Icons.key_rounded),
               ),
             ),
           ],
@@ -384,9 +390,9 @@ class _LoginFormState extends State<_LoginForm> {
             autocorrect: false,
             autofillHints: const [AutofillHints.username],
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              labelText: 'Login',
-              prefixIcon: Icon(Icons.person_rounded),
+            decoration: InputDecoration(
+              labelText: l.login,
+              prefixIcon: const Icon(Icons.person_rounded),
             ),
           ),
           const SizedBox(height: 16),
@@ -397,10 +403,10 @@ class _LoginFormState extends State<_LoginForm> {
             autofillHints: [_first ? AutofillHints.newPassword : AutofillHints.password],
             textInputAction: _first ? TextInputAction.next : TextInputAction.done,
             decoration: InputDecoration(
-              labelText: 'Password',
+              labelText: l.password,
               prefixIcon: const Icon(Icons.password_rounded),
               suffixIcon: IconButton(
-                tooltip: _hide ? 'Show password' : 'Hide password',
+                tooltip: _hide ? l.showPassword : l.hidePassword,
                 icon: Icon(_hide ? Icons.visibility_rounded : Icons.visibility_off_rounded),
                 onPressed: () => setState(() => _hide = !_hide),
               ),
@@ -413,10 +419,10 @@ class _LoginFormState extends State<_LoginForm> {
               controller: _password2,
               enabled: !_busy,
               obscureText: _hide,
-              decoration: const InputDecoration(
-                labelText: 'Password again',
-                prefixIcon: Icon(Icons.password_rounded),
-                helperText: 'At least 8 characters',
+              decoration: InputDecoration(
+                labelText: l.passwordAgain,
+                prefixIcon: const Icon(Icons.password_rounded),
+                helperText: l.atLeastChars(8),
               ),
               onSubmitted: (_) => _submit(),
             ),
@@ -434,7 +440,7 @@ class _LoginFormState extends State<_LoginForm> {
                     dimension: 22,
                     child: CircularProgressIndicator(strokeWidth: 2.5),
                   )
-                : Text(_first ? 'Create and sign in' : 'Sign in'),
+                : Text(_first ? l.createAndSignIn : l.signIn),
           ),
           const SizedBox(height: 8),
           TextButton(
@@ -444,9 +450,7 @@ class _LoginFormState extends State<_LoginForm> {
                     _first = !_first;
                     _error = null;
                   }),
-            child: Text(
-              _first ? 'I already have an account' : 'New server? Create the administrator',
-            ),
+            child: Text(_first ? l.haveAccount : l.newServer),
           ),
         ],
       ),

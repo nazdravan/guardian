@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../logic/rules.dart';
 import '../logic/time.dart';
 import '../state/fleet.dart';
@@ -112,17 +113,18 @@ class _KillsScreenState extends State<KillsScreen> {
   }
 
   String _roomLabel(Fleet fleet, Int64 id) {
-    if (id == _allRooms) return 'All rooms';
+    if (id == _allRooms) return context.l.allRooms;
     return fleet.roomName(id);
   }
 
   Future<void> _chooseRoom(Fleet fleet, bool admin) async {
+    final l = context.l;
     final items = <(Int64, String)>[
-      (_allRooms, 'All rooms'),
+      (_allRooms, l.allRooms),
       for (final r in fleet.roomList) (r.id, r.name),
-      if (admin) (_noRoom, 'Not in a room'),
+      if (admin) (_noRoom, l.notInRoom),
     ];
-    final v = await _pick('Room', items, _room);
+    final v = await _pick(l.room, items, _room);
     if (v == null || v == _room) return;
     setState(() {
       _room = v;
@@ -137,8 +139,9 @@ class _KillsScreenState extends State<KillsScreen> {
       ..sort(
         (a, b) => Fleet.displayName(a).toLowerCase().compareTo(Fleet.displayName(b).toLowerCase()),
       );
-    final v = await _pick('Computer', [
-      (Int64.ZERO, 'All computers'),
+    final l = context.l;
+    final v = await _pick(l.computer, [
+      (Int64.ZERO, l.allComputers),
       for (final c in pcs) (c.id, Fleet.displayName(c)),
     ], _computer);
     if (v == null || v == _computer) return;
@@ -147,8 +150,9 @@ class _KillsScreenState extends State<KillsScreen> {
   }
 
   Future<void> _choosePeriod() async {
-    final v = await _pick('Period', [
-      for (final p in Period.values) (Int64(p.index), p.label),
+    final l = context.l;
+    final v = await _pick(l.period, [
+      for (final p in Period.values) (Int64(p.index), p.label(l)),
     ], Int64(_period.index));
     if (v == null) return;
     setState(() => _period = Period.values[v.toInt()]);
@@ -205,6 +209,7 @@ class _KillsScreenState extends State<KillsScreen> {
       showDragHandle: true,
       builder: (ctx) {
         final t = Theme.of(ctx);
+        final l = ctx.l;
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -217,9 +222,9 @@ class _KillsScreenState extends State<KillsScreen> {
                   children: [
                     Text(k.name, style: t.textTheme.titleLarge),
                     Text(
-                      '$name · ${k.user.isEmpty ? 'unknown user' : k.user} · '
-                      '${formatKillTime(k.minuteUnix.toInt(), DateTime.now())} · '
-                      '${k.count == 1 ? 'closed once' : 'closed ${k.count} times'}',
+                      '$name · ${k.user.isEmpty ? l.unknownUser : k.user} · '
+                      '${formatKillTime(l, k.minuteUnix.toInt(), DateTime.now())} · '
+                      '${l.closedTimes(k.count)}',
                       style: t.textTheme.bodySmall,
                     ),
                   ],
@@ -228,11 +233,8 @@ class _KillsScreenState extends State<KillsScreen> {
               if (admin) ...[
                 ListTile(
                   leading: const Icon(Icons.playlist_add_check_rounded),
-                  title: Text(inWhitelist ? 'In the whitelist of $name' : 'Allow on $name'),
-                  subtitle: const Text(
-                    'Adds it to this computer\'s local whitelist. Helps only '
-                    'while it runs a profile that allows listed programs.',
-                  ),
+                  title: Text(inWhitelist ? l.inWhitelistOf(name) : l.allowOn(name)),
+                  subtitle: Text(l.allowOnHelp),
                   enabled: !inWhitelist,
                   onTap: () => Navigator.pop(ctx, 'local'),
                 ),
@@ -240,20 +242,20 @@ class _KillsScreenState extends State<KillsScreen> {
                   ListTile(
                     leading: const Icon(Icons.verified_user_outlined),
                     title: Text(
-                      inProfile ? 'In profile ${profile.name}' : 'Allow in profile ${profile.name}',
+                      inProfile ? l.inProfile(profile.name) : l.allowInProfile(profile.name),
                     ),
-                    subtitle: Text(_profileUse(fleet, profile)),
+                    subtitle: Text(_profileUse(l, fleet, profile)),
                     enabled: !inProfile,
                     onTap: () => Navigator.pop(ctx, 'profile'),
                   )
                 else if (profile != null)
                   ListTile(
                     leading: const Icon(Icons.info_outline_rounded),
-                    title: Text('${profile.name}: ${modeShort(profile.mode).toLowerCase()}'),
+                    title: Text('${profile.name}: ${modeShort(l, profile.mode).toLowerCase()}'),
                     subtitle: Text(
                       profile.mode == Mode.MODE_BLACKLIST
-                          ? 'It was stopped because it is on the blocked list. Remove it from the profile to allow it.'
-                          : 'This profile runs anything.',
+                          ? l.stoppedByBlacklist
+                          : l.profileRunsAnything,
                     ),
                     enabled: false,
                   ),
@@ -261,7 +263,7 @@ class _KillsScreenState extends State<KillsScreen> {
               if (_computer != k.computerId)
                 ListTile(
                   leading: const Icon(Icons.filter_alt_outlined),
-                  title: Text('Only $name'),
+                  title: Text(l.onlyComputer(name)),
                   onTap: () => Navigator.pop(ctx, 'filter'),
                 ),
               const SizedBox(height: 8),
@@ -282,18 +284,18 @@ class _KillsScreenState extends State<KillsScreen> {
     }
   }
 
-  String _profileUse(Fleet fleet, Profile p) {
+  String _profileUse(AppLocalizations l, Fleet fleet, Profile p) {
     final rooms = fleet.roomList
         .where((r) => r.activeProfileId == p.id)
         .map((r) => r.name)
         .toList();
-    final base = 'Every computer using ${p.name} gets it';
-    return rooms.isEmpty ? '$base.' : '$base (now: ${rooms.join(', ')}).';
+    return rooms.isEmpty ? l.profileUse(p.name) : l.profileUseNow(p.name, rooms.join(', '));
   }
 
   Future<void> _allowLocal(Kill k) async {
     final session = context.session;
     final name = context.fleet.computerName(k.computerId);
+    final l = context.l;
     String? done;
     final ok = await run(context, () async {
       final info = await session.call(
@@ -304,12 +306,11 @@ class _KillsScreenState extends State<KillsScreen> {
       );
       switch (allowPlan(info, k.name)) {
         case AllowBadName():
-          throw '"${k.name}" is not a name a whitelist can hold.';
+          throw l.badWhitelistName(k.name);
         case AllowNotReported():
-          throw '$name has not reported its whitelist yet (agent too old or '
-              'never connected), so it cannot be changed safely.';
+          throw l.whitelistNotReported(name);
         case AllowAlready():
-          done = '${k.name} is already in the whitelist of $name';
+          done = l.alreadyInWhitelist(k.name, name);
         case AllowSet(:final apps):
           final r = await session.call(
             (a) => a.admin.setLocalWhitelist(
@@ -317,9 +318,7 @@ class _KillsScreenState extends State<KillsScreen> {
               options: GuardianApi.unary,
             ),
           );
-          done = r.editableNow
-              ? '${k.name} allowed on $name'
-              : '${k.name} allowed on $name; it applies when the computer connects';
+          done = r.editableNow ? l.allowedOn(k.name, name) : l.allowedOnLater(k.name, name);
       }
     });
     if (!mounted || !ok) return;
@@ -330,6 +329,7 @@ class _KillsScreenState extends State<KillsScreen> {
   Future<void> _allowInProfile(Kill k, Int64 profileId) async {
     final session = context.session;
     final fleet = context.fleet;
+    final l = context.l;
     String? done;
     final ok = await run(context, () async {
       // Fresh from the server, so an edit made meanwhile is kept.
@@ -337,15 +337,15 @@ class _KillsScreenState extends State<KillsScreen> {
         (a) => a.admin.listProfiles(Empty(), options: GuardianApi.unary),
       );
       final p = list.profiles.where((p) => p.id == profileId).firstOrNull;
-      if (p == null) throw 'The profile no longer exists.';
+      if (p == null) throw l.profileGone;
       switch (profilePlan(p, k.name)) {
         case ProfileBadName():
-          throw '"${k.name}" is not a name a profile can hold.';
+          throw l.badProfileName(k.name);
         case ProfileNotWhitelist():
-          throw '${p.name} no longer allows only listed programs.';
+          throw l.profileNotWhitelist(p.name);
         case ProfileAlready():
           fleet.putProfile(p);
-          done = '${k.name} is already in ${p.name}';
+          done = l.alreadyInProfile(k.name, p.name);
         case ProfileSet(:final apps):
           final saved = await session.call(
             (a) => a.admin.updateProfile(
@@ -354,7 +354,7 @@ class _KillsScreenState extends State<KillsScreen> {
             ),
           );
           fleet.putProfile(saved);
-          done = '${k.name} allowed in ${p.name}';
+          done = l.allowedIn(k.name, p.name);
       }
     });
     if (ok && mounted) toast(context, done!);
@@ -366,16 +366,17 @@ class _KillsScreenState extends State<KillsScreen> {
     final admin = context.session.isAdmin;
     final t = Theme.of(context);
     final fixedComputer = widget.computerId != null;
+    final l = context.l;
     final title = fixedComputer
-        ? 'Stopped on ${fleet.computerName(widget.computerId!)}'
-        : (widget.standalone ? 'Stopped · ${_roomLabel(fleet, _room)}' : 'Stopped programs');
+        ? l.stoppedOn(fleet.computerName(widget.computerId!))
+        : (widget.standalone ? l.stoppedIn(_roomLabel(fleet, _room)) : l.stoppedPrograms);
     return Scaffold(
       appBar: AppBar(
         title: Text(title, overflow: TextOverflow.ellipsis),
         automaticallyImplyLeading: widget.standalone,
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: l.refresh,
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loading ? null : _load,
           ),
@@ -401,7 +402,7 @@ class _KillsScreenState extends State<KillsScreen> {
                 if (!fixedComputer) ...[
                   _FilterChip(
                     icon: Icons.computer_outlined,
-                    label: _computer == 0 ? 'All computers' : fleet.computerName(_computer),
+                    label: _computer == 0 ? l.allComputers : fleet.computerName(_computer),
                     active: _computer != 0,
                     onTap: () => _chooseComputer(fleet),
                   ),
@@ -409,7 +410,7 @@ class _KillsScreenState extends State<KillsScreen> {
                 ],
                 _FilterChip(
                   icon: Icons.schedule_rounded,
-                  label: _period.label,
+                  label: _period.label(l),
                   active: _period != Period.today,
                   onTap: _choosePeriod,
                 ),
@@ -423,15 +424,16 @@ class _KillsScreenState extends State<KillsScreen> {
   }
 
   Widget _body(Fleet fleet, ThemeData t) {
+    final l = context.l;
     if (_loading && _kills.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_error != null && _kills.isEmpty) {
       return EmptyState(
         icon: Icons.error_outline_rounded,
-        title: 'Could not load the list',
+        title: l.loadFailed,
         message: _error,
-        action: FilledButton.tonal(onPressed: _load, child: const Text('Try again')),
+        action: FilledButton.tonal(onPressed: _load, child: Text(l.tryAgain)),
       );
     }
     if (_kills.isEmpty) {
@@ -442,8 +444,8 @@ class _KillsScreenState extends State<KillsScreen> {
             const SizedBox(height: 80),
             EmptyState(
               icon: Icons.check_circle_outline_rounded,
-              title: 'Nothing was stopped',
-              message: '${_period.label}: no program was closed here.',
+              title: l.nothingStopped,
+              message: l.nothingStoppedIn(_period.label(l)),
             ),
           ],
         ),
@@ -456,7 +458,7 @@ class _KillsScreenState extends State<KillsScreen> {
       final d = dayKey(k.minuteUnix.toInt());
       if (d != day) {
         day = d;
-        items.add(SectionTitle(formatDay(k.minuteUnix.toInt(), now)));
+        items.add(SectionTitle(formatDay(l, k.minuteUnix.toInt(), now)));
       }
       items.add(
         _KillTile(
@@ -471,7 +473,7 @@ class _KillsScreenState extends State<KillsScreen> {
       items.add(
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Text('Only the newest $_limit rows are shown.', style: t.textTheme.bodySmall),
+          child: Text(l.newestRowsOnly(_limit), style: t.textTheme.bodySmall),
         ),
       );
     }
@@ -499,6 +501,7 @@ class _KillTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final k = kill;
+    final l = context.l;
     return ListTile(
       onTap: onTap,
       leading: SizedBox(
@@ -517,12 +520,12 @@ class _KillTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        '$computer · ${k.user.isEmpty ? '—' : k.user}${allowed ? ' · allowed' : ''}',
+        '$computer · ${k.user.isEmpty ? '—' : k.user}${allowed ? ' · ${l.allowedMark}' : ''}',
         overflow: TextOverflow.ellipsis,
       ),
       trailing: k.count > 1
           ? Tooltip(
-              message: 'Starts closed (closes less than 3 s apart count once)',
+              message: l.startsClosedHelp,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(

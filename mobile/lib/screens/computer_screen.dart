@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../logic/time.dart';
 import '../state/fleet.dart';
 import '../ui/common.dart';
@@ -25,29 +26,30 @@ class ComputerScreen extends StatelessWidget {
   }
 
   Future<void> _rename(BuildContext context, Computer c) async {
+    final l = context.l;
     final name = await promptText(
       context,
-      title: 'Rename computer',
-      label: 'Name',
+      title: l.renameComputer,
+      label: l.name,
       initial: c.name,
-      validate: (v) => v.trim().isEmpty
-          ? 'Type a name'
-          : (v.trim().length > 64 ? 'At most 64 characters' : null),
+      validate: (v) =>
+          v.trim().isEmpty ? l.typeName : (v.trim().length > 64 ? l.atMostChars(64) : null),
     );
     if (name == null || name == c.name || !context.mounted) return;
-    await _update(context, UpdateComputerRequest(id: c.id, name: name), 'Renamed');
+    await _update(context, UpdateComputerRequest(id: c.id, name: name), l.renamed);
   }
 
   Future<void> _pickRoom(BuildContext context, Computer c) async {
     final fleet = context.fleet;
+    final l = context.l;
     final picked = await showModalBottomSheet<Int64>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (ctx) => _Picker(
-        title: 'Room of ${Fleet.displayName(c)}',
+        title: l.roomOf(Fleet.displayName(c)),
         items: [
-          (Int64.ZERO, 'Not in a room', Icons.do_not_disturb_on_outlined),
+          (Int64.ZERO, l.notInRoom, Icons.do_not_disturb_on_outlined),
           for (final r in fleet.roomList) (r.id, r.name, Icons.meeting_room_outlined),
         ],
         current: c.roomId,
@@ -57,7 +59,7 @@ class ComputerScreen extends StatelessWidget {
     await _update(
       context,
       UpdateComputerRequest(id: c.id, roomId: picked),
-      'Moved to ${fleet.roomName(picked)}',
+      l.movedTo(fleet.roomName(picked)),
     );
   }
 
@@ -65,15 +67,16 @@ class ComputerScreen extends StatelessWidget {
     final fleet = context.fleet;
     await fleet.reloadProfiles().catchError((_) {});
     if (!context.mounted) return;
+    final l = context.l;
     final picked = await showModalBottomSheet<Int64>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (ctx) => _Picker(
-        title: 'Exception profile',
-        subtitle: 'This computer follows it whatever its room runs.',
+        title: l.exceptionProfile,
+        subtitle: l.exceptionHelp,
         items: [
-          (Int64.ZERO, 'No exception (follow the room)', Icons.do_not_disturb_on_outlined),
+          (Int64.ZERO, l.noException, Icons.do_not_disturb_on_outlined),
           for (final p in fleet.profileList) (p.id, p.name, modeIcon(p.mode)),
         ],
         current: c.exceptionProfileId,
@@ -83,18 +86,17 @@ class ComputerScreen extends StatelessWidget {
     await _update(
       context,
       UpdateComputerRequest(id: c.id, exceptionProfileId: picked),
-      picked == 0 ? 'Exception removed' : 'Exception: ${fleet.profileName(picked)}',
+      picked == 0 ? l.exceptionRemoved : l.exceptionSet(fleet.profileName(picked)),
     );
   }
 
   Future<void> _revoke(BuildContext context, Computer c) async {
+    final l = context.l;
     final ok = await confirm(
       context,
-      title: 'Revoke ${Fleet.displayName(c)}?',
-      message:
-          'The server forgets this computer and refuses its key. To bring it '
-          'back, enroll it again with a new code.',
-      yes: 'Revoke',
+      title: l.revokeTitle(Fleet.displayName(c)),
+      message: l.revokeMessage,
+      yes: l.revoke,
       danger: true,
     );
     if (!ok || !context.mounted) return;
@@ -103,7 +105,7 @@ class ComputerScreen extends StatelessWidget {
       await context.session.call(
         (a) => a.admin.revokeComputer(ComputerIdRequest(id: c.id), options: GuardianApi.unary),
       );
-    }, done: '${Fleet.displayName(c)} revoked');
+    }, done: l.revoked(Fleet.displayName(c)));
     if (done) nav.pop();
   }
 
@@ -115,13 +117,11 @@ class ComputerScreen extends StatelessWidget {
       listenable: fleet,
       builder: (context, _) {
         final c = fleet.computers[computerId];
+        final l = context.l;
         if (c == null) {
           return Scaffold(
             appBar: AppBar(),
-            body: const EmptyState(
-              icon: Icons.computer_outlined,
-              title: 'This computer is no longer here',
-            ),
+            body: EmptyState(icon: Icons.computer_outlined, title: l.computerGone),
           );
         }
         final t = Theme.of(context);
@@ -134,9 +134,9 @@ class ComputerScreen extends StatelessWidget {
               if (admin)
                 PopupMenuButton<String>(
                   onSelected: (v) => v == 'rename' ? _rename(context, c) : _revoke(context, c),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'rename', child: Text('Rename')),
-                    PopupMenuItem(value: 'revoke', child: Text('Revoke…')),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'rename', child: Text(l.rename)),
+                    PopupMenuItem(value: 'revoke', child: Text(l.revokeMenu)),
                   ],
                 ),
             ],
@@ -163,7 +163,7 @@ class ComputerScreen extends StatelessWidget {
                                   const SizedBox(width: 8),
                                   Flexible(
                                     child: Text(
-                                      computerStatus(c, now),
+                                      computerStatus(l, c, now),
                                       style: t.textTheme.titleMedium,
                                     ),
                                   ),
@@ -196,7 +196,7 @@ class ComputerScreen extends StatelessWidget {
                         ),
                       ),
                       icon: const Icon(Icons.block_rounded),
-                      label: const Text('Stopped programs'),
+                      label: Text(l.stoppedPrograms),
                     ),
                     if (admin)
                       FilledButton.tonalIcon(
@@ -205,25 +205,25 @@ class ComputerScreen extends StatelessWidget {
                           MaterialPageRoute(builder: (_) => WhitelistScreen(computerId: c.id)),
                         ),
                         icon: const Icon(Icons.playlist_add_check_rounded),
-                        label: const Text('Local whitelist'),
+                        label: Text(l.localWhitelist),
                       ),
                   ],
                 ),
               ),
-              const SectionTitle('Policy'),
+              SectionTitle(l.policy),
               ListTile(
                 leading: const Icon(Icons.meeting_room_outlined),
-                title: const Text('Room'),
+                title: Text(l.room),
                 subtitle: Text(fleet.roomName(c.roomId)),
                 trailing: admin ? const Icon(Icons.edit_outlined) : null,
                 onTap: admin ? () => _pickRoom(context, c) : null,
               ),
               ListTile(
                 leading: const Icon(Icons.star_outline_rounded),
-                title: const Text('Exception profile'),
+                title: Text(l.exceptionProfile),
                 subtitle: Text(
                   c.exceptionProfileId == 0
-                      ? 'None — follows the room'
+                      ? l.noExceptionShort
                       : fleet.profileName(c.exceptionProfileId),
                 ),
                 trailing: admin ? const Icon(Icons.edit_outlined) : null,
@@ -231,20 +231,20 @@ class ComputerScreen extends StatelessWidget {
               ),
               ListTile(
                 leading: Icon(modeIcon(effective?.mode ?? Mode.MODE_UNSPECIFIED)),
-                title: const Text('Runs now'),
+                title: Text(l.runsNow),
                 subtitle: Text(
                   effective == null
                       ? fleet.profileName(c.effectiveProfileId)
-                      : '${effective.name} · ${modeLabel(effective.mode)}',
+                      : '${effective.name} · ${modeLabel(l, effective.mode)}',
                 ),
               ),
-              const SectionTitle('Details'),
-              _Info('Name on the computer', c.hostname.isEmpty ? '—' : c.hostname),
-              _Info('System', c.os.isEmpty ? '—' : c.os),
-              _Info('Agent version', c.agentVersion.isEmpty ? '—' : c.agentVersion),
-              _Info('Addresses', c.lanAddresses.isEmpty ? '—' : c.lanAddresses.join(', ')),
-              _Info('Last seen', c.online ? 'Now' : ago(c.lastSeenUnix.toInt(), now)),
-              _Info('Id', '${c.id}'),
+              SectionTitle(l.details),
+              _Info(l.hostname, c.hostname.isEmpty ? '—' : c.hostname),
+              _Info(l.system, c.os.isEmpty ? '—' : c.os),
+              _Info(l.agentVersion, c.agentVersion.isEmpty ? '—' : c.agentVersion),
+              _Info(l.addresses, c.lanAddresses.isEmpty ? '—' : c.lanAddresses.join(', ')),
+              _Info(l.lastSeen, c.online ? l.now : ago(l, c.lastSeenUnix.toInt(), now)),
+              _Info(l.id, '${c.id}'),
             ],
           ),
         );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api/client.dart';
+import '../l10n/l10n.dart';
 import '../logic/rules.dart';
 import '../ui/common.dart';
 
@@ -52,6 +53,7 @@ Future<void> shutdownRoom(BuildContext context, Room room) async {
 /// Lets the computers of a kept-off [room] start again.
 Future<void> letRoomStart(BuildContext context, Room room) async {
   final fleet = context.fleet;
+  final l = context.l;
   await run(context, () async {
     final r = await context.session.call(
       (a) => a.control.setRoomPower(
@@ -60,7 +62,7 @@ Future<void> letRoomStart(BuildContext context, Room room) async {
       ),
     );
     fleet.putRoom(r);
-  }, done: '${room.name}: computers can start');
+  }, done: l.canStart(room.name));
 }
 
 class _AskDialog extends StatefulWidget {
@@ -81,17 +83,18 @@ class _AskDialogState extends State<_AskDialog> {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final offline = widget.total - widget.online;
+    final l = context.l;
     return AlertDialog(
       icon: Icon(Icons.power_settings_new_rounded, color: t.colorScheme.error),
-      title: Text('Shut down ${widget.room.name}?'),
+      title: Text(l.shutDownTitle(widget.room.name)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '${widget.online} online ${widget.online == 1 ? 'computer' : 'computers'} '
-            'will power off now. Unsaved work on them is lost.'
-            '${offline > 0 ? ' $offline offline: skipped.' : ''}',
+            offline > 0
+                ? '${l.shutDownNow(widget.online)} ${l.offlineSkipped(offline)}'
+                : l.shutDownNow(widget.online),
           ),
           const SizedBox(height: 8),
           CheckboxListTile(
@@ -99,16 +102,13 @@ class _AskDialogState extends State<_AskDialog> {
             onChanged: (v) => setState(() => _keepOff = v ?? false),
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('Keep them off'),
-            subtitle: const Text(
-              'A computer started later shuts down again as soon as it reaches the '
-              'server, until you let them start. Without internet it runs.',
-            ),
+            title: Text(l.keepOff),
+            subtitle: Text(l.keepOffHelp),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: t.colorScheme.error,
@@ -117,7 +117,7 @@ class _AskDialogState extends State<_AskDialog> {
           onPressed: widget.online == 0 && !_keepOff
               ? null
               : () => Navigator.pop(context, _keepOff),
-          child: const Text('Shut down'),
+          child: Text(l.shutDown),
         ),
       ],
     );
@@ -173,7 +173,7 @@ class _ProgressDialogState extends State<_ProgressDialog> {
       if (!mounted) return;
       setState(() => _error = describeError(e, api: context.session.api));
     }
-    final waiting = _results.isEmpty || _results.any((r) => !shutdownResult(r).done);
+    final waiting = _results.isEmpty || _results.any((r) => !shutdownResult(context.l, r).done);
     if (waiting && DateTime.now().difference(_started) < _pollFor) {
       _timer = Timer(const Duration(seconds: 1), _poll);
     }
@@ -183,19 +183,20 @@ class _ProgressDialogState extends State<_ProgressDialog> {
   Widget build(BuildContext context) {
     final fleet = context.fleet;
     final t = Theme.of(context);
-    final ok = _results.where((r) => shutdownResult(r).ok).length;
+    final l = context.l;
+    final ok = _results.where((r) => shutdownResult(context.l, r).ok).length;
     final rows = [
       ..._results,
     ]..sort((a, b) => fleet.computerName(a.computerId).compareTo(fleet.computerName(b.computerId)));
     return AlertDialog(
-      title: Text('Shutting down ${widget.room.name}'),
+      title: Text(l.shuttingDownRoom(widget.room.name)),
       content: SizedBox(
         width: double.maxFinite,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$ok of ${_results.length} shutting down.', style: t.textTheme.titleSmall),
+            Text(l.shuttingDownOf(ok, _results.length), style: t.textTheme.titleSmall),
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(_error!, style: TextStyle(color: t.colorScheme.error)),
@@ -209,13 +210,13 @@ class _ProgressDialogState extends State<_ProgressDialog> {
                     ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(switch (shutdownResult(r)) {
+                      leading: Icon(switch (shutdownResult(context.l, r)) {
                         (ok: true, done: _, text: _) => Icons.power_settings_new_rounded,
                         (ok: false, done: false, text: _) => Icons.schedule_rounded,
                         _ => Icons.error_outline_rounded,
-                      }, color: shutdownResult(r).ok ? t.colorScheme.primary : null),
+                      }, color: shutdownResult(context.l, r).ok ? t.colorScheme.primary : null),
                       title: Text(fleet.computerName(r.computerId)),
-                      subtitle: Text(shutdownResult(r).text),
+                      subtitle: Text(shutdownResult(context.l, r).text),
                     ),
                 ],
               ),
@@ -223,7 +224,7 @@ class _ProgressDialogState extends State<_ProgressDialog> {
           ],
         ),
       ),
-      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(l.close))],
     );
   }
 }
