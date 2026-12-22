@@ -195,6 +195,13 @@ contain `listening on <addr>`, `certificate sha256: <hex>` and, until the first 
 - Linux: `packaging/server-linux/guardian-server.service` (user `guardian`, `StateDirectory=guardian`,
   `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `CAP_NET_BIND_SERVICE`) and
   `install.sh` (idempotent; prints the pin and bootstrap code from the journal).
+- One command from GitHub (`packaging/online/install-server.{sh,ps1}.in`, release assets `install-server.sh` /
+  `install-server.ps1` with the packages `guardian-server-linux.tar.gz` / `guardian-server-windows.zip`; see
+  `specs/setup.md`, "Installing from GitHub"): Linux `wget -qO- …/releases/latest/download/install-server.sh |
+  sudo sh` runs `install.sh`; Windows copies `guardian-server.exe` and `guardian-cli.exe` to
+  `C:\Program Files\Guardian Server` and runs `service install`, or, when `GuardianServer` exists, stops it,
+  replaces the exe it runs (wherever that is) and starts it again; then prints the new log lines with the pin
+  and the bootstrap code. Running either again upgrades and keeps the data (same pin).
 - Windows: `service install` gives the data directory a protected ACL (SYSTEM + Administrators only),
   registers `GuardianServer` (automatic start, LocalSystem) with the current options and adds the
   firewall rule `Guardian Server` for the port; `uninstall` removes service and rule. As a service the

@@ -167,5 +167,10 @@ jobs:
         run: |
           update=()
           if [ -d dist/agent-update ]; then update=(dist/agent-update/*); fi
-          gh release create "$V" "dist/guardian-$V.zip" "${update[@]}" \
+          # The online installers (packages and scripts) and the console alone, made by package.sh.
+          online=(dist/guardian-server-windows.zip dist/guardian-server-linux.tar.gz \
+            dist/guardian-agent-windows.zip dist/guardian-agent-linux.tar.gz \
+            dist/install-server.ps1 dist/install-server.sh dist/install-agent.ps1 dist/install-agent.sh \
+            dist/guardian-console.exe)
+          gh release create "$V" "dist/guardian-$V.zip" "${online[@]}" "${update[@]}" \
             --title "Guardian $V" --target "$GITHUB_SHA" --generate-notes

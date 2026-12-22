@@ -4,7 +4,10 @@ use egui::RichText;
 
 use super::ConsoleApp;
 use crate::backend::{Action, Backend};
-use crate::connect_info::{self, agent_target, lan_fallback, linux_command, windows_command};
+use crate::connect_info::{
+    self, agent_target, lan_fallback, linux_command, linux_online_command, windows_command,
+    windows_online_command,
+};
 use crate::embedded::EmbeddedState;
 use crate::settings::Mode;
 
@@ -94,18 +97,39 @@ impl<B: Backend> ConsoleApp<B> {
                     code.max_uses,
                     if code.max_uses == 1 { "" } else { "s" }
                 ));
-                let win = windows_command(&target, &code.code);
-                let lin = linux_command(&target, &code.code);
-                ui.strong("Windows (run as administrator, from the unpacked agent-windows folder)");
+                // Downloaded from GitHub: nothing to unpack on the student computer.
+                let win = windows_online_command(&target, &code.code);
+                let lin = linux_online_command(&target, &code.code);
+                ui.strong(
+                    "Windows: in a command prompt or PowerShell opened as administrator \
+                     (downloads the agent from GitHub)",
+                );
                 ui.label(RichText::new(&win).monospace());
                 if ui.button("Copy Windows command").clicked() {
                     ui.ctx().copy_text(win.clone());
                 }
-                ui.strong("Linux (in the unpacked agent folder)");
+                ui.strong("Linux: in a terminal (downloads the agent from GitHub)");
                 ui.label(RichText::new(&lin).monospace());
                 if ui.button("Copy Linux command").clicked() {
                     ui.ctx().copy_text(lin.clone());
                 }
+                ui.collapsing(
+                    "Without internet: from the unpacked release archive",
+                    |ui| {
+                        let win = windows_command(&target, &code.code);
+                        let lin = linux_command(&target, &code.code);
+                        ui.strong("Windows (as administrator, in the agent-windows folder)");
+                        ui.label(RichText::new(&win).monospace());
+                        if ui.button("Copy").clicked() {
+                            ui.ctx().copy_text(win.clone());
+                        }
+                        ui.strong("Linux (in the agent-linux folder)");
+                        ui.label(RichText::new(&lin).monospace());
+                        if ui.button("Copy").clicked() {
+                            ui.ctx().copy_text(lin.clone());
+                        }
+                    },
+                );
                 if let Mode::Embedded { port } = mode {
                     let ips = lan_fallback(&addrs, port);
                     if !ips.is_empty() {

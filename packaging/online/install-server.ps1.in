@@ -1,0 +1,103 @@
+# Guardian server installer for Windows: downloads the server of release @VERSION@
+# from GitHub, checks its SHA-256, copies guardian-server.exe and guardian-cli.exe
+# to C:\Program Files\Guardian Server and installs the GuardianServer service
+# (port 8443, firewall rule included). Published next to each release; run it
+# in a command prompt or PowerShell opened as administrator:
+#
+#   powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://github.com/@REPO@/releases/latest/download/install-server.ps1')))"
+#
+# Running it again upgrades the server and keeps its data (database and
+# certificate, so the certificate SHA-256 does not change). Shows the lines the
+# admin needs: the address, the certificate SHA-256 and the bootstrap code.
+# Works with PowerShell 4 (Windows 8.1) and later. ASCII only: it is read as text.
+param(
+    [string]$InstallDir = (Join-Path $env:ProgramFiles 'Guardian Server')
+)
+$ErrorActionPreference = 'Stop'
+$Version = '@VERSION@'
+$Sha256 = '@SHA256@'
+$Url = "https://github.com/@REPO@/releases/download/$Version/guardian-server-windows.zip"
+$ServiceName = 'GuardianServer'
+$Log = Join-Path $env:ProgramData 'Guardian Server\guardian-server.log'
+
+$me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Write-Host 'Run it in a command prompt or PowerShell opened as administrator.' -ForegroundColor Red
+    exit 5
+}
+if (-not [Environment]::Is64BitOperatingSystem) {
+    Write-Host 'The Guardian server needs 64-bit Windows.' -ForegroundColor Red
+    exit 1
+}
+
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$dir = Join-Path ([IO.Path]::GetTempPath()) ('guardian-' + [Guid]::NewGuid().ToString('N'))
+$rc = 1
+try {
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    $zip = Join-Path $dir 'server.zip'
+    Write-Host "Downloading the Guardian server $Version..."
+    (New-Object Net.WebClient).DownloadFile($Url, $zip)
+    $got = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
+    if ($got -ne $Sha256) { throw "The download is damaged (SHA-256 $got, expected $Sha256)." }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $dir)
+
+    # Only the new lines of the log belong to this start.
+    $from = 0
+    if (Test-Path $Log) { $from = (Get-Item $Log).Length }
+
+    $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+    if ($svc) {
+        # Upgrade the exe the service runs, wherever it was installed.
+        $path = (Get-WmiObject Win32_Service -Filter "Name='$ServiceName'").PathName
+        if ($path -match '^"([^"]+)"' -or $path -match '^(\S+)') {
+            $InstallDir = Split-Path -Parent $Matches[1]
+        }
+    }
+    if ($svc -and $svc.Status -ne 'Stopped') {
+        Write-Host 'Stopping the running server...'
+        Stop-Service -Name $ServiceName -Force
+        (Get-Service -Name $ServiceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    }
+    New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+    foreach ($f in 'guardian-server.exe', 'guardian-cli.exe', 'README.txt') {
+        Copy-Item -Force -Path (Join-Path $dir "server-windows\$f") -Destination $InstallDir
+    }
+    $exe = Join-Path $InstallDir 'guardian-server.exe'
+    if ($svc) {
+        Start-Service -Name $ServiceName
+        $rc = 0
+    } else {
+        $p = Start-Process -FilePath $exe -ArgumentList @('service', 'install') -Wait -PassThru -NoNewWindow
+        $rc = $p.ExitCode
+    }
+    if ($rc -eq 0) {
+        $lines = @()
+        for ($i = 0; $i -lt 30; $i++) {
+            if (Test-Path $Log) {
+                $s = New-Object IO.FileStream($Log, 'Open', 'Read', 'ReadWrite')
+                try {
+                    [void]$s.Seek([Math]::Min($from, $s.Length), 'Begin')
+                    $text = (New-Object IO.StreamReader($s)).ReadToEnd()
+                } finally { $s.Close() }
+                $lines = @($text -split "`r?`n" | Where-Object { $_ -match 'listening on|certificate sha256:|bootstrap code:' })
+                if ($text -match 'certificate sha256:') { break }
+            }
+            Start-Sleep -Seconds 1
+        }
+        Write-Host ''
+        Write-Host "Guardian server $Version is running (service $ServiceName, $InstallDir)."
+        $lines | ForEach-Object { Write-Host $_ }
+        Write-Host ''
+        Write-Host 'Give the certificate sha256 to the console and the agents (pinning).'
+        Write-Host 'The bootstrap code is shown only until the first admin is created.'
+        Write-Host "Log: $Log"
+    }
+} catch {
+    Write-Host $_.Exception.Message -ForegroundColor Red
+    $rc = 1
+} finally {
+    Remove-Item -Recurse -Force -Path $dir -ErrorAction SilentlyContinue
+}
+exit $rc

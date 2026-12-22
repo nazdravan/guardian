@@ -4,7 +4,8 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::time::{Duration, Instant};
 
 use guardian_console::connect_info::{
-    AgentTarget, agent_target, lan_fallback, linux_command, no_agent_warning, windows_command,
+    AgentTarget, agent_target, lan_fallback, linux_command, linux_online_command, no_agent_warning,
+    windows_command, windows_online_command,
 };
 use guardian_console::embedded::EmbeddedState;
 use guardian_console::settings::Mode;
@@ -115,4 +116,33 @@ fn no_agent_warning_after_two_minutes() {
         false,
         now
     ));
+}
+
+#[test]
+fn online_commands_fetch_the_installer_of_the_newest_release() {
+    let mut t = AgentTarget {
+        server: "wss://srv:8443".into(),
+        cert_sha256: Some(pin()),
+    };
+    assert_eq!(
+        windows_online_command(&t, "ABCD-1234"),
+        format!(
+            "powershell -NoProfile -Command \"[Net.ServicePointManager]::SecurityProtocol='Tls12'; \
+             & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString(\
+             'https://github.com/nazdravan/guardian/releases/latest/download/install-agent.ps1'))) \
+             -Server 'wss://srv:8443' -Code 'ABCD-1234' -CertSha256 '{}'\"",
+            pin()
+        )
+    );
+    assert_eq!(
+        linux_online_command(&t, "C"),
+        format!(
+            "wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh \
+             | sudo sh -s -- wss://srv:8443 C {}",
+            pin()
+        )
+    );
+    t.cert_sha256 = None;
+    assert!(windows_online_command(&t, "C").ends_with("-Code 'C'\""));
+    assert!(linux_online_command(&t, "C").ends_with("wss://srv:8443 C"));
 }

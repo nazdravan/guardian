@@ -148,10 +148,18 @@ kills less than 3 s apart once; the header's hover text says so); filters **Comp
   (or "offline; it applies it when it connects", or "agent too old") and the last error from the computer.
   `GetLocalWhitelist` again every 3 s while a change waits, else every 30 s. Closed on logout and in fallback mode.
 - **Connection info…:** a room code (50 uses, 1 day) or a single-computer code (15 min), then the exact
-  commands with **Copy**:
-  - Windows: `guardian-agent.exe enroll --server wss://<host>:<port> [--cert-sha256 <pin>] --code <code>` and
-    `guardian-agent.exe service install`;
-  - Linux: `sudo ./install.sh wss://<host>:<port> <code> [<pin>]`;
+  commands with **Copy** (`connect_info.rs`). First the online installers, which download the agent from the
+  newest GitHub release, so nothing has to be unpacked on the student computer (see
+  [Installing from GitHub](setup.md#installing-from-github)):
+  - Windows (command prompt or PowerShell opened as administrator): `powershell -NoProfile -Command
+    "[Net.ServicePointManager]::SecurityProtocol='Tls12'; & ([scriptblock]::Create((New-Object
+    Net.WebClient).DownloadString('https://github.com/nazdravan/guardian/releases/latest/download/install-agent.ps1')))
+    -Server 'wss://<host>:<port>' -Code '<code>' [-CertSha256 '<pin>']"`;
+  - Linux: `wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh | sudo sh
+    -s -- wss://<host>:<port> <code> [<pin>]`;
+  - folded under "Without internet: from the unpacked release archive": `start "" /wait guardian-setup.exe
+    install --server wss://<host>:<port> [--cert-sha256 <pin>] --code <code>` (in `agent-windows`) and
+    `sudo ./install.sh wss://<host>:<port> <code> [<pin>]` (in `agent-linux`);
   - embedded: the PC's private IPv4 addresses as a fallback when agents cannot resolve its name.
 
 ## Roles and confirmations

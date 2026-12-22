@@ -61,6 +61,10 @@ jobs:
           targets: i686-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --workspace
+      # The online installers, in Windows PowerShell 5.1 like on the school computers
+      # (the server one installs the GuardianServer service and removes it).
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-install-agent.ps1
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-install-server.ps1
       # GitHub's Windows runners are administrators, so the ETW test runs too.
       - run: cargo test -p guardian-core -p guardian-proto -p guardian-local -p guardian-platform --features guardian-platform/testing -- --include-ignored
       - run: cargo test -p guardian-agent

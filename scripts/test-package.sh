@@ -45,6 +45,56 @@ X64="$(unzip -p "$ZIP" "$N/agent-windows/bin/x64/guardian-agent.exe")"
 X86="$(unzip -p "$ZIP" "$N/agent-windows/bin/x86/guardian-agent.exe")"
 [ "$X86" = "fake win32/guardian-agent.exe" ] || { echo "FAIL: x86 agent: $X86"; exit 1; }
 
+# The online install: the server and agent packages alone and the scripts that
+# fetch them, filled in with this version and each package's SHA-256; the console alone.
+O="$T/out"
+for f in guardian-server-windows.zip guardian-server-linux.tar.gz guardian-agent-windows.zip \
+  guardian-agent-linux.tar.gz install-server.ps1 install-server.sh install-agent.ps1 install-agent.sh \
+  guardian-console.exe; do
+  [ -f "$O/$f" ] || { echo "FAIL: $f missing"; exit 1; }
+done
+cmp -s "$O/guardian-console.exe" "$T/win32/guardian-console.exe" || { echo "FAIL: guardian-console.exe differs"; exit 1; }
+zip_has() { # <zip> <top dir> <paths...>
+  local z="$1" top="$2" list; shift 2
+  list="$(unzip -Z1 "$O/$z")"
+  for p in "$@"; do
+    grep -qx "$p" <<<"$list" || { echo "FAIL: $p not in $z"; echo "$list"; exit 1; }
+  done
+  if grep -qv "^$top/" <<<"$list"; then echo "FAIL: $z holds more than $top/"; exit 1; fi
+}
+zip_has guardian-agent-windows.zip agent-windows agent-windows/guardian-setup.exe \
+  agent-windows/bin/x64/guardian-agent.exe agent-windows/bin/x86/guardian-worker.exe
+zip_has guardian-server-windows.zip server-windows server-windows/guardian-server.exe \
+  server-windows/guardian-cli.exe server-windows/README.txt
+tar_has() { # <tar.gz> <top dir> <executable> <paths...>
+  local z="$1" top="$2" x="$3" list; shift 3
+  list="$(tar -tzf "$O/$z")"
+  for p in "$@"; do
+    grep -qx "$p" <<<"$list" || { echo "FAIL: $p not in $z"; echo "$list"; exit 1; }
+  done
+  if grep -qv "^$top/" <<<"$list"; then echo "FAIL: $z holds more than $top/"; exit 1; fi
+  tar -tvzf "$O/$z" "$x" | grep -q '^-rwxr-xr-x' || { echo "FAIL: $x is not executable in $z"; exit 1; }
+}
+tar_has guardian-agent-linux.tar.gz agent-linux agent-linux/guardian-agent agent-linux/install.sh \
+  agent-linux/guardian-agent agent-linux/guardian-worker agent-linux/guardian-agent.service
+tar_has guardian-server-linux.tar.gz server-linux server-linux/guardian-server server-linux/install.sh \
+  server-linux/guardian-server server-linux/guardian-cli server-linux/guardian-server.service
+for pair in install-agent.ps1:guardian-agent-windows.zip install-agent.sh:guardian-agent-linux.tar.gz \
+  install-server.ps1:guardian-server-windows.zip install-server.sh:guardian-server-linux.tar.gz; do
+  s="${pair%%:*}" pkg="${pair##*:}"
+  if grep -q '@[A-Z0-9]*@' "$O/$s"; then echo "FAIL: $s keeps a placeholder"; grep '@[A-Z0-9]*@' "$O/$s"; exit 1; fi
+  grep -q "$(sha256sum "$O/$pkg" | cut -d' ' -f1)" "$O/$s" || { echo "FAIL: $s lacks the SHA-256 of $pkg"; exit 1; }
+  grep -q "releases/download/\$VERSION/$pkg\|releases/download/\$Version/$pkg" "$O/$s" \
+    || { echo "FAIL: $s does not download $pkg"; exit 1; }
+  grep -q "'$VERSION'\|=$VERSION\$" "$O/$s" || { echo "FAIL: $s is not for $VERSION"; exit 1; }
+done
+for s in install-agent.sh install-server.sh; do
+  sh -n "$O/$s" || { echo "FAIL: $s is not valid sh"; exit 1; }
+done
+for s in install-agent.ps1 install-server.ps1; do
+  if LC_ALL=C grep -q '[^ -~[:space:]]' "$O/$s"; then echo "FAIL: $s is not ASCII"; exit 1; fi
+done
+
 # A missing binary stops the script with its name.
 rm "$T/win32/guardian-setup.exe"
 if "$ROOT/scripts/package.sh" --linux "$T/linux" --win64 "$T/win64" --win32 "$T/win32" --out "$T/out2" > "$T/log2" 2>&1; then

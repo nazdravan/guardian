@@ -6,8 +6,15 @@ Use it when the server should run all the time on a Windows machine. To run
 the server only while the teacher's window is open, use guardian-console.exe
 ("Run the server on this computer") instead.
 
-Install (in an administrator prompt, from this folder)
-------------------------------------------------------
+Install with one command (downloads the newest release; administrator prompt)
+------------------------------------------------------------------------------
+    powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://github.com/nazdravan/guardian/releases/latest/download/install-server.ps1')))"
+
+It installs or upgrades the service below and shows the certificate SHA-256
+and the bootstrap code.
+
+Install by hand (in an administrator prompt, from this folder)
+--------------------------------------------------------------
     copy guardian-server.exe "C:\Program Files\Guardian Server\"
     "C:\Program Files\Guardian Server\guardian-server.exe" service install
 
@@ -16,8 +23,9 @@ self-signed certificate, is in C:\ProgramData\Guardian Server\ (SYSTEM and
 Administrators only). Install the exe from a folder only administrators can
 write, such as Program Files: the service runs it as LocalSystem.
 
-Open TCP port 8443 for the school network:
-    netsh advfirewall firewall add rule name="Guardian server" dir=in action=allow protocol=TCP localport=8443 remoteip=localsubnet
+service install adds the firewall rule "Guardian Server" for TCP port 8443.
+To allow only the school network:
+    netsh advfirewall firewall set rule name="Guardian Server" new remoteip=localsubnet
 
 First administrator
 -------------------

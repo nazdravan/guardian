@@ -1,0 +1,44 @@
+#!/bin/sh
+# Guardian agent installer for Linux: downloads the agent of release @VERSION@
+# from GitHub, checks its SHA-256 and runs agent-linux/install.sh. Published
+# next to each release; the phone app and the console print the line that runs it:
+#
+#   wget -qO- https://github.com/@REPO@/releases/latest/download/install-agent.sh | sudo sh -s -- wss://SERVER:8443 CODE [CERT_SHA256]
+#
+# (curl -fsSL instead of wget -qO- works too.)
+set -eu
+VERSION=@VERSION@
+SHA256=@SHA256@
+URL="https://github.com/@REPO@/releases/download/$VERSION/guardian-agent-linux.tar.gz"
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Run it with sudo: ... | sudo sh -s -- wss://server:port CODE [CERT_SHA256]" >&2
+    exit 1
+fi
+if [ $# -lt 2 ]; then
+    echo "Usage: ... | sudo sh -s -- wss://server:port CODE [CERT_SHA256]" >&2
+    exit 1
+fi
+case "$(uname -m)" in
+    x86_64 | amd64) ;;
+    *) echo "The Guardian agent is built for 64-bit x86 only (this is $(uname -m))." >&2; exit 1 ;;
+esac
+
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+echo "Downloading the Guardian agent $VERSION..."
+if command -v curl >/dev/null 2>&1; then
+    curl -fsSL -o "$T/agent.tar.gz" "$URL"
+elif command -v wget >/dev/null 2>&1; then
+    wget -qO "$T/agent.tar.gz" "$URL"
+else
+    echo "Neither curl nor wget is installed." >&2
+    exit 1
+fi
+GOT=$(sha256sum "$T/agent.tar.gz" | cut -d' ' -f1)
+if [ "$GOT" != "$SHA256" ]; then
+    echo "The download is damaged (SHA-256 $GOT, expected $SHA256)." >&2
+    exit 1
+fi
+tar -xzf "$T/agent.tar.gz" -C "$T"
+sh "$T/agent-linux/install.sh" "$@"

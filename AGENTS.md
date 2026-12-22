@@ -15,7 +15,7 @@ written in Rust (on `main` since 3.0.1; the 2.x Go code was removed in stage 3c 
   computers, users, enrollment, local fallback mode
 - **Setup** (`guardian-setup`) — Windows installer/diagnostics for the agent, window + command line
 - **CLI** (`guardian-cli`) — the gRPC API for scripts
-- **Mobile** (`mobile/`, Flutter) — the Android app, rewritten for 3.0: the gRPC API over pinned TLS (rooms,
+- **Mobile** (`mobile/`, Flutter) — the Android app, rewritten for 3.0, in five languages: the gRPC API over pinned TLS (rooms,
   profile switch, opening a link on a room, shutting a room down, collecting works, stopped programs, local whitelist, admin screens); not in the release archive yet
 
 Design: [`specs/2026-11-17-rust-rewrite-design.md`](specs/2026-11-17-rust-rewrite-design.md). Per component:
@@ -62,12 +62,16 @@ cargo deny check
   guardian-agent --test real_linux`.
 - Windows code is checked locally with `cargo clippy --target x86_64-pc-windows-gnu` / `i686-pc-windows-gnu`;
   its tests (incl. ETW and `guardian-setup`'s `winhost`) run in the CI `windows` job.
-- Scripts: `bash scripts/agent-update.sh` (a release's signed agent-update assets), `bash scripts/test-package.sh` (archive layout), `python3 -I scripts/check-workflows.py`,
+- Scripts: `bash scripts/agent-update.sh` (a release's signed agent-update assets), `bash scripts/test-package.sh` (archive layout and the online installers),
+  `powershell -File scripts/test-install-agent.ps1` and `scripts/test-install-server.ps1` (Windows CI:
+  `install-agent.ps1`; `install-server.ps1` installs and removes the real service, after `cargo build`), `python3 -I scripts/check-workflows.py`,
   `bash scripts/check-no-go.sh --docs`, `bash scripts/check-docs.sh` (links and the landing page's i18n keys).
 
 ## Android app (`mobile/`)
 
-Flutter (Dart ≥ 3.9), Material 3. `lib/gen/` is generated from `proto/guardian/v1/{api,common}.proto` by
+Flutter (Dart ≥ 3.9), Material 3, in five languages (en, ro, ru, es, de: `lib/l10n/app_<lang>.arb`, English is
+the template; `lib/l10n/gen/` is written by `flutter gen-l10n` from `l10n.yaml` and committed; a new text goes
+into all five files). `lib/gen/` is generated from `proto/guardian/v1/{api,common}.proto` by
 `mobile/tool/gen-proto.sh` (`protoc` + `protoc-gen-dart` from `dart pub global activate protoc_plugin`; commit
 the result, never edit it); a proto change needs it rerun. Layers and screens: [`specs/mobile.md`](specs/mobile.md).
 
@@ -113,7 +117,10 @@ guardian-<VERSION>.zip
 `.github/workflows/release.yml` runs **only on push to `main`**: a `linux` and a `windows` job build and test,
 `package` packs the zip and publishes a GitHub Release only when `VERSION` names a version with no tag yet.
 Windows binaries are signed (Authenticode) only when the `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`
-secrets exist. Next to the zip, a release carries the agents' self-update files (`scripts/agent-update.sh`:
+secrets exist. Next to the zip, a release carries the online installers (`guardian-{server,agent}-windows.zip`,
+`guardian-{server,agent}-linux.tar.gz`, `install-{server,agent}.ps1`, `install-{server,agent}.sh`, from
+`packaging/online/*.in`; `README.md` gives the server's one-line commands, the phone app and the console print
+the agent's, see `specs/setup.md`), `guardian-console.exe` alone and the agents' self-update files (`scripts/agent-update.sh`:
 `guardian-agent-<platform>[.exe]`, `guardian-worker-<platform>[.exe]` for `linux-x86_64`, `windows-x86_64`,
 `windows-x86`, and `agent-update.txt` + `.sig`), signed with the secret `AGENT_UPDATE_SIGNING_KEY` (PEM of the
 ed25519 key whose public half is `guardian_core::update::RELEASE_PUBLIC_KEY`; the maintainer keeps a copy

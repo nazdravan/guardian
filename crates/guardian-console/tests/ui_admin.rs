@@ -205,11 +205,21 @@ fn connection_info_shows_commands_after_new_code() {
         room_id: 10,
     }));
     h.run();
-    // Windows: guardian-setup.exe install …; Linux: install.sh <server> <code>.
+    // First the online installers, downloaded from GitHub.
+    h.get_by_label_contains("-Server 'wss://srv.school:8443' -Code 'ABCD-1234'");
+    h.get_by_label_contains("| sudo sh -s -- wss://srv.school:8443 ABCD-1234");
+    // The archive commands: guardian-setup.exe install …; install.sh <server> <code>.
+    assert!(
+        h.query_by_label_contains("guardian-setup.exe install --server")
+            .is_none(),
+        "the archive commands start folded"
+    );
+    h.get_by_label("Without internet: from the unpacked release archive")
+        .click();
+    h.run();
     h.get_by_label_contains(
         "guardian-setup.exe install --server wss://srv.school:8443 --code ABCD-1234",
     );
-    h.get_by_label("Windows (run as administrator, from the unpacked agent-windows folder)");
     h.get_by_label_contains("sudo ./install.sh wss://srv.school:8443 ABCD-1234");
 }
 

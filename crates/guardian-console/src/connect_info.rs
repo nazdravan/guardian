@@ -42,6 +42,51 @@ pub fn agent_target(mode: &Mode, hostname: &str, port_override: Option<u16>) -> 
     }
 }
 
+/// Where the online installers are: the newest release of the repository
+/// agents update from.
+fn online_url(file: &str) -> String {
+    format!(
+        "https://github.com/{}/releases/latest/download/{file}",
+        guardian_core::update::REPO
+    )
+}
+
+/// One line for a command prompt or PowerShell opened as administrator on a
+/// Windows student computer: downloads `install-agent.ps1` from the newest
+/// release (it fetches the agent, checks its SHA-256 and runs
+/// `guardian-setup.exe install`). Nothing to unpack first. TLS 1.2 is switched
+/// on for Windows 8.1, whose PowerShell does not use it by default.
+pub fn windows_online_command(t: &AgentTarget, code: &str) -> String {
+    let pin = t
+        .cert_sha256
+        .as_deref()
+        .map(|p| format!(" -CertSha256 '{p}'"))
+        .unwrap_or_default();
+    format!(
+        "powershell -NoProfile -Command \"[Net.ServicePointManager]::SecurityProtocol='Tls12'; \
+         & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('{}'))) \
+         -Server '{}' -Code '{code}'{pin}\"",
+        online_url("install-agent.ps1"),
+        t.server
+    )
+}
+
+/// One line for a Linux student computer: downloads `install-agent.sh` from the
+/// newest release (it fetches the agent, checks its SHA-256 and runs
+/// `agent-linux/install.sh`).
+pub fn linux_online_command(t: &AgentTarget, code: &str) -> String {
+    let pin = t
+        .cert_sha256
+        .as_deref()
+        .map(|p| format!(" {p}"))
+        .unwrap_or_default();
+    format!(
+        "wget -qO- {} | sudo sh -s -- {} {code}{pin}",
+        online_url("install-agent.sh"),
+        t.server
+    )
+}
+
 /// The command for an elevated prompt on a Windows student computer (`guardian-setup.exe`).
 pub fn windows_command(t: &AgentTarget, code: &str) -> String {
     let pin = t

@@ -45,35 +45,107 @@ mode for when the internet is down.**
 
 ## Quick Start
 
-Download `guardian-<version>.zip` from the [releases](../../releases) and unpack it.
+Everything installs with one command that downloads the newest release from GitHub and checks its SHA-256. On
+Windows, open **Command Prompt or PowerShell as administrator** (works on Windows 8.1 and later); on Linux the
+commands need `sudo` and a 64-bit x86 machine (`curl -fsSL` works in place of `wget -qO-`).
 
 ### 1. Server
 
-- **Linux:** `cd server-linux && sudo ./install.sh` — a systemd service on port 8443 with a self-signed
-  certificate. The script prints the certificate SHA-256 and a bootstrap code.
-- **Windows (always on):** `server-windows/README.txt` — `guardian-server.exe service install`.
-- **On the teacher's PC, only while the console is open:** skip this step and choose *Run the server on this
-  computer* in the console.
+The server runs all the time on one machine of the school network (port 8443, self-signed certificate).
 
-Create the first administrator: in the console (*Connect to a server*, then the bootstrap code) or
-`guardian-cli init --server https://SERVER:8443 --cert-sha256 SHA256 --code BOOTSTRAP --login admin` (the
-password is read from standard input).
+**Linux** (a systemd service; data in `/var/lib/guardian`):
 
-### 2. Console
+```sh
+wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-server.sh | sudo sh
+```
 
-Run `console-windows/guardian-console.exe`, connect, create rooms and profiles, and give teachers their rooms.
-**Connection info…** creates an enrollment code and shows the exact install command for the agents.
+**Windows** (64-bit; the `GuardianServer` service in `C:\Program Files\Guardian Server`, data in
+`C:\ProgramData\Guardian Server`, firewall rule for port 8443 included):
 
-### 3. Agents
+```bat
+powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://github.com/nazdravan/guardian/releases/latest/download/install-server.ps1')))"
+```
 
-- **Windows:** unpack `agent-windows/` on the student computer and run `guardian-setup.exe` as administrator
-  (fill in the server, the certificate SHA-256 and the code), or
+Both print what you need next:
+
+```
+listening on 0.0.0.0:8443
+certificate sha256: 3f9a…   ← the pin: the console, the phone app and the agents check it
+bootstrap code: K7QX-…      ← one-time, only until the first administrator exists
+```
+
+The lines are also in the server's log: `journalctl -u guardian-server` on Linux,
+`C:\ProgramData\Guardian Server\guardian-server.log` on Windows. **Upgrade:** run the same command again; the
+database and the certificate are kept, so the pin does not change.
+
+**No separate server:** on the teacher's PC, skip this step and choose *Run the server on this computer* in the
+console; the server then runs only while the console is open.
+
+### 2. Console and the first administrator
+
+Download [`guardian-console.exe`](https://github.com/nazdravan/guardian/releases/latest/download/guardian-console.exe)
+(Windows, no install needed) and run it. Choose *Connect to a server*, enter `SERVER:8443`, the certificate
+SHA-256 and the bootstrap code, and create the first administrator. Then create rooms and profiles, and give
+teachers their rooms.
+
+From a terminal instead: `guardian-cli init --server https://SERVER:8443 --cert-sha256 SHA256 --code BOOTSTRAP
+--login admin` (installed next to the server; the password is read from standard input).
+
+### 3. Agents (student computers)
+
+In the console, **Connection info…** (or in the phone app, *More → Add computers*) creates an enrollment code for
+a room and shows the exact command with the server, the code and the pin filled in, ready to copy. It looks like
+this:
+
+**Windows:**
+
+```bat
+powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://github.com/nazdravan/guardian/releases/latest/download/install-agent.ps1'))) -Server 'wss://SERVER:8443' -Code 'CODE' -CertSha256 'SHA256'"
+```
+
+**Linux:**
+
+```sh
+wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh | sudo sh -s -- wss://SERVER:8443 CODE SHA256
+```
+
+The Windows installer finds and, if you agree, removes Guardian 2.x. The computer appears in the console, in the
+room of its code, and follows the room's profile. One code can enroll a whole room. Agents update themselves:
+*Settings → Agent updates* in the console.
+
+### 4. Android app
+
+The app is in `mobile/` and not in the releases yet: build it with `cd mobile && bash build.sh` (Flutter; the APK
+is written to `dist/guardian.apk`). Sign in with the server address, the pin and your account. Teachers
+switch profiles, open a link, shut a room down and collect works; administrators also add computers.
+
+### Without internet on the computers
+
+Download `guardian-<version>.zip` from the [releases](../../releases) on another machine, copy it over and unpack
+it:
+
+- **Server, Linux:** `cd server-linux && sudo ./install.sh`
+- **Server, Windows:** see `server-windows/README.txt` (`guardian-server.exe service install`)
+- **Console:** `console-windows/guardian-console.exe`
+- **Agent, Windows:** run `agent-windows/guardian-setup.exe` as administrator (fill in the server, the
+  certificate SHA-256 and the code), or in an administrator `cmd`:
   `start "" /wait guardian-setup.exe install --server wss://SERVER:8443 --code CODE [--cert-sha256 SHA256]`
-  in an administrator `cmd` (`start /wait` makes the prompt wait for the setup and keep its exit code).
-  It finds and, if you agree, removes Guardian 2.x.
-- **Linux:** `cd agent-linux && sudo ./install.sh wss://SERVER:8443 CODE [SHA256]`.
+  (`start /wait` makes the prompt wait for the setup and keep its exit code)
+- **Agent, Linux:** `cd agent-linux && sudo ./install.sh wss://SERVER:8443 CODE [SHA256]`
 
-The computer appears in the console, in the room of its code, and follows the room's profile.
+The console's Connection info shows these commands too, under *Without internet*.
+
+### Removing
+
+- **Agent, Windows:** from the unpacked `agent-windows/` (the release zip or
+  [`guardian-agent-windows.zip`](https://github.com/nazdravan/guardian/releases/latest/download/guardian-agent-windows.zip)),
+  run `guardian-setup.exe` as administrator → *Uninstall…*, or `guardian-setup.exe uninstall --yes` (add
+  `--purge` to delete its enrollment, key and whitelist too)
+- **Agent, Linux:** from the unpacked `agent-linux/` (the release zip or
+  [`guardian-agent-linux.tar.gz`](https://github.com/nazdravan/guardian/releases/latest/download/guardian-agent-linux.tar.gz)):
+  `sudo sh uninstall.sh`
+- **Server, Windows:** `"C:\Program Files\Guardian Server\guardian-server.exe" service uninstall`
+- **Server, Linux:** `sudo systemctl disable --now guardian-server`
 
 ## How it works
 
