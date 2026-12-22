@@ -7,7 +7,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
@@ -90,11 +89,15 @@ fn sigterm_and_wait(child: &mut Child, what: &str) {
     }
 }
 
-/// Starts the test "game" (a copy of `sleep`).
+/// Starts the test "game" (a copy of `sh`).
 fn game(exe: &Path) -> Child {
-    // argv[0] "sleep": the multi-call coreutils (uutils, Ubuntu 26.04) pick the
-    // program by it; the executable's own name is still the copy's.
-    Command::new(exe).arg0("sleep").arg("60").spawn().unwrap()
+    // A copy of the shell blocked in `read` (stdin stays open): not coreutils,
+    // whose multi-call build (uutils, Ubuntu 26.04) refuses a renamed copy.
+    Command::new(exe)
+        .args(["-c", "read x"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap()
 }
 
 fn killed_within(child: &mut Child, within: Duration) -> bool {
@@ -191,7 +194,7 @@ fn server_agent_cli_on_real_linux() {
 
     // 4. The game dies.
     let exe = d.path().join("guardian-test-game");
-    std::fs::copy("/bin/sleep", &exe).unwrap();
+    std::fs::copy("/bin/sh", &exe).unwrap();
     let mut g = game(&exe);
     assert!(
         killed_within(&mut g, Duration::from_secs(10)),

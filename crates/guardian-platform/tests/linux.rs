@@ -1,7 +1,6 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -21,17 +20,17 @@ fn wait_exit(child: &mut std::process::Child, within: Duration) -> bool {
 
 fn spawn_game(dir: &std::path::Path) -> std::process::Child {
     let exe = dir.join("guardian-test-game");
-    std::fs::copy("/bin/sleep", &exe).unwrap();
+    std::fs::copy("/bin/sh", &exe).unwrap();
     // Another test forking while the copy was open for writing keeps a writable
     // descriptor in its child until that child execs: the start fails with
     // ETXTBSY ("Text file busy") for a moment, so it is retried.
     let end = Instant::now() + Duration::from_secs(5);
     loop {
-        // argv[0] "sleep": the multi-call coreutils (uutils, Ubuntu 26.04) pick the
-        // program by it; the executable's own name is still the copy's.
+        // A copy of the shell blocked in `read` (stdin stays open): not coreutils,
+        // whose multi-call build (uutils, Ubuntu 26.04) refuses a renamed copy.
         let started = Command::new(&exe)
-            .arg0("sleep")
-            .arg("30")
+            .args(["-c", "read x"])
+            .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .spawn();
         match started {
