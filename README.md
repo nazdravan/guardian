@@ -83,8 +83,16 @@ console; the server then runs only while the console is open.
 
 ### 2. Console and the first administrator
 
-Download [`guardian-console.exe`](https://github.com/nazdravan/guardian/releases/latest/download/guardian-console.exe)
-(Windows, no install needed) and run it. Choose *Connect to a server*, enter `SERVER:8443`, the certificate
+- **Windows:** download
+  [`guardian-console.exe`](https://github.com/nazdravan/guardian/releases/latest/download/guardian-console.exe)
+  (no install needed) and run it.
+- **Linux** (adds *Guardian Console* to the applications menu; X11 or Wayland):
+
+  ```sh
+  wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-console.sh | sudo sh
+  ```
+
+In the console, choose *Connect to a server*, enter `SERVER:8443`, the certificate
 SHA-256 and the bootstrap code, and create the first administrator. Then create rooms and profiles, and give
 teachers their rooms.
 
@@ -131,7 +139,8 @@ it:
 
 - **Server, Linux:** `cd server-linux && sudo ./install.sh`
 - **Server, Windows:** see `server-windows/README.txt` (`guardian-server.exe service install`)
-- **Console:** `console-windows/guardian-console.exe`
+- **Console:** `console-windows/guardian-console.exe` (Windows); `cd console-linux && sudo ./install.sh`, or
+  just `./guardian-console` (Linux)
 - **Agent, Windows:** run `agent-windows/guardian-setup.exe` as administrator (fill in the server, the
   certificate SHA-256 and the code), or in an administrator `cmd`:
   `start "" /wait guardian-setup.exe install --server wss://SERVER:8443 --code CODE [--cert-sha256 SHA256]`
@@ -151,6 +160,9 @@ The console's Connection info shows these commands too, under *Without internet*
   `sudo sh uninstall.sh`
 - **Server, Windows:** `"C:\Program Files\Guardian Server\guardian-server.exe" service uninstall`
 - **Server, Linux:** `sudo systemctl disable --now guardian-server`
+- **Console, Linux:** `sudo sh console-linux/install.sh --uninstall` (from the release zip or
+  [`guardian-console-linux.tar.gz`](https://github.com/nazdravan/guardian/releases/latest/download/guardian-console-linux.tar.gz));
+  on Windows just delete `guardian-console.exe`
 
 ## How it works
 

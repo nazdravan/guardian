@@ -2,7 +2,7 @@
 # GitHub Release only when ./VERSION names a version that has no tag yet.
 #
 #   guardian-<version>.zip
-#     server-linux/  server-windows/  console-windows/  agent-windows/  agent-linux/
+#     server-linux/  server-windows/  console-windows/  console-linux/  agent-windows/  agent-linux/
 #   guardian.apk (the Android app, next to the zip)
 #
 # Linux binaries come from the linux job, Windows ones (64-bit server, CLI and
@@ -38,12 +38,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --workspace --bins
       - run: cargo test --workspace --all-features
-      - run: cargo build --release -p guardian-server -p guardian-cli -p guardian-agent -p guardian-worker
+      - run: cargo build --release -p guardian-server -p guardian-cli -p guardian-agent -p guardian-worker -p guardian-console
       - name: Collect the Linux binaries
         run: |
           mkdir -p bin-linux
           cp target/release/guardian-server target/release/guardian-cli \
-             target/release/guardian-agent target/release/guardian-worker bin-linux/
+             target/release/guardian-agent target/release/guardian-worker \
+             target/release/guardian-console bin-linux/
       - uses: actions/upload-artifact@v4
         with:
           name: bin-linux
@@ -226,6 +227,7 @@ jobs:
           online=(dist/guardian-server-windows.zip dist/guardian-server-linux.tar.gz \
             dist/guardian-agent-windows.zip dist/guardian-agent-linux.tar.gz \
             dist/install-server.ps1 dist/install-server.sh dist/install-agent.ps1 dist/install-agent.sh \
+            dist/guardian-console-linux.tar.gz dist/install-console.sh \
             dist/guardian-console.exe bins/guardian-apk/guardian.apk)
           gh release create "$V" "dist/guardian-$V.zip" "${online[@]}" "${update[@]}" \
             --title "Guardian $V" --target "$GITHUB_SHA" --generate-notes

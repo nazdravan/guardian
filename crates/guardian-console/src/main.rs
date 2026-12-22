@@ -62,6 +62,9 @@ fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
 fn native_options(renderer: eframe::Renderer) -> eframe::NativeOptions {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Guardian Console")
+        // The Wayland app id / X11 class: matches StartupWMClass in
+        // packaging/console-linux/guardian-console.desktop.
+        .with_app_id("guardian-console")
         .with_inner_size([1100.0, 720.0])
         .with_min_inner_size([800.0, 520.0]);
     if let Ok(icon) =

@@ -177,6 +177,8 @@ deleting a room or profile, revoking a computer, disabling a user, changing the 
   fails; `GUARDIAN_RENDERER=gl|wgpu` picks the first. wgpu asks for the **integrated** GPU
   (`PowerPreference::LowPower`; `WGPU_POWER_PREF=low|high|none` overrides); `guardian-setup` uses the same
   options (wgpu first, `GUARDIAN_RENDERER=gl` forces OpenGL).
+- The window's app id (Wayland) / class (X11) is `guardian-console`, the `StartupWMClass` of the menu entry
+  that `packaging/console-linux/install.sh` installs.
 - eframe is built with its `clipboard` feature (it is off with `default-features = false`); without it copy and
   paste did nothing in any text field. On GNOME Wayland arboard logs that it falls back to the X11 clipboard.
 
@@ -207,6 +209,14 @@ deleting a room or profile, revoking a computer, disabling a user, changing the 
 
 CI: the `linux` job runs them all; the `windows` job runs the crate's tests and builds
 `guardian-console.exe` for `i686-pc-windows-msvc` (artifact `console-windows`).
+
+Release: `console-windows/guardian-console.exe` (also published alone) and, from the release's `linux` job
+(ubuntu-22.04, so it runs on Ubuntu 22.04 / Debian 12 and newer), `console-linux/`: `guardian-console`,
+`install.sh` (root; `/usr/local/bin/guardian-console`, the menu entry
+`/usr/local/share/applications/guardian-console.desktop` and its icon in `/usr/local/share/pixmaps`; `--uninstall`
+removes them, the users' settings stay), `README.txt`. `guardian-console-linux.tar.gz` holds that folder alone and
+`install-console.sh` fetches it (`wget -qO- …/releases/latest/download/install-console.sh | sudo sh`, see
+`specs/setup.md`).
 
 ## Manual checks on Windows (before release)
 

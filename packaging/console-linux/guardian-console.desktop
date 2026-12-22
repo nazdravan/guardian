@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Guardian Console
+Comment=Control which programs run on the computers of a class
+Exec=/usr/local/bin/guardian-console
+Icon=/usr/local/share/pixmaps/guardian-console.png
+StartupWMClass=guardian-console
+Categories=Education;
+Terminal=false

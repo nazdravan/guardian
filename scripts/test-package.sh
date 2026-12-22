@@ -13,7 +13,7 @@ fake() { # <dir> <names...>
   mkdir -p "$d"
   for n in "$@"; do printf 'fake %s/%s\n' "$(basename "$d")" "$n" > "$d/$n"; done
 }
-fake "$T/linux" guardian-server guardian-cli guardian-agent guardian-worker
+fake "$T/linux" guardian-server guardian-cli guardian-agent guardian-worker guardian-console
 fake "$T/win64" guardian-server.exe guardian-cli.exe guardian-agent.exe guardian-worker.exe
 fake "$T/win32" guardian-agent.exe guardian-worker.exe guardian-console.exe guardian-setup.exe
 
@@ -28,6 +28,8 @@ for p in \
   server-linux/guardian-server server-linux/guardian-cli server-linux/guardian-server.service server-linux/install.sh \
   server-windows/guardian-server.exe server-windows/guardian-cli.exe server-windows/README.txt \
   console-windows/guardian-console.exe console-windows/README.txt \
+  console-linux/guardian-console console-linux/README.txt console-linux/install.sh \
+  console-linux/guardian-console.desktop console-linux/guardian-console.png \
   agent-windows/guardian-setup.exe agent-windows/README.txt \
   agent-windows/bin/x64/guardian-agent.exe agent-windows/bin/x64/guardian-worker.exe \
   agent-windows/bin/x86/guardian-agent.exe agent-windows/bin/x86/guardian-worker.exe \
@@ -50,7 +52,7 @@ X86="$(unzip -p "$ZIP" "$N/agent-windows/bin/x86/guardian-agent.exe")"
 O="$T/out"
 for f in guardian-server-windows.zip guardian-server-linux.tar.gz guardian-agent-windows.zip \
   guardian-agent-linux.tar.gz install-server.ps1 install-server.sh install-agent.ps1 install-agent.sh \
-  guardian-console.exe; do
+  guardian-console-linux.tar.gz install-console.sh guardian-console.exe; do
   [ -f "$O/$f" ] || { echo "FAIL: $f missing"; exit 1; }
 done
 cmp -s "$O/guardian-console.exe" "$T/win32/guardian-console.exe" || { echo "FAIL: guardian-console.exe differs"; exit 1; }
@@ -79,7 +81,9 @@ tar_has guardian-agent-linux.tar.gz agent-linux agent-linux/guardian-agent agent
   agent-linux/guardian-agent agent-linux/guardian-worker agent-linux/guardian-agent.service
 tar_has guardian-server-linux.tar.gz server-linux server-linux/guardian-server server-linux/install.sh \
   server-linux/guardian-server server-linux/guardian-cli server-linux/guardian-server.service
-for pair in install-agent.ps1:guardian-agent-windows.zip install-agent.sh:guardian-agent-linux.tar.gz \
+tar_has guardian-console-linux.tar.gz console-linux console-linux/guardian-console console-linux/install.sh \
+  console-linux/guardian-console console-linux/guardian-console.desktop console-linux/guardian-console.png
+for pair in install-console.sh:guardian-console-linux.tar.gz install-agent.ps1:guardian-agent-windows.zip install-agent.sh:guardian-agent-linux.tar.gz \
   install-server.ps1:guardian-server-windows.zip install-server.sh:guardian-server-linux.tar.gz; do
   s="${pair%%:*}" pkg="${pair##*:}"
   if grep -q '@[A-Z0-9]*@' "$O/$s"; then echo "FAIL: $s keeps a placeholder"; grep '@[A-Z0-9]*@' "$O/$s"; exit 1; fi
@@ -88,8 +92,8 @@ for pair in install-agent.ps1:guardian-agent-windows.zip install-agent.sh:guardi
     || { echo "FAIL: $s does not download $pkg"; exit 1; }
   grep -q "'$VERSION'\|=$VERSION\$" "$O/$s" || { echo "FAIL: $s is not for $VERSION"; exit 1; }
 done
-for s in install-agent.sh install-server.sh; do
-  sh -n "$O/$s" || { echo "FAIL: $s is not valid sh"; exit 1; }
+for s in "$O/install-agent.sh" "$O/install-server.sh" "$O/install-console.sh" "$ROOT/packaging/console-linux/install.sh"; do
+  sh -n "$s" || { echo "FAIL: $s is not valid sh"; exit 1; }
 done
 for s in install-agent.ps1 install-server.ps1; do
   if LC_ALL=C grep -q '[^ -~[:space:]]' "$O/$s"; then echo "FAIL: $s is not ASCII"; exit 1; fi

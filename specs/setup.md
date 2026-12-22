@@ -101,6 +101,8 @@ filled in):
 | `install-server.ps1` | no arguments (`-InstallDir`, default `C:\Program Files\Guardian Server`); administrator (exit 5) and 64-bit Windows required, TLS 1.2, SHA-256 as above; a new install copies the two exes and `README.txt` and runs `guardian-server.exe service install` (its exit code is returned); an existing `GuardianServer` service is stopped, the exe it runs is replaced in its own folder and the service started again (data and pin kept); then the log lines written since (`listening on`, `certificate sha256:`, `bootstrap code:`) are shown, waiting up to 30 s |
 | `install-server.sh` | root, x86_64, `systemctl` present, `curl` or `wget`, SHA-256, then `server-linux/install.sh` (idempotent, prints the pin and the bootstrap code) |
 | `guardian-console.exe` | the console alone (32-bit), the same file as in `console-windows/` |
+| `guardian-console-linux.tar.gz` | the `console-linux/` folder |
+| `install-console.sh` | root, x86_64, `curl` or `wget`, SHA-256, then `console-linux/install.sh` (the program and its menu entry) |
 
 The phone app and the console's Connection info print the one line that runs the script of the **newest**
 release (`releases/latest/download/install-agent.ps1` / `.sh`); since each script downloads the package of its

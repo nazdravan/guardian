@@ -114,6 +114,7 @@ guardian-<VERSION>.zip
     ├── server-linux/    # guardian-server, guardian-cli, guardian-server.service, install.sh
     ├── server-windows/  # guardian-server.exe, guardian-cli.exe (64-bit), README.txt
     ├── console-windows/ # guardian-console.exe (32-bit), README.txt
+    ├── console-linux/   # guardian-console, README.txt, install.sh, guardian-console.desktop, guardian-console.png
     ├── agent-windows/   # guardian-setup.exe (32-bit), README.txt, bin/x64/ and bin/x86/ (agent + worker)
     └── agent-linux/     # guardian-agent, guardian-worker, guardian-agent.service, install.sh, uninstall.sh
 ```
@@ -122,7 +123,7 @@ guardian-<VERSION>.zip
 `package` packs the zip and publishes a GitHub Release only when `VERSION` names a version with no tag yet.
 Windows binaries are signed (Authenticode) only when the `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`
 secrets exist. Next to the zip, a release carries the online installers (`guardian-{server,agent}-windows.zip`,
-`guardian-{server,agent}-linux.tar.gz`, `install-{server,agent}.ps1`, `install-{server,agent}.sh`, from
+`guardian-{server,agent,console}-linux.tar.gz`, `install-{server,agent}.ps1`, `install-{server,agent,console}.sh`, from
 `packaging/online/*.in`; `README.md` gives the server's one-line commands, the phone app and the console print
 the agent's, see `specs/setup.md`), `guardian-console.exe` alone, `guardian.apk` (the Android app) and the agents' self-update files (`scripts/agent-update.sh`:
 `guardian-agent-<platform>[.exe]`, `guardian-worker-<platform>[.exe]` for `linux-x86_64`, `windows-x86_64`,
@@ -130,7 +131,8 @@ the agent's, see `specs/setup.md`), `guardian-console.exe` alone, `guardian.apk`
 ed25519 key whose public half is `guardian_core::update::RELEASE_PUBLIC_KEY`; the maintainer keeps a copy
 outside the repo; `scripts/agent-update.sh` refuses a key whose public half differs, which fails the release). Without the secret the release has no update files and agents cannot update to it. `.github/workflows/rust.yml` runs the checks on every push touching Rust, packaging or scripts.
 
-Install paths: the Linux server binary `/usr/local/bin/guardian-server` (data `/var/lib/guardian`), the Linux
+Install paths: the Linux console `/usr/local/bin/guardian-console` (menu entry
+`/usr/local/share/applications/guardian-console.desktop`), the Linux server binary `/usr/local/bin/guardian-server` (data `/var/lib/guardian`), the Linux
 agent `/opt/guardian-agent/` (config `/etc/guardian-agent/agent.toml`, data `/var/lib/guardian-agent`), the
 Windows agent `C:\Program Files\Guardian` (data `%ProgramData%\Guardian Agent`), the Windows server data
 `%ProgramData%\Guardian Server`, the embedded server data `%ProgramData%\Guardian\server`.
