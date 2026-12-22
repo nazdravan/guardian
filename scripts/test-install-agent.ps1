@@ -29,7 +29,7 @@ function Run-Installer([string]$sha) {
         ('file:///' + ("$t\agent.zip" -replace '\\', '/')))
     Set-Content -Encoding Ascii -Path "$t\install-agent.ps1" -Value $s
     # The way the printed command runs it: the script text as a script block.
-    & powershell -NoProfile -Command "& ([scriptblock]::Create((Get-Content -Raw '$t\install-agent.ps1'))) -Server 'wss://s:8443' -Code 'C0DE' -CertSha256 'aa'"
+    & powershell -NoProfile -Command "& ([scriptblock]::Create((Get-Content -Raw '$t\install-agent.ps1'))) -Server 'wss://s:8443' -Code 'C0DE' -CertSha256 'aa'" | Out-Host
     return $LASTEXITCODE
 }
 
