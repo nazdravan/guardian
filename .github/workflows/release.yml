@@ -133,7 +133,8 @@ jobs:
       # Agent self-update: the agent and worker of each platform plus a manifest
       # signed with the release key (secret AGENT_UPDATE_SIGNING_KEY, the PEM of
       # guardian_core::update::RELEASE_PUBLIC_KEY). Without it agents cannot
-      # update to this release.
+      # update to this release. A secret holding another key fails the release:
+      # the script compares its public half with RELEASE_PUBLIC_KEY first.
       - name: Agent update assets
         env:
           AGENT_UPDATE_SIGNING_KEY: ${{ secrets.AGENT_UPDATE_SIGNING_KEY }}

@@ -184,7 +184,9 @@ version, never an address or a file:
 
 The release (`.github/workflows/release.yml`) carries these files: `scripts/agent-update.sh` writes
 `agent-update.txt` and signs it with the GitHub secret `AGENT_UPDATE_SIGNING_KEY`, the PEM of the ed25519 key.
-Without that secret a release has no update files. Losing the key means agents can only be updated by
+Before signing, the script compares the key's public half with `RELEASE_PUBLIC_KEY` in `update.rs` and stops
+with an error when they differ, so a wrong secret fails the release instead of publishing files every agent
+refuses. Without that secret a release has no update files. Losing the key means agents can only be updated by
 reinstalling them with a new public key.
 
 ## Open a link (`site.open`)

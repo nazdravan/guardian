@@ -7,8 +7,10 @@
 #
 # The key is the release signing key (PEM, ed25519): its public half is
 # guardian_core::update::RELEASE_PUBLIC_KEY. Without --key no signature is made
-# and agents refuse the release.
+# and agents refuse the release. A key whose public half is not that constant is
+# refused before anything is written (exit 1).
 set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 version="" linux="" win64="" win32="" out="" key=""
 while [[ $# -gt 0 ]]; do
@@ -24,6 +26,22 @@ while [[ $# -gt 0 ]]; do
 done
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "--version must be MAJOR.MINOR.PATCH" >&2; exit 2; }
 [[ -n "$out" ]] || { echo "--out is required" >&2; exit 2; }
+
+if [[ -n "$key" ]]; then
+  # The public key compiled into the agents: the 32 bytes of RELEASE_PUBLIC_KEY.
+  expected="$(sed -n '/pub const RELEASE_PUBLIC_KEY/,/];/p' "$here/../crates/guardian-core/src/update.rs" \
+    | grep -o '0x[0-9a-fA-F]\{2\}' | sed 's/^0x//' | tr -d '\n' | tr 'A-F' 'a-f')"
+  [[ ${#expected} -eq 64 ]] || { echo "cannot read RELEASE_PUBLIC_KEY from update.rs" >&2; exit 1; }
+  # The public half of the key: the last 32 bytes of its DER SubjectPublicKeyInfo.
+  actual="$(openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | od -An -v -tx1 | tr -d ' \n')"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "the signing key does not match RELEASE_PUBLIC_KEY: agents would refuse this release" >&2
+    echo "  key:  $actual" >&2
+    echo "  code: $expected" >&2
+    exit 1
+  fi
+  echo "signing key matches RELEASE_PUBLIC_KEY"
+fi
 mkdir -p "$out"
 manifest="$out/agent-update.txt"
 {

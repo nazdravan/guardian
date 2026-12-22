@@ -117,7 +117,7 @@ secrets exist. Next to the zip, a release carries the agents' self-update files 
 `guardian-agent-<platform>[.exe]`, `guardian-worker-<platform>[.exe]` for `linux-x86_64`, `windows-x86_64`,
 `windows-x86`, and `agent-update.txt` + `.sig`), signed with the secret `AGENT_UPDATE_SIGNING_KEY` (PEM of the
 ed25519 key whose public half is `guardian_core::update::RELEASE_PUBLIC_KEY`; the maintainer keeps a copy
-outside the repo). Without the secret the release has no update files and agents cannot update to it. `.github/workflows/rust.yml` runs the checks on every push touching Rust, packaging or scripts.
+outside the repo; `scripts/agent-update.sh` refuses a key whose public half differs, which fails the release). Without the secret the release has no update files and agents cannot update to it. `.github/workflows/rust.yml` runs the checks on every push touching Rust, packaging or scripts.
 
 Install paths: the Linux server binary `/usr/local/bin/guardian-server` (data `/var/lib/guardian`), the Linux
 agent `/opt/guardian-agent/` (config `/etc/guardian-agent/agent.toml`, data `/var/lib/guardian-agent`), the
