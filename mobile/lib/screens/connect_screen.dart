@@ -19,7 +19,12 @@ class ConnectScreen extends StatelessWidget {
       body: SafeArea(
         child: Stack(
           children: [
-            Center(child: _body(s)),
+            // Listens itself: home builds a const ConnectScreen for both the
+            // server and the login phase, so a phase change alone would not
+            // rebuild this screen.
+            Center(
+              child: ListenableBuilder(listenable: s, builder: (context, _) => _body(s)),
+            ),
             // Before sign-in More is out of reach: the language is chosen here.
             const Positioned(top: 4, right: 4, child: LanguageButton()),
           ],

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- Android app: **Continue** on the server screen did nothing visible (no error, no sign-in form) although the
+  server was saved; the sign-in form showed only after restarting the app. **Change** had the same problem
+
 ## [3.0.4]
 
 ### Added

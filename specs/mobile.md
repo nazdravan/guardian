@@ -130,7 +130,9 @@ More is out of reach) chooses one of the five or "Phone language"; the choice is
 
 - `rules_test.dart` — names, allow plans, addresses, pins, commands, times; every language has every text
   with the same placeholders; Romanian and Russian plurals, Romanian dates.
-- `ui_test.dart` — every screen with `fake_api.dart` (the four services answering from memory): sign-in errors,
+- `ui_test.dart` — every screen with `fake_api.dart` (the four services answering from memory): the server form
+  giving way to sign-in and back (ConnectScreen listens to the session itself: `home` builds the same const
+  widget for both phases), sign-in errors,
   switching a room to a free profile (confirmation), stopped programs for a teacher (no Allow) and an admin
   (Allow on a computer), the whitelist editor and its save, a teacher shutting a room down (cancel, keep off,
   each computer's answer, let them start), opening a link on a room, collecting a room's works, computers, profiles, users, enrollment commands,

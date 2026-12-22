@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guardian_mobile/api/client.dart';
+import 'package:guardian_mobile/logic/rules.dart';
 import 'package:guardian_mobile/main.dart';
 import 'package:guardian_mobile/state/fleet.dart';
 import 'package:guardian_mobile/state/session.dart';
@@ -58,6 +59,7 @@ Future<(Session, Fleet, FakeData)> _app(
   WidgetTester tester, {
   required bool admin,
   bool signedIn = true,
+  bool hasServer = true,
 }) async {
   tester.view.physicalSize = const Size(412 * 2, 870 * 2);
   tester.view.devicePixelRatio = 2;
@@ -79,12 +81,14 @@ Future<(Session, Fleet, FakeData)> _app(
     d.computers.removeWhere((c) => c.roomId != 10);
     d.kills.removeWhere((k) => k.computerId > 200);
   }
-  await prefs.setString('server', 'https://192.168.1.10:8443');
-  await prefs.setString(
-    'cert_sha256',
-    'e0796b1c4064a8647647d1827f5851f77a58e47b93801d8c92ae42a355f4e84a',
-  );
-  if (signedIn) {
+  if (hasServer) {
+    await prefs.setString('server', 'https://192.168.1.10:8443');
+    await prefs.setString(
+      'cert_sha256',
+      'e0796b1c4064a8647647d1827f5851f77a58e47b93801d8c92ae42a355f4e84a',
+    );
+  }
+  if (signedIn && hasServer) {
     await prefs.setString('token', 't');
     await prefs.setString('login', me.login);
     await prefs.setInt('user_id', me.id.toInt());
@@ -129,6 +133,29 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('Rooms'), findsWidgets);
+    await _end(tester);
+  });
+
+  testWidgets('connect: the server form gives way to sign-in, and back', (tester) async {
+    final (session, _, _) = await _app(tester, admin: false, signedIn: false, hasServer: false);
+    expect(session.phase, Phase.server);
+    expect(find.text('Connect to the school server'), findsOneWidget);
+    // What Continue does once the certificate is checked.
+    await tester.runAsync(
+      () => session.setServer(
+        const ServerAddress('34.57.181.108', 8443),
+        '431bcddd7192b6b473d864b435adddb7eea4e496ec69c625db94e5268cee3b76',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Connect to the school server'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+    expect(find.text('https://34.57.181.108:8443'), findsOneWidget);
+    // Change goes back to the server form.
+    await tester.tap(find.widgetWithText(TextButton, 'Change'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.text('Connect to the school server'), findsOneWidget);
     await _end(tester);
   });
 
