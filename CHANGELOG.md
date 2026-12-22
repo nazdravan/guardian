@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [3.0.5]
 
 ### Fixed
 - Android app: **Continue** on the server screen did nothing visible (no error, no sign-in form) although the
