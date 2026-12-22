@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.0.3]
+
+### Added
+- The **Android app** is in every release as `guardian.apk` (signed with the release key), built and tested by
+  GitHub Actions; the app is checked on every push touching `mobile/`
+
 ## [3.0.2]
 
 ### Added
