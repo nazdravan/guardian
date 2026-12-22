@@ -7,6 +7,8 @@
 
 mod common;
 
+#[cfg(target_os = "linux")]
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -238,7 +240,9 @@ async fn real_agent_follows_the_console_while_the_server_is_down() {
     {
         let exe = d.path().join("guardian-test-other");
         std::fs::copy("/bin/sleep", &exe).unwrap();
-        let mut g = Command::new(&exe).arg("60").spawn().unwrap();
+        // argv[0] "sleep": the multi-call coreutils (uutils, Ubuntu 26.04) pick the
+        // program by it; the executable's own name is still the copy's.
+        let mut g = Command::new(&exe).arg0("sleep").arg("60").spawn().unwrap();
         assert!(
             killed_within(&mut g, Duration::from_secs(5)),
             "the program blocked locally was not killed"
@@ -286,7 +290,9 @@ async fn real_agent_follows_the_console_while_the_server_is_down() {
     #[cfg(target_os = "linux")]
     {
         let exe = d.path().join("guardian-test-other");
-        let mut g = Command::new(&exe).arg("60").spawn().unwrap();
+        // argv[0] "sleep": the multi-call coreutils (uutils, Ubuntu 26.04) pick the
+        // program by it; the executable's own name is still the copy's.
+        let mut g = Command::new(&exe).arg0("sleep").arg("60").spawn().unwrap();
         assert!(
             !killed_within(&mut g, Duration::from_secs(3)),
             "still blocked after the server came back"

@@ -7,6 +7,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
@@ -91,7 +92,9 @@ fn sigterm_and_wait(child: &mut Child, what: &str) {
 
 /// Starts the test "game" (a copy of `sleep`).
 fn game(exe: &Path) -> Child {
-    Command::new(exe).arg("60").spawn().unwrap()
+    // argv[0] "sleep": the multi-call coreutils (uutils, Ubuntu 26.04) pick the
+    // program by it; the executable's own name is still the copy's.
+    Command::new(exe).arg0("sleep").arg("60").spawn().unwrap()
 }
 
 fn killed_within(child: &mut Child, within: Duration) -> bool {
@@ -195,9 +198,23 @@ fn server_agent_cli_on_real_linux() {
         "the blocked game was not killed"
     );
 
+    // The agent has applied a profile once its saved state names it.
+    let has_profile = |name: &str| {
+        let want = format!("profile: {name} (");
+        let end = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < end {
+            let out = agent(&["status"]).output().unwrap();
+            if String::from_utf8_lossy(&out.stdout).contains(&want) {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        false
+    };
+
     // 5. A free profile lets it live.
     cli.run(&["room", "profile", "Sala 1", "Liber"], None);
-    std::thread::sleep(Duration::from_secs(1));
+    assert!(has_profile("Liber"), "the agent did not apply Liber");
     let mut g = game(&exe);
     assert!(
         !killed_within(&mut g, Duration::from_secs(3)),
@@ -208,7 +225,7 @@ fn server_agent_cli_on_real_linux() {
 
     // 6. Back to the lesson, then the server goes away: still enforced.
     cli.run(&["room", "profile", "Sala 1", "Lecție"], None);
-    std::thread::sleep(Duration::from_secs(1));
+    assert!(has_profile("Lecție"), "the agent did not apply Lecție");
     sigterm_and_wait(&mut server, "guardian-server");
     let mut g = game(&exe);
     assert!(

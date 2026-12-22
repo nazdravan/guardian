@@ -98,6 +98,9 @@ async fn result(c: &Console) -> Result<String, String> {
 async fn teacher_console(st: &Setup) -> Console {
     let c = console(st);
     c.login(st.w.server(), "prof", TEACHER_PASSWORD).await;
+    // The fallback cache starts from the fleet: wait for its profiles, or a
+    // server stopped right after enabling leaves the cache without them.
+    c.fleet_where(|f| f.profiles().len() >= 2).await;
     let code = console_code(&st.w).await;
     enabled(&c, Some(code)).await;
     c

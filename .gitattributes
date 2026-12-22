@@ -4,3 +4,6 @@
 server/build.sh filter= diff= merge= text eol=lf
 mobile/build.sh filter= diff= merge= text eol=lf
 packaging/server-linux/install.sh filter= diff= merge= text eol=lf
+
+# Signed test fixtures: byte for byte as signed (no CRLF on Windows checkouts)
+crates/guardian-core/tests/fixtures/** -text

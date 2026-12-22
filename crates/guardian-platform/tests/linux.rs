@@ -1,6 +1,7 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -26,7 +27,14 @@ fn spawn_game(dir: &std::path::Path) -> std::process::Child {
     // ETXTBSY ("Text file busy") for a moment, so it is retried.
     let end = Instant::now() + Duration::from_secs(5);
     loop {
-        match Command::new(&exe).arg("30").stdout(Stdio::null()).spawn() {
+        // argv[0] "sleep": the multi-call coreutils (uutils, Ubuntu 26.04) pick the
+        // program by it; the executable's own name is still the copy's.
+        let started = Command::new(&exe)
+            .arg0("sleep")
+            .arg("30")
+            .stdout(Stdio::null())
+            .spawn();
+        match started {
             Ok(child) => return child,
             Err(e) if e.raw_os_error() == Some(26) && Instant::now() < end => {
                 std::thread::sleep(Duration::from_millis(20));
