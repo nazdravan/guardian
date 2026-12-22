@@ -2,14 +2,23 @@
 # in like scripts/package.sh does, downloads a local package (file:// instead of
 # GitHub), checks its SHA-256, runs agent-windows\guardian-setup.exe with the
 # install arguments and returns its exit code; a damaged package is refused.
-# The fake guardian-setup.exe is where.exe: with these arguments it fails with 2.
+# The fake guardian-setup.exe, compiled here, writes its arguments to args.txt
+# and exits with 7.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-install-agent.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $t = Join-Path ([IO.Path]::GetTempPath()) ('guardian-online-test-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path "$t\pkg\agent-windows" | Out-Null
-Copy-Item "$env:SystemRoot\System32\where.exe" "$t\pkg\agent-windows\guardian-setup.exe"
+$argsFile = Join-Path $t 'args.txt'
+Add-Type -OutputType ConsoleApplication -OutputAssembly "$t\pkg\agent-windows\guardian-setup.exe" -TypeDefinition @"
+public static class FakeSetup {
+    public static int Main(string[] a) {
+        System.IO.File.WriteAllText(@"$argsFile", string.Join("|", a));
+        return 7;
+    }
+}
+"@
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory("$t\pkg", "$t\agent.zip")
 
@@ -25,17 +34,14 @@ function Run-Installer([string]$sha) {
 }
 
 $good = (Get-FileHash -Algorithm SHA256 "$t\agent.zip").Hash.ToLower()
-# Windows PowerShell turns a native program's redirected stderr into errors.
-$ErrorActionPreference = 'Continue'
-& "$t\pkg\agent-windows\guardian-setup.exe" install --server wss://s:8443 --code C0DE --cert-sha256 aa 2>$null
-$expected = $LASTEXITCODE
-$ErrorActionPreference = 'Stop'
-if ($expected -eq 0 -or $expected -eq 1) { throw "where.exe answered $expected; pick another fake" }
-
 $rc = Run-Installer $good
-if ($rc -ne $expected) { throw "with a good package the installer returned $rc, not the setup's $expected" }
+if ($rc -ne 7) { throw "with a good package the installer returned $rc, not the setup's 7" }
+$got = Get-Content -Raw $argsFile
+if ($got -ne 'install|--server|wss://s:8443|--code|C0DE|--cert-sha256|aa') { throw "the setup got the arguments $got" }
+Remove-Item $argsFile
 $rc = Run-Installer ('0' * 64)
 if ($rc -ne 1) { throw "a damaged package was not refused (exit code $rc)" }
+if (Test-Path $argsFile) { throw 'the setup ran from a damaged package' }
 $left = Get-ChildItem ([IO.Path]::GetTempPath()) -Directory |
     Where-Object { $_.Name -match '^guardian-[0-9a-f]{32}$' }
 if ($left) { throw "the installer left $($left.FullName)" }

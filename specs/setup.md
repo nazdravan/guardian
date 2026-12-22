@@ -111,7 +111,7 @@ own release by version, a release published meanwhile cannot mix versions. The s
 (`[scriptblock]::Create(...)`), so the execution policy does not apply. Trust rests on GitHub's HTTPS; the
 SHA-256 inside the script catches a damaged or swapped package. Tests: `scripts/test-package.sh` (packages,
 filled scripts) and, in the Windows CI job, `scripts/test-install-agent.ps1` (Windows PowerShell 5.1: a local
-package through `file://`, a fake setup's exit code passed on, a damaged package refused, no folder left) and
+package through `file://`, a fake setup gets the arguments and its exit code is passed on, a damaged package refused, no folder left) and
 `scripts/test-install-server.ps1` (the `guardian-server.exe` cargo built, installed as the real service from a
 local package: pin and bootstrap code shown, a second run upgrades with the same pin, a damaged package
 refused; the service and its data are removed at the end).
