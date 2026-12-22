@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.0.4]
+
+### Added
+- The **console for Linux** (64-bit, X11 or Wayland; Ubuntu 22.04 / Debian 12 and newer): `console-linux/` in the
+  archive with `install.sh` ("Guardian Console" in the applications menu), and one command from GitHub:
+  `wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-console.sh | sudo sh`
+
 ## [3.0.3]
 
 ### Added
