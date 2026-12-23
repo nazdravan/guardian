@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [3.0.7]
 
 ### Added
 - **Update the server from the phone app or the console** (Linux): *Server settings → Server* shows its version and
