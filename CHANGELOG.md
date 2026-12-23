@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [3.0.6]
 
 ### Added
 - Copy buttons for the **server address** and the **certificate SHA-256**: in the phone app under *More →
