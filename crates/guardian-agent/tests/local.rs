@@ -71,7 +71,7 @@ async fn offline_agent_accepts_set_profile() {
         other => panic!("{other:?}"),
     }
     assert_eq!(h.status().local_override, Some(w.exam.id));
-    assert_eq!(h.status().profile_name, "Examen");
+    assert_eq!(h.status().profile_name, "Exam");
     let other = w.f.spawn("other.exe", r"C:\x\other.exe");
     assert!(until(Duration::from_secs(2), || !w.f.is_running(other)).await);
     let notes = w.f.spawn("notes.exe", r"C:\x\notes.exe");
@@ -82,7 +82,7 @@ async fn offline_agent_accepts_set_profile() {
     assert_eq!(local.journal[0].action, "local.set_profile");
     assert_eq!(local.journal[0].console_id, w.console_id);
     assert_eq!(local.journal[0].login, "prof");
-    assert!(local.journal[0].detail.contains("Examen"));
+    assert!(local.journal[0].detail.contains("Exam"));
     h.shutdown().await;
 }
 
@@ -159,11 +159,7 @@ async fn computer_with_exception_refuses() {
     ))
     .await
     .unwrap();
-    assert!(
-        until(Duration::from_secs(3), || h.status().profile_name
-            == "Liber")
-        .await
-    );
+    assert!(until(Duration::from_secs(3), || h.status().profile_name == "Free").await);
     offline(&mut w, &h).await;
     let r = h.local_request(w.console_id, set_profile(&w.teacher, w.room, w.exam.id));
     assert_eq!(refusal(&r), "has_exception");
@@ -219,7 +215,7 @@ async fn override_and_journal_survive_restart() {
     h.local_request(w.console_id, set_profile(&w.teacher, w.room, w.exam.id));
     h.shutdown().await;
     let h = run(opts(&w.paths, &w.f)).await.unwrap();
-    assert_eq!(h.status().profile_name, "Examen");
+    assert_eq!(h.status().profile_name, "Exam");
     assert_eq!(h.status().local_override, Some(w.exam.id));
     assert_eq!(load_local(&w.paths.local()).unwrap().journal.len(), 1);
     h.shutdown().await;
@@ -241,11 +237,11 @@ async fn server_return_sends_journal_and_undoes_override() {
     let h = started(&w).await;
     offline(&mut w, &h).await;
     h.local_request(w.console_id, set_profile(&w.teacher, w.room, w.exam.id));
-    assert_eq!(h.status().profile_name, "Examen");
+    assert_eq!(h.status().profile_name, "Exam");
     w.start_server().await;
     assert!(
         until(Duration::from_secs(8), || h.status().online
-            && h.status().profile_name == "Lecție"
+            && h.status().profile_name == "Lesson"
             && h.status().local_override.is_none())
         .await,
         "{:?}",
@@ -269,7 +265,7 @@ async fn server_return_sends_journal_and_undoes_override() {
             .is_some_and(|l| l.journal.is_empty()))
         .await
     );
-    // game.exe is blocked again under Lecție.
+    // game.exe is blocked again under Lesson.
     let game = w.f.spawn("game.exe", r"C:\g\game.exe");
     assert!(until(Duration::from_secs(2), || !w.f.is_running(game)).await);
     h.shutdown().await;
@@ -285,16 +281,16 @@ async fn override_is_undone_when_server_returns_with_same_version() {
     w.start_server().await;
     assert!(
         until(Duration::from_secs(8), || h.status().online
-            && h.status().profile_name == "Lecție")
+            && h.status().profile_name == "Lesson")
         .await,
         "{:?}",
         h.status()
     );
     assert_eq!(h.status().state_version, version);
-    // The engine enforces Lecție again: a program Examen would kill keeps running.
+    // The engine enforces Lesson again: a program Exam would kill keeps running.
     let other = w.f.spawn("other.exe", r"C:\x\other.exe");
     tokio::time::sleep(Duration::from_millis(600)).await;
-    assert!(w.f.is_running(other), "the engine still enforces Examen");
+    assert!(w.f.is_running(other), "the engine still enforces Exam");
     h.shutdown().await;
 }
 
@@ -342,7 +338,7 @@ async fn late_local_switch_does_not_beat_the_server() {
         tokio::time::sleep(Duration::from_millis(300)).await;
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
         hammer.await.unwrap();
-        // The engine enforces Lecție: a program Examen would kill keeps running.
+        // The engine enforces Lesson: a program Exam would kill keeps running.
         let other = w.f.spawn("other.exe", r"C:\x\other.exe");
         tokio::time::sleep(Duration::from_millis(600)).await;
         assert!(

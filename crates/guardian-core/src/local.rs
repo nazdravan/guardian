@@ -146,9 +146,9 @@ mod tests {
             version: 4,
             effective_profile_id: 2,
             profiles: vec![
-                profile(1, "Liber", Mode::Free),
-                profile(2, "Lecție", Mode::Blacklist),
-                profile(3, "Examen", Mode::Whitelist),
+                profile(1, "Free", Mode::Free),
+                profile(2, "Lesson", Mode::Blacklist),
+                profile(3, "Exam", Mode::Whitelist),
                 profile(9, "Broken", Mode::Unspecified),
             ],
             room_id: 7,

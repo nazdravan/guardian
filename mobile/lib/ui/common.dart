@@ -382,6 +382,12 @@ class _PromptDialogState extends State<_PromptDialog> {
   );
 }
 
+/// Puts [text] on the clipboard and says so.
+Future<void> copyText(BuildContext context, String text) async {
+  await Clipboard.setData(ClipboardData(text: text));
+  if (context.mounted) toast(context, context.l.copied);
+}
+
 /// A read-only line that can be copied.
 class CopyBox extends StatelessWidget {
   const CopyBox({super.key, required this.label, required this.text});
@@ -416,10 +422,7 @@ class CopyBox extends StatelessWidget {
               IconButton(
                 tooltip: context.l.copy,
                 icon: const Icon(Icons.copy_rounded, size: 20),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: text));
-                  if (context.mounted) toast(context, context.l.copied);
-                },
+                onPressed: () => copyText(context, text),
               ),
             ],
           ),

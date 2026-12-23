@@ -3,9 +3,9 @@
 # from GitHub, checks its SHA-256 and runs agent-linux/install.sh. Published
 # next to each release; the phone app and the console print the line that runs it:
 #
-#   wget -qO- https://github.com/@REPO@/releases/latest/download/install-agent.sh | sudo sh -s -- wss://SERVER:8443 CODE [CERT_SHA256]
+#   curl -fsSL https://github.com/@REPO@/releases/latest/download/install-agent.sh | sudo sh -s -- wss://SERVER:8443 CODE [CERT_SHA256]
 #
-# (curl -fsSL instead of wget -qO- works too.)
+# (wget -nv -O- instead of curl -fsSL works too.)
 set -eu
 VERSION=@VERSION@
 SHA256=@SHA256@
@@ -30,7 +30,7 @@ echo "Downloading the Guardian agent $VERSION..."
 if command -v curl >/dev/null 2>&1; then
     curl -fsSL -o "$T/agent.tar.gz" "$URL"
 elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$T/agent.tar.gz" "$URL"
+    wget -nv -O "$T/agent.tar.gz" "$URL"
 else
     echo "Neither curl nor wget is installed." >&2
     exit 1

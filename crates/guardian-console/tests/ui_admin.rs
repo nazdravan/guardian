@@ -64,7 +64,7 @@ fn profile_mode_and_apps_are_saved() {
     );
     fake.push(Event::Profiles(profiles()));
     h.run();
-    pick(&mut h, "Profile to edit", "Examen");
+    pick(&mut h, "Profile to edit", "Exam");
     h.get_by_label_contains("Allow only the listed apps");
     type_into(&mut h, "Application name", "notepad.exe");
     h.get_by_label("Add application").click();
@@ -102,7 +102,7 @@ fn computer_move_sends_update() {
         "{:?}",
         sent(&fake)
     );
-    pick(&mut h, "Exception of pc-02", "Liber");
+    pick(&mut h, "Exception of pc-02", "Free");
     assert!(sent(&fake).iter().any(|a| matches!(
         a,
         Action::UpdateComputer {
@@ -170,7 +170,7 @@ fn settings_save() {
         retention_days: 90,
     }));
     h.run();
-    pick(&mut h, "Default profile", "Examen");
+    pick(&mut h, "Default profile", "Exam");
     h.get_by_label("Save settings").click();
     h.run();
     assert!(sent(&fake).iter().any(|a| matches!(
@@ -221,6 +221,39 @@ fn connection_info_shows_commands_after_new_code() {
         "guardian-setup.exe install --server wss://srv.school:8443 --code ABCD-1234",
     );
     h.get_by_label_contains("sudo ./install.sh wss://srv.school:8443 ABCD-1234");
+}
+
+#[test]
+fn settings_copy_the_server_address_and_the_fingerprint() {
+    use guardian_console::settings::{ConsoleSettings, Mode};
+    let pin = "ab".repeat(32);
+    let mut settings = ConsoleSettings::default();
+    settings.mode = Some(Mode::Remote {
+        server: "https://srv.school:8443".into(),
+        cert_sha256: Some(pin.clone()),
+    });
+    let (mut h, fake) = harness(settings);
+    fake.push(Event::Connection(
+        guardian_console::backend::ConnState::Online,
+    ));
+    fake.push(Event::LoggedIn(user(Role::Admin)));
+    fake.push(Event::Fleet(fleet()));
+    h.run();
+    open_tab(&mut h, "Settings");
+    let mut copied = Vec::new();
+    for button in ["Copy address", "Copy fingerprint"] {
+        h.get_by_label(button).click();
+        // One frame at a time: the copy command is in the output of the click's frame.
+        for _ in 0..4 {
+            h.step();
+            for c in &h.output().platform_output.commands {
+                if let egui::OutputCommand::CopyText(t) = c {
+                    copied.push(t.clone());
+                }
+            }
+        }
+    }
+    assert_eq!(copied, ["https://srv.school:8443".to_string(), pin]);
 }
 
 #[test]

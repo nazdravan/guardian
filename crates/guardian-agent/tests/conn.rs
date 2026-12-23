@@ -184,7 +184,7 @@ async fn state_push_is_forwarded() {
         .unwrap()
         .into_inner()
         .profiles;
-    let exam = profiles.iter().find(|p| p.name == "Examen").unwrap().id;
+    let exam = profiles.iter().find(|p| p.name == "Exam").unwrap().id;
     ControlClient::new(s.grpc().await)
         .set_room_profile(req(
             &t,

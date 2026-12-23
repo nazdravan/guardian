@@ -59,8 +59,9 @@ IO rules: one writer connection, a 4-connection read-only pool, `journal_mode=WA
 disconnect and at most every 5 minutes; "online" comes from the hub. Final command statuses are never
 overwritten.
 
-First start seeds "Liber" (`free`), "Lecție" (`blacklist`) and "Examen" (`whitelist`); the school default
-is "Lecție". With no user yet, a one-time **bootstrap code** is generated and logged.
+First start seeds "Free" (`free`), "Lesson" (`blacklist`) and "Exam" (`whitelist`); the school default
+is "Lesson". They are ordinary profiles: rename them as you like (servers seeded before 3.0.6 keep the
+Romanian "Liber", "Lecție", "Examen" until renamed). With no user yet, a one-time **bootstrap code** is generated and logged.
 
 ## Accounts and roles
 
@@ -197,7 +198,7 @@ contain `listening on <addr>`, `certificate sha256: <hex>` and, until the first 
   `install.sh` (idempotent; prints the pin and bootstrap code from the journal).
 - One command from GitHub (`packaging/online/install-server.{sh,ps1}.in`, release assets `install-server.sh` /
   `install-server.ps1` with the packages `guardian-server-linux.tar.gz` / `guardian-server-windows.zip`; see
-  `specs/setup.md`, "Installing from GitHub"): Linux `wget -qO- …/releases/latest/download/install-server.sh |
+  `specs/setup.md`, "Installing from GitHub"): Linux `curl -fsSL …/releases/latest/download/install-server.sh |
   sudo sh` runs `install.sh`; Windows copies `guardian-server.exe` and `guardian-cli.exe` to
   `C:\Program Files\Guardian Server` and runs `service install`, or, when `GuardianServer` exists, stops it,
   replaces the exe it runs (wherever that is) and starts it again; then prints the new log lines with the pin
@@ -217,7 +218,7 @@ incremental_vacuum`. Commands with a `pending`/`delivered` target are kept.
 
 ## Safety properties
 
-- Fail-secure defaults: the school default is "Lecție", never "Liber"; a revoked agent keeps its last state.
+- Fail-secure defaults: the school default is "Lesson", never "Free"; a revoked agent keeps its last state.
 - Every authorization check runs on the server, on every call, from the database.
 - Constant-time comparison for the bootstrap code; tokens are compared by SHA-256 lookup.
 - Message limits: 1 MiB WebSocket, 4 MiB gRPC.

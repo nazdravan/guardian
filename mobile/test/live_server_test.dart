@@ -58,7 +58,7 @@ void main() {
       expect(await events.moveNext(), isTrue);
       expect(events.current.whichEvent(), WatchEvent_Event.snapshot);
       final profiles = events.current.snapshot.profiles;
-      expect(profiles.map((p) => p.name), containsAll(['Liber', 'Lecție', 'Examen']));
+      expect(profiles.map((p) => p.name), containsAll(['Free', 'Lesson', 'Exam']));
 
       final name = 'Sala ${DateTime.now().millisecondsSinceEpoch}';
       final room = await api.admin.createRoom(

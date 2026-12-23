@@ -111,7 +111,7 @@ async fn console_embedded_server_drives_a_real_agent() {
     c.until(|e| matches!(e, Event::LoggedIn(_)), "logged in")
         .await;
 
-    // 2. Room, blocked game in "Lecție", a room code.
+    // 2. Room, blocked game in "Lesson", a room code.
     c.b.send(Action::CreateRoom {
         name: "Sala 1".into(),
     });
@@ -121,10 +121,10 @@ async fn console_embedded_server_drives_a_real_agent() {
     let mut lesson: Profile = f
         .profiles()
         .into_iter()
-        .find(|p| p.name == "Lecție")
+        .find(|p| p.name == "Lesson")
         .unwrap()
         .clone();
-    let free = f.profiles().iter().find(|p| p.name == "Liber").unwrap().id;
+    let free = f.profiles().iter().find(|p| p.name == "Free").unwrap().id;
     lesson.apps = vec!["guardian-test-game".into()];
     c.b.send(Action::SaveProfile(lesson));
     done(&c).await;
@@ -174,7 +174,7 @@ async fn console_embedded_server_drives_a_real_agent() {
     c.fleet_where(|f| f.rooms().first().is_some_and(|r| r.online == 1))
         .await;
 
-    // 4–5. Blocked under "Lecție", allowed under "Liber".
+    // 4–5. Blocked under "Lesson", allowed under "Free".
     #[cfg(target_os = "linux")]
     {
         let exe = d.path().join("guardian-test-game");
@@ -199,10 +199,10 @@ async fn console_embedded_server_drives_a_real_agent() {
     let end = Instant::now() + Duration::from_secs(10);
     loop {
         let st = agent(&["status"]).output().unwrap();
-        if String::from_utf8_lossy(&st.stdout).contains("profile: Liber") {
+        if String::from_utf8_lossy(&st.stdout).contains("profile: Free") {
             break;
         }
-        assert!(Instant::now() < end, "the agent never saved Liber");
+        assert!(Instant::now() < end, "the agent never saved Free");
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
     #[cfg(target_os = "linux")]
@@ -217,7 +217,7 @@ async fn console_embedded_server_drives_a_real_agent() {
             .unwrap();
         assert!(
             !killed_within(&mut g, Duration::from_secs(3)),
-            "the game was killed under Liber"
+            "the game was killed under Free"
         );
         let _ = g.kill();
         let _ = g.wait();

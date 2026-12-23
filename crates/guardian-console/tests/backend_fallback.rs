@@ -195,10 +195,10 @@ async fn signed_in_user_enters_without_password() {
     });
     assert_eq!(
         result(&c).await.unwrap(),
-        "Examen applied on 2 of 2 computers in Sala 1."
+        "Exam applied on 2 of 2 computers in Sala 1."
     );
     for h in &st.agents {
-        assert_eq!(h.status().profile_name, "Examen");
+        assert_eq!(h.status().profile_name, "Exam");
     }
 }
 
@@ -237,7 +237,7 @@ async fn teacher_signs_in_locally_and_switches_room() {
     });
     assert_eq!(
         result(&c).await.unwrap(),
-        "Examen applied on 2 of 2 computers in Sala 1."
+        "Exam applied on 2 of 2 computers in Sala 1."
     );
     let other = st.extra_f.spawn("other.exe", r"C:\x\other.exe");
     assert!(until(Duration::from_secs(2), || !st.extra_f.is_running(other)).await);
@@ -276,7 +276,7 @@ async fn free_is_refused_before_the_network() {
         "A free profile cannot be set in fallback mode."
     );
     for h in &st.agents {
-        assert_eq!(h.status().profile_name, "Lecție");
+        assert_eq!(h.status().profile_name, "Lesson");
     }
 }
 
@@ -311,7 +311,7 @@ async fn fallback_ends_when_server_returns() {
     for h in &st.agents {
         assert!(
             until(Duration::from_secs(8), || h.status().online
-                && h.status().profile_name == "Lecție")
+                && h.status().profile_name == "Lesson")
             .await
         );
     }

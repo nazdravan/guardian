@@ -67,7 +67,7 @@ async fn console_switches_profile_over_tcp() {
         Some(local_reply::Kind::Status(s)) => assert!(s.local_override),
         other => panic!("{other:?}"),
     }
-    assert_eq!(h.status().profile_name, "Examen");
+    assert_eq!(h.status().profile_name, "Exam");
     // The same channel keeps working.
     c.send(&status(&w)).await.unwrap();
     let r: LocalReply = c.recv().await.unwrap();

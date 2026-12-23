@@ -94,7 +94,7 @@ async fn real_agent_follows_the_console_while_the_server_is_down() {
     let d = tempfile::tempdir().unwrap();
     let local_port = free_port();
 
-    // 1. Server, a room on "Lecție", a blacklist profile to switch to locally.
+    // 1. Server, a room on "Lesson", a blacklist profile to switch to locally.
     let s = TestServer::start_tls().await;
     let t = s.admin_token().await;
     let mut a = AdminClient::new(s.grpc().await);
@@ -129,7 +129,7 @@ async fn real_agent_follows_the_console_while_the_server_is_down() {
         .into_inner()
         .profiles
         .into_iter()
-        .find(|p| p.name == "Lecție")
+        .find(|p| p.name == "Lesson")
         .unwrap();
     s.teacher_token("prof", &[room]).await;
 

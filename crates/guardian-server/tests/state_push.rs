@@ -117,7 +117,7 @@ async fn teacher_switching_room_profile_pushes_state_to_room_only() {
     // Assigning rooms pushes trust to everyone; drain it.
     next_trust(&mut a1).await;
     next_trust(&mut a2).await;
-    let exam = c.profile("Examen").await;
+    let exam = c.profile("Exam").await;
     let room = c
         .control()
         .await
@@ -149,7 +149,7 @@ async fn teacher_cannot_switch_other_room() {
     let mut a2 = c.agent(r2.id).await;
     let tt = c.s.teacher_token("ion", &[r1.id]).await;
     next_trust(&mut a2).await;
-    let exam = c.profile("Examen").await;
+    let exam = c.profile("Exam").await;
     let mut ctl = c.control().await;
     let e = ctl
         .set_room_profile(req(
@@ -192,7 +192,7 @@ async fn exception_overrides_room_profile() {
     let mut c = Ctx::new().await;
     let r1 = c.room("R1").await;
     let mut a1 = c.agent(r1.id).await;
-    let free = c.profile("Liber").await;
+    let free = c.profile("Free").await;
     c.a.update_computer(req(
         &c.t,
         UpdateComputerRequest {
@@ -226,7 +226,7 @@ async fn editing_profile_apps_pushes_to_everyone_online() {
     let r1 = c.room("R1").await;
     let mut a1 = c.agent(r1.id).await;
     let mut a2 = c.agent(0).await;
-    let mut lesson = c.profile("Lecție").await;
+    let mut lesson = c.profile("Lesson").await;
     lesson.apps = vec!["chrome.exe".into()];
     c.a.update_profile(req(&c.t, lesson.clone())).await.unwrap();
     for a in [&mut a1, &mut a2] {
@@ -241,7 +241,7 @@ async fn moving_computer_between_rooms_pushes_new_room_state() {
     let mut c = Ctx::new().await;
     let r1 = c.room("R1").await;
     let r2 = c.room("R2").await;
-    let exam = c.profile("Examen").await;
+    let exam = c.profile("Exam").await;
     let mut ctl = c.control().await;
     ctl.set_room_profile(req(
         &c.t,

@@ -97,7 +97,9 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
   text as the console's, see [setup.md](setup.md#installing-from-github)), then, folded under
   "Without internet", the ones for the unpacked release archive), **Consoles** (console codes for local fallback mode, revoke), **Server settings** (school default
   profile, days of history; the **Agent updates** card: agents per version, the newest signed release on
-  GitHub, **Update all agents to X** / **Check now** / **Stop updating**, each computer's update error); **Change password**, **Sign out**, **Change server**, the app version.
+  GitHub, **Update all agents to X** / **Check now** / **Stop updating**, each computer's update error); **Change password**, **Sign out**; **Connection** (everyone): the server address and
+  the certificate SHA-256, each with a copy button (the fingerprint is copied without spaces), **Change server**;
+  the app version.
 
 ## Languages
 

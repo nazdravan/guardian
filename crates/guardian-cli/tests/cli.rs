@@ -285,11 +285,11 @@ async fn errors_exit_nonzero() {
     let s = TestServer::start().await;
     let cli = Cli::new(&s);
     cli.init(&s).await;
-    cli.run(&["room", "profile", "Nu există", "Lecție"], None)
+    cli.run(&["room", "profile", "Nu există", "Lesson"], None)
         .await
         .failure()
         .stderr(predicate::str::contains("Nu există"));
-    cli.run(&["profile", "add", "Lecție", "--mode", "free"], None)
+    cli.run(&["profile", "add", "Lesson", "--mode", "free"], None)
         .await
         .failure()
         .stderr(predicate::str::contains("already exists"));

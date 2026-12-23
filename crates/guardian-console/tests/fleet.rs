@@ -41,9 +41,9 @@ fn snapshot(rooms: Vec<Room>, computers: Vec<Computer>) -> WatchEvent {
         rooms,
         computers,
         profiles: vec![
-            profile(1, "Liber", Mode::Free),
-            profile(2, "Lecție", Mode::Blacklist),
-            profile(3, "Examen", Mode::Whitelist),
+            profile(1, "Free", Mode::Free),
+            profile(2, "Lesson", Mode::Blacklist),
+            profile(3, "Exam", Mode::Whitelist),
         ],
     }))
 }
@@ -121,9 +121,9 @@ fn rooms_sorted_with_online_count() {
 fn room_profile_is_resolved() {
     let mut f = Fleet::default();
     f.apply(snapshot(vec![room(10, "A", 3)], vec![]));
-    assert_eq!(f.rooms()[0].profile.as_ref().unwrap().name, "Examen");
+    assert_eq!(f.rooms()[0].profile.as_ref().unwrap().name, "Exam");
     f.apply(ev(Event::Room(room(10, "A", 1))));
-    assert_eq!(f.rooms()[0].profile.as_ref().unwrap().name, "Liber");
+    assert_eq!(f.rooms()[0].profile.as_ref().unwrap().name, "Free");
 }
 
 #[test]
@@ -139,10 +139,10 @@ fn exception_is_flagged() {
     let r = &f.rooms()[0];
     let t = r.computers.iter().find(|c| c.name == "teacher").unwrap();
     assert!(t.exception);
-    assert_eq!(t.profile.as_deref(), Some("Liber"));
+    assert_eq!(t.profile.as_deref(), Some("Free"));
     let s = r.computers.iter().find(|c| c.name == "s").unwrap();
     assert!(!s.exception);
-    assert_eq!(s.profile.as_deref(), Some("Lecție"));
+    assert_eq!(s.profile.as_deref(), Some("Lesson"));
 }
 
 #[test]
@@ -181,6 +181,12 @@ fn connection_texts() {
 fn diacritics_survive() {
     let mut f = Fleet::default();
     f.apply(snapshot(vec![room(10, "Sala 1", 2)], vec![]));
+    // Profiles renamed in Romanian.
+    f.set_profiles(vec![
+        profile(1, "Liber", Mode::Free),
+        profile(2, "Lecție", Mode::Blacklist),
+        profile(3, "Examen", Mode::Whitelist),
+    ]);
     assert_eq!(f.rooms()[0].profile.as_ref().unwrap().name, "Lecție");
     assert_eq!(f.profile(2).unwrap().name, "Lecție");
     assert_eq!(

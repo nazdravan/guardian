@@ -225,7 +225,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get modeFree => 'Free';
+  String get modeFree => 'Runs any program';
 
   @override
   String get modeBlacklist => 'Blocks listed programs';
@@ -277,6 +277,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get copied => 'Copied';
+
+  @override
+  String get copyServerAddress => 'Copy the server address';
+
+  @override
+  String get copyCertificate => 'Copy the certificate fingerprint';
 
   @override
   String get navRooms => 'Rooms';

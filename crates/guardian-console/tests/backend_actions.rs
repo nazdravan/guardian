@@ -63,7 +63,7 @@ async fn set_room_profile_reaches_the_agent() {
     let (room, code) = room_with_code(&s, &t, "Sala 1").await;
     let mut agent = SimAgent::enroll(&s, &code, &[]).await.unwrap();
     let f = c.fleet_where(|f| f.totals() == (1, 1)).await;
-    let exam = profile_id(&f, "Examen");
+    let exam = profile_id(&f, "Exam");
     c.b.send(Action::SetRoomProfile {
         room_id: room,
         profile_id: exam,
@@ -78,7 +78,7 @@ async fn set_room_profile_reaches_the_agent() {
     .await;
     let end = Instant::now() + WAIT;
     loop {
-        assert!(Instant::now() < end, "the agent never got the Examen state");
+        assert!(Instant::now() < end, "the agent never got the Exam state");
         if let Some(fr) = agent.next_frame(Duration::from_millis(500)).await
             && let Some(server_frame::Msg::State(st)) = fr.msg
             && st.effective_profile_id == exam
@@ -131,7 +131,7 @@ async fn computer_move_and_exception() {
     let (room, code) = room_with_code(&s, &t, "Sala 1").await;
     let agent = SimAgent::enroll(&s, &code, &[]).await.unwrap();
     let f = c.fleet_where(|f| f.totals() == (1, 1)).await;
-    let free = profile_id(&f, "Liber");
+    let free = profile_id(&f, "Free");
     c.b.send(Action::UpdateComputer {
         id: agent.id(),
         name: Some("Catedra".into()),
@@ -376,14 +376,14 @@ async fn allow_adds_a_stopped_program_to_the_computers_whitelist() {
 async fn allow_in_profile_adds_the_program_to_a_whitelist_profile_only() {
     let (_s, _t, c) = admin_console().await;
     let f = c.fleet_where(|f| f.profiles().len() == 3).await;
-    let exam = profile_id(&f, "Examen");
-    let lesson = profile_id(&f, "Lecție");
+    let exam = profile_id(&f, "Exam");
+    let lesson = profile_id(&f, "Lesson");
 
     c.b.send(Action::AllowInProfile {
         profile_id: exam,
         name: "Calc.exe".into(),
     });
-    assert!(done(&c).await.contains("added to profile \"Examen\""));
+    assert!(done(&c).await.contains("added to profile \"Exam\""));
     c.fleet_where(|f| {
         f.profile(exam)
             .is_some_and(|p| p.apps.iter().any(|a| a == "calc.exe"))

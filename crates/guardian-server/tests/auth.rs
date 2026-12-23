@@ -31,9 +31,9 @@ async fn fresh_server_has_bootstrap_code_and_seeded_profiles() {
     assert_eq!(
         names,
         vec![
-            ("Liber".into(), "free".into()),
-            ("Lecție".into(), "blacklist".into()),
-            ("Examen".into(), "whitelist".into())
+            ("Free".into(), "free".into()),
+            ("Lesson".into(), "blacklist".into()),
+            ("Exam".into(), "whitelist".into())
         ]
     );
     let default: String = sqlx::query_scalar(
@@ -42,7 +42,7 @@ async fn fresh_server_has_bootstrap_code_and_seeded_profiles() {
     .fetch_one(&db)
     .await
     .unwrap();
-    assert_eq!(default, "Lecție");
+    assert_eq!(default, "Lesson");
 }
 
 #[tokio::test]

@@ -160,7 +160,7 @@
       }
     }
   },
-  "modeFree": "Free",
+  "modeFree": "Runs any program",
   "modeBlacklist": "Blocks listed programs",
   "modeWhitelist": "Allows only listed programs",
   "modeBlacklistShort": "Blocked list",
@@ -197,6 +197,8 @@
   "cancel": "Cancel",
   "copy": "Copy",
   "copied": "Copied",
+  "copyServerAddress": "Copy the server address",
+  "copyCertificate": "Copy the certificate fingerprint",
   "navRooms": "Rooms",
   "navStopped": "Stopped",
   "stoppedPrograms": "Stopped programs",

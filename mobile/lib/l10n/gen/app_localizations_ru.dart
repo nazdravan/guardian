@@ -254,7 +254,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get modeFree => 'Свободный';
+  String get modeFree => 'Работают любые программы';
 
   @override
   String get modeBlacklist => 'Блокирует программы из списка';
@@ -306,6 +306,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get copied => 'Скопировано';
+
+  @override
+  String get copyServerAddress => 'Скопировать адрес сервера';
+
+  @override
+  String get copyCertificate => 'Скопировать отпечаток сертификата';
 
   @override
   String get navRooms => 'Кабинеты';

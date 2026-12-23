@@ -122,7 +122,7 @@ fn rooms_show_counts_and_computers() {
 #[test]
 fn switching_profile_sends_action() {
     let (mut h, fake) = signed_in(Role::Teacher);
-    pick_profile(&mut h, "Examen");
+    pick_profile(&mut h, "Exam");
     assert!(fake.sent().iter().any(|a| matches!(
         a,
         Action::SetRoomProfile {
@@ -135,14 +135,14 @@ fn switching_profile_sends_action() {
 #[test]
 fn free_profile_needs_confirmation() {
     let (mut h, fake) = signed_in(Role::Teacher);
-    pick_profile(&mut h, "Liber");
+    pick_profile(&mut h, "Free");
     h.get_by_label_contains("will run anything");
     assert!(fake.sent().is_empty());
     h.get_by_label("No").click();
     h.run();
     assert!(fake.sent().is_empty());
     assert!(h.query_by_label_contains("will run anything").is_none());
-    pick_profile(&mut h, "Liber");
+    pick_profile(&mut h, "Free");
     h.get_by_label("Yes").click();
     h.run();
     assert!(fake.sent().iter().any(|a| matches!(

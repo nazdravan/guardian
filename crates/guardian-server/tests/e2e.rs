@@ -75,7 +75,7 @@ async fn full_classroom_flow() {
         .into_inner()
         .profiles;
     let id_of = |n: &str| profiles.iter().find(|p| p.name == n).unwrap().id;
-    let (lesson, exam) = (id_of("Lecție"), id_of("Examen"));
+    let (lesson, exam) = (id_of("Lesson"), id_of("Exam"));
     let code = a
         .create_enroll_code(req(
             &admin,
@@ -91,7 +91,7 @@ async fn full_classroom_flow() {
         .into_inner()
         .code;
 
-    // 2. Three agents enroll into the room with "Lecție".
+    // 2. Three agents enroll into the room with "Lesson".
     let mut agents = Vec::new();
     for _ in 0..3 {
         let ag = SimAgent::enroll(&s, &code, &["message", "power.shutdown"])
@@ -118,7 +118,7 @@ async fn full_classroom_flow() {
     };
     assert_eq!(snap.computers.iter().filter(|c| c.online).count(), 3);
 
-    // 4. Switch to "Examen": every agent gets the new state, Watch sees the room.
+    // 4. Switch to "Exam": every agent gets the new state, Watch sees the room.
     let mut ctl = ControlClient::new(s.grpc().await);
     ctl.set_room_profile(req(
         &ion,

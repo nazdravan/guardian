@@ -26,7 +26,7 @@ mode for when the internet is down.**
 - **Profiles per room.** A profile is a mode plus a list of programs: *free* (nothing is closed), *blacklist*
   (the listed programs are closed) or *whitelist* (everything else is closed; system programs are always
   spared). Every room has an active profile; the teacher switches it with one click. A computer can have its own
-  exception (the teacher's desk on "Liber"), and computers without a room get the school default.
+  exception (the teacher's desk on "Free"), and computers without a room get the school default.
 - **Agents that act at once and keep going offline.** The agent sees every program start (ETW on Windows, the
   proc connector on Linux) and closes a forbidden one within a second; a full check every 10 s catches the
   rest. Without the server it keeps the last profile it got.
@@ -47,7 +47,8 @@ mode for when the internet is down.**
 
 Everything installs with one command that downloads the newest release from GitHub and checks its SHA-256. On
 Windows, open **Command Prompt or PowerShell as administrator** (works on Windows 8.1 and later); on Linux the
-commands need `sudo` and a 64-bit x86 machine (`curl -fsSL` works in place of `wget -qO-`).
+commands need `sudo`, `curl` and a 64-bit x86 machine (without curl: `sudo apt install curl`, or `wget -nv -O-` in
+place of `curl -fsSL`). If a download fails, the error is printed and nothing is installed.
 
 ### 1. Server
 
@@ -56,7 +57,7 @@ The server runs all the time on one machine of the school network (port 8443, se
 **Linux** (a systemd service; data in `/var/lib/guardian`):
 
 ```sh
-wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-server.sh | sudo sh
+curl -fsSL https://github.com/nazdravan/guardian/releases/latest/download/install-server.sh | sudo sh
 ```
 
 **Windows** (64-bit; the `GuardianServer` service in `C:\Program Files\Guardian Server`, data in
@@ -89,7 +90,7 @@ console; the server then runs only while the console is open.
 - **Linux** (adds *Guardian Console* to the applications menu; X11 or Wayland):
 
   ```sh
-  wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-console.sh | sudo sh
+  curl -fsSL https://github.com/nazdravan/guardian/releases/latest/download/install-console.sh | sudo sh
   ```
 
 In the console, choose *Connect to a server*, enter `SERVER:8443`, the certificate
@@ -114,7 +115,7 @@ powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol='Tls
 **Linux:**
 
 ```sh
-wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh | sudo sh -s -- wss://SERVER:8443 CODE SHA256
+curl -fsSL https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh | sudo sh -s -- wss://SERVER:8443 CODE SHA256
 ```
 
 The Windows installer finds and, if you agree, removes Guardian 2.x. The computer appears in the console, in the

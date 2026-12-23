@@ -69,7 +69,7 @@ async fn embedded_first_run_creates_admin_and_lists_profiles() {
     c.until(|e| matches!(e, Event::LoggedIn(_)), "logged in")
         .await;
     let f = c.fleet_where(|f| f.profiles().len() == 3).await;
-    assert_eq!(f.profiles()[1].name, "Lecție");
+    assert_eq!(f.profiles()[2].name, "Lesson");
     let s = ConsoleSettings::load(&c.path).unwrap();
     assert!(matches!(s.mode, Some(Mode::Embedded { .. })));
 }

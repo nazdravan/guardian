@@ -152,17 +152,33 @@ class MoreScreen extends StatelessWidget {
           SectionTitle(l.connection),
           ListTile(
             leading: const Icon(Icons.dns_rounded),
-            title: Text(session.address?.url ?? ''),
-            subtitle: Text(
-              session.pin == null
-                  ? l.certTrustedByPhone
-                  : '${l.certSha256}\n${groupPin(session.pin!)}',
-              style: session.pin == null
-                  ? null
-                  : const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            title: Text(l.serverAddress),
+            subtitle: Text(session.address?.url ?? ''),
+            trailing: IconButton(
+              tooltip: l.copyServerAddress,
+              icon: const Icon(Icons.copy_rounded, size: 20),
+              onPressed: () => copyText(context, session.address?.url ?? ''),
             ),
-            isThreeLine: session.pin != null,
           ),
+          if (session.pin case final pin?)
+            ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: Text(l.certSha256),
+              subtitle: Text(
+                groupPin(pin),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+              trailing: IconButton(
+                tooltip: l.copyCertificate,
+                icon: const Icon(Icons.copy_rounded, size: 20),
+                onPressed: () => copyText(context, pin),
+              ),
+            )
+          else
+            ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: Text(l.certTrustedByPhone),
+            ),
           ListTile(
             leading: const Icon(Icons.swap_horiz_rounded),
             title: Text(l.changeServer),

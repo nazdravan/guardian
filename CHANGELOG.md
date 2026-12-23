@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Copy buttons for the **server address** and the **certificate SHA-256**: in the phone app under *More →
+  Connection*, in the console under *Settings → This console*
+
+### Changed
+- The Linux commands use `curl -fsSL` instead of `wget -qO-`, which hid the reason when a download failed; the
+  installers also print wget's error when they fall back to it
+- A new server creates its three profiles in English: **Free**, **Lesson** (the school default) and **Exam**
+  (they were "Liber", "Lecție", "Examen"). An existing server keeps its names: rename them in the phone app
+  (*More → Profiles*) or the console if you like
+- Android app: the free mode reads "Runs any program" (like the other two modes), so a profile named "Free" no
+  longer shows "Free · Free"
+
 ## [3.0.5]
 
 ### Fixed

@@ -81,7 +81,7 @@ pub fn linux_online_command(t: &AgentTarget, code: &str) -> String {
         .map(|p| format!(" {p}"))
         .unwrap_or_default();
     format!(
-        "wget -qO- {} | sudo sh -s -- {} {code}{pin}",
+        "curl -fsSL {} | sudo sh -s -- {} {code}{pin}",
         online_url("install-agent.sh"),
         t.server
     )

@@ -28,16 +28,16 @@ class FakeStream<R> extends StreamView<R> implements ResponseStream<R> {
 /// The school of the screenshots.
 class FakeData {
   final profiles = [
-    Profile(id: Int64(1), name: 'Liber', mode: Mode.MODE_FREE),
+    Profile(id: Int64(1), name: 'Free', mode: Mode.MODE_FREE),
     Profile(
       id: Int64(2),
-      name: 'Lecție',
+      name: 'Lesson',
       mode: Mode.MODE_BLACKLIST,
       apps: ['steam.exe', 'discord.exe', 'roblox.exe'],
     ),
     Profile(
       id: Int64(3),
-      name: 'Examen',
+      name: 'Exam',
       mode: Mode.MODE_WHITELIST,
       apps: ['winword.exe', 'excel.exe', 'calc.exe'],
     ),

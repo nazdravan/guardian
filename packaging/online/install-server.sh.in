@@ -3,9 +3,9 @@
 # from GitHub, checks its SHA-256 and runs server-linux/install.sh (a systemd
 # service on port 8443). Published next to each release; run it as:
 #
-#   wget -qO- https://github.com/@REPO@/releases/latest/download/install-server.sh | sudo sh
+#   curl -fsSL https://github.com/@REPO@/releases/latest/download/install-server.sh | sudo sh
 #
-# (curl -fsSL instead of wget -qO- works too.) Running it again upgrades the
+# (wget -nv -O- instead of curl -fsSL works too.) Running it again upgrades the
 # server and keeps its data, so the certificate SHA-256 does not change.
 set -eu
 VERSION=@VERSION@
@@ -31,7 +31,7 @@ echo "Downloading the Guardian server $VERSION..."
 if command -v curl >/dev/null 2>&1; then
     curl -fsSL -o "$T/server.tar.gz" "$URL"
 elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$T/server.tar.gz" "$URL"
+    wget -nv -O "$T/server.tar.gz" "$URL"
 else
     echo "Neither curl nor wget is installed." >&2
     exit 1

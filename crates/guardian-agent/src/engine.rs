@@ -33,7 +33,7 @@ pub struct Policy {
 }
 
 impl Policy {
-    /// "Lecție", blacklist, no apps.
+    /// "Lesson", blacklist, no apps.
     pub fn default_lesson() -> Policy {
         Policy {
             profile: Profile {

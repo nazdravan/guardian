@@ -310,13 +310,13 @@ fn policy_from_state_picks_effective_or_default() {
         profiles: vec![
             pb::Profile {
                 id: 1,
-                name: "Liber".into(),
+                name: "Free".into(),
                 mode: pb::Mode::Free as i32,
                 apps: vec![],
             },
             pb::Profile {
                 id: 2,
-                name: "Examen".into(),
+                name: "Exam".into(),
                 mode: pb::Mode::Whitelist as i32,
                 apps: vec!["word.exe".into()],
             },
@@ -327,7 +327,7 @@ fn policy_from_state_picks_effective_or_default() {
     let p = Policy::from_state(&st);
     assert_eq!(
         (p.profile.name.as_str(), p.profile.mode, p.version),
-        ("Examen", Mode::Whitelist, 3)
+        ("Exam", Mode::Whitelist, 3)
     );
     let missing = pb::AgentState {
         effective_profile_id: 9,
@@ -336,7 +336,7 @@ fn policy_from_state_picks_effective_or_default() {
     let p = Policy::from_state(&missing);
     assert_eq!(
         (p.profile.name.as_str(), p.profile.mode),
-        ("Lecție", Mode::Blacklist)
+        ("Lesson", Mode::Blacklist)
     );
     assert!(p.profile.apps.is_empty());
 }

@@ -127,13 +127,13 @@ pub async fn world() -> World {
         .into_inner()
         .profiles;
     let by = |n: &str| profiles.iter().find(|p| p.name == n).unwrap().clone();
-    let mut lesson = by("Lecție");
+    let mut lesson = by("Lesson");
     lesson.apps = vec!["game.exe".into()];
     a.update_profile(req(&t, lesson.clone())).await.unwrap();
-    let mut exam = by("Examen");
+    let mut exam = by("Exam");
     exam.apps = vec!["notes.exe".into()];
     a.update_profile(req(&t, exam.clone())).await.unwrap();
-    let free = by("Liber");
+    let free = by("Free");
     let teacher_token = s.teacher_token("prof", &[room.id]).await;
     let me = AuthClient::new(s.grpc().await)
         .who_am_i(req(&teacher_token, Empty {}))
@@ -215,7 +215,7 @@ pub async fn started_with(_w: &World, o: AgentOptions) -> AgentHandle {
     let h = run(o).await.unwrap();
     assert!(
         until(Duration::from_secs(5), || h.status().online
-            && h.status().profile_name == "Lecție")
+            && h.status().profile_name == "Lesson")
         .await,
         "agent never came online"
     );

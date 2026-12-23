@@ -93,7 +93,7 @@ async fn set_profile_applies() {
         Reach::Reachable(s) => assert!(s.local_override),
         other => panic!("{other:?}"),
     }
-    assert_eq!(h.status().profile_name, "Examen");
+    assert_eq!(h.status().profile_name, "Exam");
     let refused = c
         .set_profile(tcp, &cached(&w, &[]), &teacher(&w), w.room, w.free.id)
         .await;

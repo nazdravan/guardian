@@ -219,7 +219,7 @@ String windowsOnlineCommand(String agentUrl, String? pin, String code) {
 /// newest release, which fetches the agent, checks it and runs `install.sh`.
 String linuxOnlineCommand(String agentUrl, String? pin, String code) {
   final p = pin == null ? '' : ' $pin';
-  return 'wget -qO- ${_onlineUrl('install-agent.sh')} | sudo sh -s -- $agentUrl $code$p';
+  return 'curl -fsSL ${_onlineUrl('install-agent.sh')} | sudo sh -s -- $agentUrl $code$p';
 }
 
 /// The elevated-prompt command for a Windows student computer.

@@ -75,19 +75,19 @@ pub fn fleet() -> Fleet {
             profiles: vec![
                 Profile {
                     id: 1,
-                    name: "Liber".into(),
+                    name: "Free".into(),
                     mode: PMode::Free as i32,
                     apps: vec![],
                 },
                 Profile {
                     id: 2,
-                    name: "Lecție".into(),
+                    name: "Lesson".into(),
                     mode: PMode::Blacklist as i32,
                     apps: vec![],
                 },
                 Profile {
                     id: 3,
-                    name: "Examen".into(),
+                    name: "Exam".into(),
                     mode: PMode::Whitelist as i32,
                     apps: vec![],
                 },

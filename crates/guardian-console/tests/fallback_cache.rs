@@ -55,19 +55,19 @@ fn profiles() -> Vec<Profile> {
     vec![
         Profile {
             id: 1,
-            name: "Liber".into(),
+            name: "Free".into(),
             mode: Mode::Free as i32,
             apps: vec![],
         },
         Profile {
             id: 2,
-            name: "Lecție".into(),
+            name: "Lesson".into(),
             mode: Mode::Blacklist as i32,
             apps: vec![],
         },
         Profile {
             id: 3,
-            name: "Examen".into(),
+            name: "Exam".into(),
             mode: Mode::Whitelist as i32,
             apps: vec![],
         },
@@ -238,7 +238,7 @@ fn fleet_for_marks_reachable_online_with_local_profile() {
     assert_eq!(rooms[0].online, 1);
     let pc10 = rooms[0].computers.iter().find(|x| x.id == 10).unwrap();
     assert!(pc10.online);
-    assert_eq!(pc10.profile.as_deref(), Some("Examen"));
+    assert_eq!(pc10.profile.as_deref(), Some("Exam"));
     assert_eq!(pc10.connection, "Reachable locally");
     let pc11 = rooms[0].computers.iter().find(|x| x.id == 11).unwrap();
     assert_eq!(pc11.connection, "Not reachable");

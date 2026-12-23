@@ -435,7 +435,7 @@ abstract class AppLocalizations {
   /// No description provided for @modeFree.
   ///
   /// In en, this message translates to:
-  /// **'Free'**
+  /// **'Runs any program'**
   String get modeFree;
 
   /// No description provided for @modeBlacklist.
@@ -527,6 +527,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copied'**
   String get copied;
+
+  /// No description provided for @copyServerAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the server address'**
+  String get copyServerAddress;
+
+  /// No description provided for @copyCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the certificate fingerprint'**
+  String get copyCertificate;
 
   /// No description provided for @navRooms.
   ///

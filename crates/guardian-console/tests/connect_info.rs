@@ -137,7 +137,7 @@ fn online_commands_fetch_the_installer_of_the_newest_release() {
     assert_eq!(
         linux_online_command(&t, "C"),
         format!(
-            "wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh \
+            "curl -fsSL https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh \
              | sudo sh -s -- wss://srv:8443 C {}",
             pin()
         )

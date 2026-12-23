@@ -171,7 +171,7 @@ mod tests {
     fn allow_in_profile_only_for_whitelist_profiles() {
         let exam = Profile {
             id: 3,
-            name: "Examen".into(),
+            name: "Exam".into(),
             mode: Mode::Whitelist as i32,
             apps: vec!["word.exe".into()],
         };

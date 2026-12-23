@@ -20,7 +20,7 @@ async fn login_then_snapshot() {
     assert_eq!(user.role, Role::Admin as i32);
     let fleet = c.fleet_where(|f| f.profiles().len() == 3).await;
     let names: Vec<&str> = fleet.profiles().iter().map(|p| p.name.as_str()).collect();
-    assert_eq!(names, ["Examen", "Lecție", "Liber"]);
+    assert_eq!(names, ["Exam", "Free", "Lesson"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

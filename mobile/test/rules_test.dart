@@ -38,11 +38,11 @@ void main() {
   });
 
   test('allow plan in a profile', () {
-    final exam = Profile(name: 'Examen', mode: Mode.MODE_WHITELIST, apps: ['word.exe']);
+    final exam = Profile(name: 'Exam', mode: Mode.MODE_WHITELIST, apps: ['word.exe']);
     expect((profilePlan(exam, 'Calc.exe') as ProfileSet).apps, ['calc.exe', 'word.exe']);
     expect(profilePlan(exam, 'WORD.EXE'), isA<ProfileAlready>());
     expect(profilePlan(exam, 'a/b'), isA<ProfileBadName>());
-    final lesson = Profile(name: 'Lecție', mode: Mode.MODE_BLACKLIST);
+    final lesson = Profile(name: 'Lesson', mode: Mode.MODE_BLACKLIST);
     expect(profilePlan(lesson, 'calc.exe'), isA<ProfileNotWhitelist>());
   });
 
@@ -87,7 +87,7 @@ void main() {
     expect(windowsOnlineCommand('wss://s:8443', null, 'C'), endsWith("-Code 'C'\""));
     expect(
       linuxOnlineCommand('wss://s:8443', 'aa', 'CODE'),
-      'wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh'
+      'curl -fsSL https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh'
       ' | sudo sh -s -- wss://s:8443 CODE aa',
     );
     expect(linuxOnlineCommand('wss://s:8443', null, 'C'), endsWith('sudo sh -s -- wss://s:8443 C'));

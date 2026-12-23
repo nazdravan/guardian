@@ -40,7 +40,7 @@ fn entry(seq: u64, at: i64) -> LocalAuditEntry {
         user_id: 1,
         login: "admin".into(),
         action: "local.set_profile".into(),
-        detail: format!("room 3 → profile 5 (Examen) #{seq}"),
+        detail: format!("room 3 → profile 5 (Exam) #{seq}"),
     }
 }
 
@@ -95,7 +95,7 @@ async fn local_audit_is_stored_with_source_local_and_its_time() {
     assert_eq!(rows[0].1, Some(1));
     assert_eq!(rows[0].2, "local.set_profile");
     assert_eq!(rows[0].3, format!("computer:{}", sim.id()));
-    assert!(rows[0].4.contains("Examen"), "{}", rows[0].4);
+    assert!(rows[0].4.contains("Exam"), "{}", rows[0].4);
     assert!(rows[0].4.contains("console 4"), "{}", rows[0].4);
     assert!(rows[0].4.contains("admin"), "{}", rows[0].4);
 }
@@ -172,7 +172,7 @@ async fn exception_is_in_agent_state() {
         .unwrap()
         .into_inner()
         .profiles;
-    let free = profiles.iter().find(|p| p.name == "Liber").unwrap().id;
+    let free = profiles.iter().find(|p| p.name == "Free").unwrap().id;
     a.update_computer(req(
         &t,
         UpdateComputerRequest {

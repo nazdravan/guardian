@@ -78,7 +78,7 @@ computers in <Room>." plus " K could not be reached." when some did not answer.
   server writes it to `audit_log` with `source = 'local'` and the action's own time and acks it
   (`LocalAuditAck`); acked entries leave `local.pb`.
 - The local switch is dropped and the server state is applied again, even when its version did not change.
-- A local switch survives an agent restart during the outage (fail-secure: an "Examen" set locally stays).
+- A local switch survives an agent restart during the outage (fail-secure: an "Exam" set locally stays).
 
 ## Files
 
@@ -101,7 +101,7 @@ computers in <Room>." plus " K could not be reached." when some did not answer.
 1. Firewall: until the stage-3c installer adds it, open the port on each student PC as administrator:
    `netsh advfirewall firewall add rule name="Guardian local fallback" dir=in action=allow protocol=TCP localport=11500 remoteip=localsubnet`
    and the same with `protocol=UDP`.
-2. Unplug the school's internet: after a minute the console offers fallback mode; switch a room to "Examen";
+2. Unplug the school's internet: after a minute the console offers fallback mode; switch a room to "Exam";
    the computers apply it; plug it back: they return to the server's profile and the audit shows the switch as
    local.
 3. Two teachers on the same PC (same Windows account): each signs in locally with their own password.

@@ -137,7 +137,7 @@ fn default_state_is_an_empty_lesson() {
     let s = st.state.unwrap();
     assert_eq!((s.version, s.effective_profile_id), (0, 0));
     assert_eq!(s.profiles.len(), 1);
-    assert_eq!(s.profiles[0].name, "Lecție");
+    assert_eq!(s.profiles[0].name, "Lesson");
     assert_eq!(
         s.profiles[0].mode,
         guardian_proto::v1::Mode::Blacklist as i32

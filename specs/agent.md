@@ -47,7 +47,7 @@ service only). Every state write is temp file + `sync_all` + `rename`.
 ## Startup and state rules
 
 1. Load the config (no `computer_id` → `NotEnrolled`), the key, and `state.pb`. Without a saved state the default
-   applies: profile `Lecție`, blacklist, empty list, id 0 — kills nothing, is not `free`.
+   applies: profile `Lesson`, blacklist, empty list, id 0 — kills nothing, is not `free`.
 2. The engine starts enforcing that state **before** any connection attempt (the Windows service reports `Running`
    at this point).
 3. The connection starts (backoff 1 s → 60 s with ±20 % jitter, back to 1 s after an authenticated connection).
@@ -283,7 +283,7 @@ owner Administrators and the protected ACL (a student may have pre-created the f
 - Linux container (`podman`, image with clippy): the same, plus `tests/linux.rs`; with
   `--cap-add NET_ADMIN --network host --pid host` and `-- --include-ignored`, the real proc connector test.
 - Real run: `cargo build --workspace --bins && cargo test -p guardian-agent --test real_linux` — real server, CLI
-  and agent, a copy of `sleep` named `guardian-test-game` killed, kept alive under `Liber`, killed again with the
+  and agent, a copy of `sleep` named `guardian-test-game` killed, kept alive under `Free`, killed again with the
   server down. Passes as root, with the host network and as a non-root user (polling fallback).
 - Windows: `tests/windows.rs` and the ETW test run only in CI (`.github/workflows/rust.yml`, job `windows`, which
   also builds the 32/64-bit `.exe` as the `agent-windows` artifact). Until the branch is pushed they have only

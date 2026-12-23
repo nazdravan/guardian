@@ -46,7 +46,7 @@ async fn seeded_profiles_and_default_are_listed() {
         .into_iter()
         .map(|p| p.name)
         .collect();
-    assert_eq!(names, ["Liber", "Lecție", "Examen"]);
+    assert_eq!(names, ["Free", "Lesson", "Exam"]);
     let st = a
         .get_settings(req(&t, Empty {}))
         .await
@@ -54,7 +54,7 @@ async fn seeded_profiles_and_default_are_listed() {
         .into_inner();
     assert_eq!(
         st.default_profile_id,
-        profile_id(&mut a, &t, "Lecție").await
+        profile_id(&mut a, &t, "Lesson").await
     );
     assert_eq!(st.retention_days, 90);
 }
@@ -104,7 +104,7 @@ async fn bad_profiles_are_rejected() {
     let s = TestServer::start().await;
     let (mut a, t) = admin(&s).await;
     let e = a
-        .create_profile(req(&t, profile("Lecție", Mode::Free, &[])))
+        .create_profile(req(&t, profile("Lesson", Mode::Free, &[])))
         .await
         .unwrap_err();
     assert_eq!(e.code(), Code::AlreadyExists);
@@ -193,7 +193,7 @@ async fn delete_profile_in_use_is_refused() {
         e.message()
     );
     // 3. the school default
-    let lesson = profile_id(&mut a, &t, "Lecție").await;
+    let lesson = profile_id(&mut a, &t, "Lesson").await;
     sqlx::query("UPDATE rooms SET active_profile_id = ?")
         .bind(p1.id)
         .execute(&s.handle.state().db.write)
@@ -225,7 +225,7 @@ async fn delete_profile_in_use_is_refused() {
 async fn rooms_start_with_the_default_profile() {
     let s = TestServer::start().await;
     let (mut a, t) = admin(&s).await;
-    let lesson = profile_id(&mut a, &t, "Lecție").await;
+    let lesson = profile_id(&mut a, &t, "Lesson").await;
     let r = a
         .create_room(req(
             &t,
@@ -348,7 +348,7 @@ async fn settings_are_validated() {
         .await
         .unwrap_err();
     assert_eq!(e.code(), Code::InvalidArgument);
-    let free = profile_id(&mut a, &t, "Liber").await;
+    let free = profile_id(&mut a, &t, "Free").await;
     let e = a
         .update_settings(req(
             &t,

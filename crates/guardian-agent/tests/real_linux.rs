@@ -153,7 +153,7 @@ fn server_agent_cli_on_real_linux() {
         Some("admin-password-1\n"),
     );
     cli.run(&["room", "add", "Sala 1"], None);
-    cli.run(&["profile", "apps", "Lecție", "guardian-test-game"], None);
+    cli.run(&["profile", "apps", "Lesson", "guardian-test-game"], None);
     // The first line is the code, the second says how long it is valid.
     let printed = cli.run(&["code", "agent", "--room", "Sala 1", "--uses", "1"], None);
     let enroll_code = printed.lines().next().unwrap().trim().to_string();
@@ -216,8 +216,8 @@ fn server_agent_cli_on_real_linux() {
     };
 
     // 5. A free profile lets it live.
-    cli.run(&["room", "profile", "Sala 1", "Liber"], None);
-    assert!(has_profile("Liber"), "the agent did not apply Liber");
+    cli.run(&["room", "profile", "Sala 1", "Free"], None);
+    assert!(has_profile("Free"), "the agent did not apply Free");
     let mut g = game(&exe);
     assert!(
         !killed_within(&mut g, Duration::from_secs(3)),
@@ -227,8 +227,8 @@ fn server_agent_cli_on_real_linux() {
     let _ = g.wait();
 
     // 6. Back to the lesson, then the server goes away: still enforced.
-    cli.run(&["room", "profile", "Sala 1", "Lecție"], None);
-    assert!(has_profile("Lecție"), "the agent did not apply Lecție");
+    cli.run(&["room", "profile", "Sala 1", "Lesson"], None);
+    assert!(has_profile("Lesson"), "the agent did not apply Lesson");
     sigterm_and_wait(&mut server, "guardian-server");
     let mut g = game(&exe);
     assert!(

@@ -235,14 +235,14 @@ fn an_admin_allows_a_stopped_program_in_one_click() {
     h.run();
     h.get_by_label("In whitelist");
     assert!(h.query_by_label("Allow calc.exe on pc-01").is_none());
-    // pc-01 runs "Lecție" (a blocked list): adding to it would block the program.
+    // pc-01 runs "Lesson" (a blocked list): adding to it would block the program.
     assert!(
-        h.query_by_label("Allow calc.exe in profile Lecție")
+        h.query_by_label("Allow calc.exe in profile Lesson")
             .is_none()
     );
 }
 
-/// The test fleet with pc-01 and pc-02 on "Examen" (apps `exam_apps`).
+/// The test fleet with pc-01 and pc-02 on "Exam" (apps `exam_apps`).
 fn on_exam(exam_apps: &[&str]) -> guardian_console::fleet::Fleet {
     use guardian_console::fleet::Fleet;
     use guardian_proto::v1::Mode;
@@ -268,7 +268,7 @@ fn an_admin_allows_a_program_in_the_whitelist_profile_of_the_room() {
     let (mut h, fake) = tab_with_calc(Role::Admin);
     fake.push(Event::Fleet(on_exam(&["word.exe"])));
     h.run();
-    h.get_by_label("Allow calc.exe in profile Examen").click();
+    h.get_by_label("Allow calc.exe in profile Exam").click();
     h.run();
     assert!(
         fake.sent().iter().any(|a| matches!(
@@ -281,10 +281,7 @@ fn an_admin_allows_a_program_in_the_whitelist_profile_of_the_room() {
     fake.push(Event::Fleet(on_exam(&["calc.exe", "word.exe"])));
     h.run();
     h.get_by_label("In profile");
-    assert!(
-        h.query_by_label("Allow calc.exe in profile Examen")
-            .is_none()
-    );
+    assert!(h.query_by_label("Allow calc.exe in profile Exam").is_none());
 }
 
 #[test]

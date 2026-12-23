@@ -12,7 +12,7 @@ use prost::Message;
 /// How many command ids are remembered.
 pub const SEEN_CAP: usize = 1000;
 /// Name of the default profile used before any state is known.
-pub const DEFAULT_PROFILE: &str = "Lecție";
+pub const DEFAULT_PROFILE: &str = "Lesson";
 
 /// A store operation failed.
 #[derive(Debug, thiserror::Error)]
@@ -153,7 +153,7 @@ pub fn save_state(path: &Path, s: &StoredState) -> Result<(), StoreError> {
     atomic_write(path, &s.encode_to_vec(), true).map_err(|e| StoreError::io(path, e))
 }
 
-/// What applies before any state is known: "Lecție", blacklist, no apps (kills
+/// What applies before any state is known: "Lesson", blacklist, no apps (kills
 /// nothing, but is not "free").
 pub fn default_state() -> StoredState {
     StoredState {

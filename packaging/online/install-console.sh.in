@@ -3,9 +3,9 @@
 # from GitHub, checks its SHA-256 and runs console-linux/install.sh ("Guardian
 # Console" in the applications menu). Published next to each release; run it as:
 #
-#   wget -qO- https://github.com/@REPO@/releases/latest/download/install-console.sh | sudo sh
+#   curl -fsSL https://github.com/@REPO@/releases/latest/download/install-console.sh | sudo sh
 #
-# (curl -fsSL instead of wget -qO- works too.) Running it again upgrades it.
+# (wget -nv -O- instead of curl -fsSL works too.) Running it again upgrades it.
 set -eu
 VERSION=@VERSION@
 SHA256=@SHA256@
@@ -26,7 +26,7 @@ echo "Downloading the Guardian console $VERSION..."
 if command -v curl >/dev/null 2>&1; then
     curl -fsSL -o "$T/console.tar.gz" "$URL"
 elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$T/console.tar.gz" "$URL"
+    wget -nv -O "$T/console.tar.gz" "$URL"
 else
     echo "Neither curl nor wget is installed." >&2
     exit 1

@@ -55,7 +55,7 @@ fn base_url(s: &TestServer) -> String {
     s.ws_url().trim_end_matches("/agent/ws").to_string()
 }
 
-/// Server with a room whose profile ("Lecție") blacklists game.exe; an enrolled agent dir.
+/// Server with a room whose profile ("Lesson") blacklists game.exe; an enrolled agent dir.
 async fn setup() -> (
     TestServer,
     String,
@@ -79,7 +79,7 @@ async fn setup() -> (
         .into_inner()
         .profiles
         .into_iter()
-        .find(|p| p.name == "Lecție")
+        .find(|p| p.name == "Lesson")
         .unwrap();
     lesson.apps = vec!["game.exe".into()];
     a.update_profile(req(&t, lesson)).await.unwrap();
@@ -120,7 +120,7 @@ async fn enrolled_agent_applies_room_profile_and_kills() {
     online(&h).await;
     assert!(
         until(Duration::from_secs(2), || h.status().profile_name
-            == "Lecție"
+            == "Lesson"
             && h.status().state_version > 0)
         .await
     );
@@ -142,7 +142,7 @@ async fn closed_programs_reach_the_server_with_their_user() {
     online(&h).await;
     assert!(
         until(Duration::from_secs(2), || h.status().profile_name
-            == "Lecție")
+            == "Lesson")
         .await
     );
     // Three kills in a row are one start (kills.rs SAME_START_GAP_MS).
@@ -267,7 +267,7 @@ async fn first_boot_without_server_uses_default_lesson() {
     let h = run(opts(&paths, &f)).await.unwrap();
     tokio::time::sleep(Duration::from_millis(400)).await;
     let st = h.status();
-    assert_eq!((st.profile_name.as_str(), st.online), ("Lecție", false));
+    assert_eq!((st.profile_name.as_str(), st.online), ("Lesson", false));
     assert!(f.is_running(game));
     h.shutdown().await;
 }
@@ -293,7 +293,7 @@ async fn older_state_is_ignored() {
             effective_profile_id: 1,
             profiles: vec![guardian_proto::v1::Profile {
                 id: 1,
-                name: "Liber".into(),
+                name: "Free".into(),
                 mode: guardian_proto::v1::Mode::Free as i32,
                 apps: vec![],
             }],
@@ -422,7 +422,7 @@ async fn state_saved_for_another_enrollment_is_discarded() {
     online(&h).await;
     assert!(
         until(Duration::from_secs(2), || h.status().profile_name
-            == "Lecție"
+            == "Lesson"
             && h.status().state_version < 1_000_000)
         .await,
         "the old enrollment's state still applies: {:?}",
@@ -521,7 +521,7 @@ async fn the_local_whitelist_is_reported_and_set_from_the_console() {
         .into_inner()
         .profiles
         .into_iter()
-        .find(|p| p.name == "Examen")
+        .find(|p| p.name == "Exam")
         .unwrap();
     ControlClient::new(s.grpc().await)
         .set_room_profile(req(
@@ -533,11 +533,7 @@ async fn the_local_whitelist_is_reported_and_set_from_the_console() {
         ))
         .await
         .unwrap();
-    assert!(
-        until(Duration::from_secs(3), || h.status().profile_name
-            == "Examen")
-        .await
-    );
+    assert!(until(Duration::from_secs(3), || h.status().profile_name == "Exam").await);
     let calc = f.spawn("calc.exe", r"C:\Users\elev\calc.exe");
     assert!(until(Duration::from_secs(2), || !f.is_running(calc)).await);
 

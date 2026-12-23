@@ -171,6 +171,41 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('teacher: More copies the server address and the certificate', (tester) async {
+    await _app(tester, admin: false);
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
+      call,
+    ) async {
+      if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    for (final tip in ['Copy the server address', 'Copy the certificate fingerprint']) {
+      await tester.scrollUntilVisible(
+        find.byTooltip(tip),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(tip));
+      await tester.pumpAndSettle();
+    }
+    expect(copied, [
+      'https://192.168.1.10:8443',
+      'e0796b1c4064a8647647d1827f5851f77a58e47b93801d8c92ae42a355f4e84a',
+    ]);
+    await _shot(tester, '25-more-connection');
+    await _end(tester);
+  });
+
   testWidgets('teacher: the language is chosen in More and kept', (tester) async {
     final (session, _, _) = await _app(tester, admin: false);
     await tester.tap(find.text('More'));
@@ -215,10 +250,10 @@ void main() {
     await tester.tap(find.text('Switch'));
     await tester.pumpAndSettle();
     await _shot(tester, '03-switch-profile');
-    await tester.tap(find.text('Liber'));
+    await tester.tap(find.text('Free'));
     await tester.pumpAndSettle();
     expect(find.text('Let them run anything?'), findsOneWidget);
-    await tester.tap(find.text('Switch to Liber'));
+    await tester.tap(find.text('Switch to Free'));
     await tester.pumpAndSettle();
     expect(d.setRoomProfile.single.profileId, Int64(1));
 
@@ -382,7 +417,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('firefox.exe'));
     await tester.pumpAndSettle();
-    expect(find.text('Allow in profile Examen'), findsOneWidget);
+    expect(find.text('Allow in profile Exam'), findsOneWidget);
     await _shot(tester, '09-allow');
     await tester.tap(find.text('Allow on lab-linux'));
     await tester.pumpAndSettle();
@@ -402,7 +437,7 @@ void main() {
     await tester.tap(find.text('Profiles'));
     await tester.pumpAndSettle();
     await _shot(tester, '12-profiles');
-    await tester.tap(find.text('Examen'));
+    await tester.tap(find.text('Exam'));
     await tester.pumpAndSettle();
     await _shot(tester, '13-profile-edit');
     await tester.pageBack();

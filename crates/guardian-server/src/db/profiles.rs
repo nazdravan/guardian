@@ -3,11 +3,11 @@
 use super::{Db, DbError};
 
 /// Names of the profiles created on first start.
-pub const DEFAULT_FREE: &str = "Liber";
+pub const DEFAULT_FREE: &str = "Free";
 /// The school default.
-pub const DEFAULT_LESSON: &str = "Lecție";
+pub const DEFAULT_LESSON: &str = "Lesson";
 /// Exam profile.
-pub const DEFAULT_EXAM: &str = "Examen";
+pub const DEFAULT_EXAM: &str = "Exam";
 
 /// Creates the three default profiles and the settings row, once.
 pub async fn seed_defaults(db: &Db) -> Result<(), DbError> {

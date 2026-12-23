@@ -63,13 +63,29 @@ impl<B: Backend> ConsoleApp<B> {
                 server,
                 cert_sha256,
             }) => {
-                ui.label(format!("Connected to a server: {server}"));
+                ui.horizontal(|ui| {
+                    ui.label(format!("Connected to a server: {server}"));
+                    if ui.button("Copy address").clicked() {
+                        ui.ctx().copy_text(server.clone());
+                    }
+                });
                 if let Some(p) = cert_sha256 {
-                    ui.label(format!("Certificate SHA-256: {p}"));
+                    ui.horizontal(|ui| {
+                        ui.label(format!("Certificate SHA-256: {p}"));
+                        if ui.button("Copy fingerprint").clicked() {
+                            ui.ctx().copy_text(p.clone());
+                        }
+                    });
                 }
             }
             Some(Mode::Embedded { port }) => {
-                ui.label(format!("The server runs on this computer, port {port}."));
+                ui.horizontal(|ui| {
+                    ui.label(format!("The server runs on this computer, port {port}."));
+                    if ui.button("Copy address").clicked() {
+                        let (hostname, _) = crate::connect_info::this_computer();
+                        ui.ctx().copy_text(format!("https://{hostname}:{port}"));
+                    }
+                });
                 if let EmbeddedState::Running { cert_sha256, .. } = &self.embedded {
                     ui.horizontal(|ui| {
                         ui.label(format!("Certificate SHA-256: {cert_sha256}"));

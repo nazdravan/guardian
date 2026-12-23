@@ -74,9 +74,9 @@ are hidden and the banner says changes are undone when the server is back. See
 │ ▇ Server running on this computer · port 8443            (green/amber/red)│
 │ ▁ No computer has connected yet… [Connection info…]           (banners)   │
 │ Overview  Rooms  Profiles  Computers  Users  Settings     (admin only)    │
-│ ┌ Sala 1   12/14 online        Profile [Lecție ▾] ┐                        │
-│ │ pc-01   ● Online             Lecție             │                        │
-│ │ pc-02   ● Offline · 5 min ago Lecție             │                        │
+│ ┌ Sala 1   12/14 online        Profile [Lesson ▾] ┐                        │
+│ │ pc-01   ● Online             Lesson             │                        │
+│ │ pc-02   ● Offline · 5 min ago Lesson             │                        │
 │ └──────────────────────────────────────────────────┘                        │
 │ Signed in as prof (teacher) [Change password…] [Sign out] [Connection info…]│
 └───────────────────────────────────────────────────────────────────────────┘
@@ -140,7 +140,8 @@ kills less than 3 s apart once; the header's hover text says so); filters **Comp
   (`Action::CheckAgentUpdate`; its error in red), **Update all agents to 3.0.1** while that is not the target,
   "Agents are asked to run …" and **Stop updating** (`Action::SetAgentUpdate{version}`, "" = stop), and each
   computer's `update_error` in red (`Action::LoadAgentUpdate` when the tab opens); the console's mode, port,
-  fingerprint, data dir; **Change mode…**).
+  data dir, and the server address and the certificate SHA-256 with **Copy address** / **Copy fingerprint**;
+  **Change mode…**).
 - **Whitelist…** (admin, each row of the Computers tab; `ui/whitelist.rs`): the computer's local
   `whitelist.txt` — programs allowed there in whitelist mode on top of the profile's list. Shows how many
   programs the computer reported and when, an editor with one program per line (bad lines named in red, **Save**
@@ -155,7 +156,7 @@ kills less than 3 s apart once; the header's hover text says so); filters **Comp
     "[Net.ServicePointManager]::SecurityProtocol='Tls12'; & ([scriptblock]::Create((New-Object
     Net.WebClient).DownloadString('https://github.com/nazdravan/guardian/releases/latest/download/install-agent.ps1')))
     -Server 'wss://<host>:<port>' -Code '<code>' [-CertSha256 '<pin>']"`;
-  - Linux: `wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh | sudo sh
+  - Linux: `curl -fsSL https://github.com/nazdravan/guardian/releases/latest/download/install-agent.sh | sudo sh
     -s -- wss://<host>:<port> <code> [<pin>]`;
   - folded under "Without internet: from the unpacked release archive": `start "" /wait guardian-setup.exe
     install --server wss://<host>:<port> [--cert-sha256 <pin>] --code <code>` (in `agent-windows`) and
@@ -200,7 +201,7 @@ deleting a room or profile, revoking a computer, disabling a user, changing the 
 - `ui_main`, `ui_admin`, `ui_kills`, `ui_whitelist` — `egui_kittest` with `FakeBackend`, headless. kittest also fails on
   missing glyphs;
 - `real_embedded` (Unix) — the embedded server and the real `guardian-agent` (enroll, run); on Linux a copy of
-  `sleep` named `guardian-test-game` is killed under "Lecție" and lives under "Liber". Needs
+  `sleep` named `guardian-test-game` is killed under "Lesson" and lives under "Free". Needs
   `cargo build --workspace --bins`.
 - `fallback_cache`, `fallback_client`, `backend_fallback`, `ui_fallback` — local fallback mode (agents from the
   `guardian-agent` library on `127.0.0.1`);
@@ -215,7 +216,7 @@ Release: `console-windows/guardian-console.exe` (also published alone) and, from
 `install.sh` (root; `/usr/local/bin/guardian-console`, the menu entry
 `/usr/local/share/applications/guardian-console.desktop` and its icon in `/usr/local/share/pixmaps`; `--uninstall`
 removes them, the users' settings stay), `README.txt`. `guardian-console-linux.tar.gz` holds that folder alone and
-`install-console.sh` fetches it (`wget -qO- …/releases/latest/download/install-console.sh | sudo sh`, see
+`install-console.sh` fetches it (`curl -fsSL …/releases/latest/download/install-console.sh | sudo sh`, see
 `specs/setup.md`).
 
 ## Manual checks on Windows (before release)
@@ -226,7 +227,7 @@ removes them, the users' settings stay), `README.txt`. `guardian-console-linux.t
 3. An agent on another PC enrolls with the command from Connection info and appears online.
 4. Closing the window stops the server; the agent keeps its last profile.
 5. A second start shows "Guardian Console is already running."
-6. "Lecție" and other diacritics display correctly.
+6. Names with diacritics (a profile or room renamed to "Lecție", "Sală") display correctly.
 7. Start `guardian-console.exe` from Downloads, and on a PC that still has a 2.x `Guardian Server` data folder:
    both work (the 3.0 data goes to `%ProgramData%\Guardian\server`).
 8. On a PC without a GPU driver the window still opens (wgpu WARP or the glow fallback); otherwise the error

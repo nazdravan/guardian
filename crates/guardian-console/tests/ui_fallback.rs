@@ -162,8 +162,8 @@ fn free_profile_is_not_offered_in_fallback() {
     h.get_by_role_and_label(A11y::ComboBox, "Profile").click();
     h.run();
     let list = h.get_by_role(A11y::ListBox);
-    assert!(list.query_by_label("Liber").is_none());
-    list.get_by_label("Examen");
+    assert!(list.query_by_label("Free").is_none());
+    list.get_by_label("Exam");
 }
 
 #[test]
@@ -172,7 +172,7 @@ fn switch_in_fallback_sends_set_room_profile() {
     fake.push(reconnecting());
     fake.push(active(Role::Teacher));
     h.run();
-    pick_profile(&mut h, "Examen");
+    pick_profile(&mut h, "Exam");
     assert!(fake.sent().iter().any(|a| matches!(
         a,
         Action::SetRoomProfile {

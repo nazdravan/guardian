@@ -234,7 +234,7 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get modeFree => 'Liber';
+  String get modeFree => 'Rulează orice program';
 
   @override
   String get modeBlacklist => 'Blochează programele din listă';
@@ -286,6 +286,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get copied => 'Copiat';
+
+  @override
+  String get copyServerAddress => 'Copiază adresa serverului';
+
+  @override
+  String get copyCertificate => 'Copiază amprenta certificatului';
 
   @override
   String get navRooms => 'Săli';

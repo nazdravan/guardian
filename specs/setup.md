@@ -108,7 +108,7 @@ The phone app and the console's Connection info print the one line that runs the
 release (`releases/latest/download/install-agent.ps1` / `.sh`); since each script downloads the package of its
 own release by version, a release published meanwhile cannot mix versions. The server commands are in
 `README.md` (Quick Start):
-`wget -qO- https://github.com/nazdravan/guardian/releases/latest/download/install-server.sh | sudo sh` and
+`curl -fsSL https://github.com/nazdravan/guardian/releases/latest/download/install-server.sh | sudo sh` and
 `powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://github.com/nazdravan/guardian/releases/latest/download/install-server.ps1')))"`. The script runs as a script block
 (`[scriptblock]::Create(...)`), so the execution policy does not apply. Trust rests on GitHub's HTTPS; the
 SHA-256 inside the script catches a damaged or swapped package. Tests: `scripts/test-package.sh` (packages,
