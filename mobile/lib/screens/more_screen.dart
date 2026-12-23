@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -310,6 +312,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   String? _error;
   String? _daysError;
   bool _busy = false;
+  Timer? _poll;
 
   @override
   void initState() {
@@ -319,6 +322,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
 
   @override
   void dispose() {
+    _poll?.cancel();
     _days.dispose();
     super.dispose();
   }
@@ -340,6 +344,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
         _days.text = '${s.retentionDays}';
         _error = null;
       });
+      _followServer();
     } catch (e) {
       if (mounted) setState(() => _error = describeError(e, api: session.api));
     }
@@ -385,6 +390,107 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
       );
       if (mounted) setState(() => _update = u);
     }, done: version.isEmpty ? l.updatesStopped : l.updatingTo(version));
+  }
+
+  static const _updating = {
+    ServerUpdateState.SERVER_UPDATE_REQUESTED,
+    ServerUpdateState.SERVER_UPDATE_DOWNLOADING,
+    ServerUpdateState.SERVER_UPDATE_STARTING,
+  };
+
+  /// While the server updates itself, asks how it goes every 3 s. It restarts
+  /// meanwhile, so a failed question is only asked again.
+  void _followServer() {
+    _poll?.cancel();
+    _poll = null;
+    if (!mounted || !_updating.contains(_update?.server.state)) return;
+    _poll = Timer(const Duration(seconds: 3), () async {
+      final session = context.session;
+      try {
+        final u = await session.call(
+          (a) => a.admin.getAgentUpdate(Empty(), options: GuardianApi.unary),
+        );
+        if (mounted) setState(() => _update = u);
+      } catch (_) {}
+      _followServer();
+    });
+  }
+
+  Future<void> _updateServer(String version) async {
+    final l = context.l;
+    final ok = await confirm(
+      context,
+      title: '${l.updateServerTo(version)}?',
+      message: l.updateServerMessage,
+      yes: l.updateAction,
+    );
+    if (!ok || !mounted) return;
+    await run(context, () async {
+      final u = await context.session.call(
+        (a) =>
+            a.admin.updateServer(UpdateServerRequest(version: version), options: GuardianApi.unary),
+      );
+      if (mounted) setState(() => _update = u);
+    });
+    _followServer();
+  }
+
+  Widget _server(BuildContext context, AgentUpdateInfo u) {
+    final t = Theme.of(context);
+    final l = context.l;
+    final s = u.server;
+    final busy = _updating.contains(s.state);
+    final newer = newerVersion(s.latest, s.version);
+    final error = TextStyle(color: t.colorScheme.error);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.serverCard, style: t.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (s.version.isNotEmpty) Text(l.serverVersion(s.version)),
+            if (newer)
+              Text(l.serverAvailable(s.latest))
+            else if (s.latest.isNotEmpty)
+              Text(l.serverNewest),
+            // An old result matters only until that version runs.
+            switch (s.state) {
+              ServerUpdateState.SERVER_UPDATE_REQUESTED => Text(l.serverUpdateRequested(s.target)),
+              ServerUpdateState.SERVER_UPDATE_DOWNLOADING => Text(
+                l.serverUpdateDownloading(s.target),
+              ),
+              ServerUpdateState.SERVER_UPDATE_STARTING => Text(l.serverUpdateStarting(s.target)),
+              ServerUpdateState.SERVER_UPDATE_DONE when s.target == s.version => Text(
+                l.serverUpdateDone(s.target),
+              ),
+              ServerUpdateState.SERVER_UPDATE_FAILED when newerVersion(s.target, s.version) => Text(
+                l.serverUpdateFailed(s.target, s.error),
+                style: error,
+              ),
+              ServerUpdateState.SERVER_UPDATE_ROLLED_BACK when newerVersion(s.target, s.version) =>
+                Text(l.serverUpdateRolledBack(s.target, s.error), style: error),
+              _ => const SizedBox.shrink(),
+            },
+            if (busy) ...[const SizedBox(height: 12), const LinearProgressIndicator()],
+            if (!s.supported) ...[
+              const SizedBox(height: 8),
+              Text(l.serverManual),
+              const SizedBox(height: 12),
+              CopyBox(label: l.serverCommand, text: serverInstallCommand()),
+            ] else if (newer && !busy) ...[
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () => _updateServer(s.latest),
+                icon: const Icon(Icons.system_update_alt_rounded),
+                label: Text(l.updateServerTo(s.latest)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _updates(BuildContext context) {
@@ -509,6 +615,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
                   child: Text(l.save),
                 ),
                 const SizedBox(height: 24),
+                if (_update case final u?) ...[_server(context, u), const SizedBox(height: 12)],
                 _updates(context),
               ],
             ),

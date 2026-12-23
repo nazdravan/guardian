@@ -1246,6 +1246,71 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get serverCard => 'Servidor';
+
+  @override
+  String serverVersion(String version) {
+    return 'Versión $version';
+  }
+
+  @override
+  String serverAvailable(String version) {
+    return 'Disponible: $version';
+  }
+
+  @override
+  String get serverNewest => 'Es la versión más reciente.';
+
+  @override
+  String get serverManual =>
+      'Este servidor aún no se puede actualizar desde la aplicación. Ejecuta esto una vez en el servidor (Linux); a partir de la versión 3.0.7 el botón aparece aquí.';
+
+  @override
+  String get serverCommand => 'Comando para el servidor';
+
+  @override
+  String updateServerTo(String version) {
+    return 'Actualizar el servidor a $version';
+  }
+
+  @override
+  String get updateServerMessage =>
+      'El servidor se reinicia y no responde por un momento; los ordenadores conservan su perfil mientras tanto. Si la nueva versión no arranca, la anterior vuelve sola.';
+
+  @override
+  String get updateAction => 'Actualizar';
+
+  @override
+  String serverUpdateRequested(String version) {
+    return 'Actualización a $version: solicitada…';
+  }
+
+  @override
+  String serverUpdateDownloading(String version) {
+    return 'Actualización a $version: descargando…';
+  }
+
+  @override
+  String serverUpdateStarting(String version) {
+    return 'Actualización a $version: reiniciando el servidor…';
+  }
+
+  @override
+  String serverUpdateDone(String version) {
+    return 'Actualizado a $version.';
+  }
+
+  @override
+  String serverUpdateFailed(String version, String error) {
+    return 'La actualización a $version falló: $error';
+  }
+
+  @override
+  String serverUpdateRolledBack(String version, String error) {
+    return 'La versión $version no funcionó y volvió la anterior: $error';
+  }
+
+  @override
   String get agentUpdates => 'Actualización de agentes';
 
   @override

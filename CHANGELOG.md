@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Update the server from the phone app or the console** (Linux): *Server settings → Server* shows its version and
+  the newest one, with a button. A separate root service installs only releases signed with the release key; if the
+  new version does not start, the old one returns with its database. Run the server's install command once to get
+  it. `guardian-cli settings server-update` does the same
+- The app shows the install command, ready to copy, for a server that cannot update itself yet
+
 ## [3.0.6]
 
 ### Added

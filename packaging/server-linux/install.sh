@@ -21,10 +21,16 @@ fi
 install -m 0755 "$HERE/guardian-server" "$BIN"
 install -m 0755 "$HERE/guardian-cli" /usr/local/bin/guardian-cli
 install -m 0644 "$HERE/guardian-server.service" "$UNIT"
+# The update helper: lets an administrator update the server from the phone
+# app or the console (signed releases only).
+install -m 0644 "$HERE/guardian-server-update.service" "$HERE/guardian-server-update.path" /etc/systemd/system/
+install -d -m 0755 /var/lib/guardian-update
+install -d -m 0750 -o guardian -g guardian /var/lib/guardian /var/lib/guardian/update
 
 systemctl daemon-reload
-systemctl enable guardian-server >/dev/null
+systemctl enable guardian-server guardian-server-update.service guardian-server-update.path >/dev/null
 systemctl restart guardian-server
+systemctl restart guardian-server-update.path
 
 # Wait for the startup lines, then show what the admin needs.
 i=0

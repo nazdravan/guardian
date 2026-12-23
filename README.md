@@ -77,7 +77,9 @@ bootstrap code: K7QX-…      ← one-time, only until the first administrator e
 
 The lines are also in the server's log: `journalctl -u guardian-server` on Linux,
 `C:\ProgramData\Guardian Server\guardian-server.log` on Windows. **Upgrade:** run the same command again; the
-database and the certificate are kept, so the pin does not change.
+database and the certificate are kept, so the pin does not change. From 3.0.7 on, a Linux server is also updated
+from the phone app (*More → Server settings*) or the console (*Settings → Server*): only signed releases, and the
+old version and its database come back by themselves if the new one does not start.
 
 **No separate server:** on the teacher's PC, skip this step and choose *Run the server on this computer* in the
 console; the server then runs only while the console is open.
@@ -160,7 +162,8 @@ The console's Connection info shows these commands too, under *Without internet*
   [`guardian-agent-linux.tar.gz`](https://github.com/nazdravan/guardian/releases/latest/download/guardian-agent-linux.tar.gz)):
   `sudo sh uninstall.sh`
 - **Server, Windows:** `"C:\Program Files\Guardian Server\guardian-server.exe" service uninstall`
-- **Server, Linux:** `sudo systemctl disable --now guardian-server`
+- **Server, Linux:** `sudo systemctl disable --now guardian-server
+  guardian-server-update.path guardian-server-update.service`
 - **Console, Linux:** `sudo sh console-linux/install.sh --uninstall` (from the release zip or
   [`guardian-console-linux.tar.gz`](https://github.com/nazdravan/guardian/releases/latest/download/guardian-console-linux.tar.gz));
   on Windows just delete `guardian-console.exe`

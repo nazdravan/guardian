@@ -1136,7 +1136,72 @@ async fn agent_update(ctx: &Ctx, check: bool, set: Option<String>, stop: bool) -
     Ok(())
 }
 
+async fn server_update(ctx: &Ctx, check: bool, install: Option<String>) -> R {
+    let mut a = ctx.admin();
+    let mut info = if check {
+        a.check_agent_update(Empty {}).await
+    } else {
+        a.get_agent_update(Empty {}).await
+    }
+    .map_err(status)?
+    .into_inner();
+    if let Some(v) = install {
+        let version = if v == "latest" {
+            info.server.map(|s| s.latest).unwrap_or_default()
+        } else {
+            v
+        };
+        if version.is_empty() {
+            anyhow::bail!("no signed server release is known: try --check");
+        }
+        info = a
+            .update_server(pb::UpdateServerRequest { version })
+            .await
+            .map_err(status)?
+            .into_inner();
+    }
+    let Some(s) = info.server else {
+        anyhow::bail!("this server is older than 3.0.7: run its install command again");
+    };
+    let state = s
+        .state()
+        .as_str_name()
+        .trim_start_matches("SERVER_UPDATE_")
+        .to_ascii_lowercase();
+    if ctx.json {
+        return print_json(&json!({
+            "version": s.version,
+            "supported": s.supported,
+            "latest": s.latest,
+            "check_error": info.check_error,
+            "state": state,
+            "target": s.target,
+            "error": s.error,
+            "at": s.at_unix,
+        }));
+    }
+    out!("version\t{}", s.version);
+    out!(
+        "can update itself\t{}",
+        if s.supported { "yes" } else { "no" }
+    );
+    out!("latest\t{}", s.latest);
+    if !info.check_error.is_empty() {
+        out!("check error\t{}", info.check_error);
+    }
+    if !s.target.is_empty() {
+        out!("last update\t{} {state} {}", s.target, fmt_time(s.at_unix));
+    }
+    if !s.error.is_empty() {
+        out!("error\t{}", s.error);
+    }
+    Ok(())
+}
+
 async fn settings(ctx: &Ctx, c: SettingsCmd) -> R {
+    if let SettingsCmd::ServerUpdate { check, install } = c {
+        return server_update(ctx, check, install).await;
+    }
     if let SettingsCmd::AgentUpdate { check, set, stop } = c {
         return agent_update(ctx, check, set, stop).await;
     }

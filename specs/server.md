@@ -33,7 +33,8 @@ console all call it).
 | `tls.rs` | certificate from files or self-signed (rcgen), SHA-256 pin |
 | `net.rs` | one listener: optional TLS (ALPN `h2` + `http/1.1`), hyper-util auto (HTTP/2 for gRPC, HTTP/1.1 upgrade for WebSocket) |
 | `retention.rs` | daily pruning |
-| `updates.rs` | agent self-update: `newest_signed` (GitHub's releases list → the newest non-draft, non-prerelease version tag carrying `agent-update.txt.sig`), `fetch_latest` (`guardian_client::https::Fetcher`) |
+| `updates.rs` | agent self-update: `newest_signed` (GitHub's releases list → the newest non-draft, non-prerelease version tag carrying a signature: `agent-update.txt.sig` for agents, `server-update.txt.sig` for the server), `fetch_latest` (`guardian_client::https::Fetcher`) |
+| `self_update.rs` | the server's own update (Linux): the request, the database saved and restored around it, and the root helper `run_helper` (see "Updating the server") |
 | `testing.rs` | feature `testing`: `TestServer`, `SimAgent` |
 | `main.rs`, `service_windows.rs` | binary, clap options, Windows service |
 
@@ -185,6 +186,7 @@ and chain ignored, handshake signature still checked).
 guardian-server [--data-dir DIR] [--listen ADDR] [--tls-cert PEM --tls-key PEM]
                 [--insecure-plaintext] [--log FILTER]
 guardian-server service install|uninstall|run        # Windows only
+guardian-server self-update                          # Linux, hidden: the root helper, started by systemd
 ```
 
 Environment: `GUARDIAN_DATA_DIR`, `GUARDIAN_LISTEN`, `GUARDIAN_TLS_CERT`, `GUARDIAN_TLS_KEY`,
@@ -222,3 +224,37 @@ incremental_vacuum`. Commands with a `pending`/`delivered` target are kept.
 - Every authorization check runs on the server, on every call, from the database.
 - Constant-time comparison for the bootstrap code; tokens are compared by SHA-256 lookup.
 - Message limits: 1 MiB WebSocket, 4 MiB gRPC.
+
+## Updating the server
+
+`Admin.UpdateServer{version}` (phone app, console, `guardian-cli settings server-update --install`) works on Linux
+servers installed by `install.sh`, with the default data directory (`ServerConfig::update_state_dir`, set when
+`guardian-server-update.path` and `/var/lib/guardian-update` exist). Elsewhere (`ServerUpdateInfo.supported` =
+false: Windows, embedded, older servers) the install command is run again.
+
+The server runs as `guardian` and cannot write `/usr/local/bin`, so there are two sides:
+
+| Side | Directory | Files |
+|---|---|---|
+| the server (`guardian`) | `/var/lib/guardian/update/` | `request` (`<id> <version>`), `ready` (`<version> <pid>`, written once it listens), `before-<id>.db` (the database before the last update) |
+| the helper (root) | `/var/lib/guardian-update/` | `status` (id, state, from, to, at, error), read by the server |
+
+1. `request`: a newer version only, one update at a time. `guardian-server-update.path` sees the file and starts
+   `guardian-server-update.service` = `guardian-server self-update` as root. A request not taken within 60 s is
+   shown as failed.
+2. The helper takes only the version number from the request (regular file, newer than itself, each id once),
+   downloads `server-update.txt` + `.sig` of that release, checks the signature with `RELEASE_PUBLIC_KEY`, then
+   `guardian-server` and `guardian-cli` (size, SHA-256). Any problem → `failed`, nothing replaced.
+3. It keeps the old programs as `.old` (hard links), writes `starting`, renames the new ones over them and
+   restarts `guardian-server`.
+4. The new version saves the database before opening it (`before_open`), migrates, listens and writes `ready`.
+   When `ready` names the new version and the service's main process for 10 s → `done`, `.old` removed.
+5. Not ready within 180 s, or a fourth process → the old programs return, `rolled_back` is written and the service
+   restarted; the old version puts the saved database back (the other one stays as `guardian.db.failed`).
+6. The service also runs at boot: an update cut short by a power loss is finished or undone the same way.
+
+The helper never writes in the server's directory and treats everything there as untrusted: a hijacked server can
+at most ask for a genuine newer release. `server-update.txt` is a file of its own with its own first line
+(`guardian-server-update 1`), because agents refuse a manifest naming files they do not know. An update replaces
+the two programs only; a change to the systemd units needs the install command. Tests: `tests/self_update.rs`
+(a local "GitHub" and a fake service).

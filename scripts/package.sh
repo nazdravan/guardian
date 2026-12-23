@@ -4,7 +4,8 @@
 #
 #   guardian-<VERSION>.zip
 #     guardian-<VERSION>/
-#       server-linux/    guardian-server, guardian-cli, guardian-server.service, install.sh
+#       server-linux/    guardian-server, guardian-cli, guardian-server.service,
+#                        guardian-server-update.{path,service}, install.sh
 #       server-windows/  guardian-server.exe, guardian-cli.exe (64-bit), README.txt
 #       console-windows/ guardian-console.exe (32-bit), README.txt
 #       console-linux/   guardian-console, README.txt, install.sh, guardian-console.desktop, guardian-console.png

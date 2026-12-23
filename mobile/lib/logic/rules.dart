@@ -222,6 +222,25 @@ String linuxOnlineCommand(String agentUrl, String? pin, String code) {
   return 'curl -fsSL ${_onlineUrl('install-agent.sh')} | sudo sh -s -- $agentUrl $code$p';
 }
 
+/// Installs or upgrades the server on its own computer (Linux).
+String serverInstallCommand() => 'curl -fsSL ${_onlineUrl('install-server.sh')} | sudo sh';
+
+/// Whether release [a] is newer than [b] (`3.0.10` > `3.0.9`); false when
+/// either is not a version.
+bool newerVersion(String a, String b) {
+  List<int>? parse(String s) {
+    final p = s.split('.').map(int.tryParse).toList();
+    return p.length == 3 && !p.contains(null) ? p.cast<int>() : null;
+  }
+
+  final (x, y) = (parse(a), parse(b));
+  if (x == null || y == null) return false;
+  for (var i = 0; i < 3; i++) {
+    if (x[i] != y[i]) return x[i] > y[i];
+  }
+  return false;
+}
+
 /// The elevated-prompt command for a Windows student computer.
 String windowsEnrollCommand(String agentUrl, String? pin, String code) {
   final p = pin == null ? '' : ' --cert-sha256 $pin';

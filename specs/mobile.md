@@ -96,7 +96,9 @@ Tabs: **Rooms** · **Stopped** · **Computers** (admins) · **More**.
   online ones, which download the agent from GitHub (`windowsOnlineCommand`, `linuxOnlineCommand`, the same
   text as the console's, see [setup.md](setup.md#installing-from-github)), then, folded under
   "Without internet", the ones for the unpacked release archive), **Consoles** (console codes for local fallback mode, revoke), **Server settings** (school default
-  profile, days of history; the **Agent updates** card: agents per version, the newest signed release on
+  profile, days of history; the **Server** card: its version, the newest one, **Update the server to X** after a question, then the
+  progress asked for every 3 s through the restart, or the install command to copy for a server that cannot update
+  itself; the **Agent updates** card: agents per version, the newest signed release on
   GitHub, **Update all agents to X** / **Check now** / **Stop updating**, each computer's update error); **Change password**, **Sign out**; **Connection** (everyone): the server address and
   the certificate SHA-256, each with a copy button (the fingerprint is copied without spaces), **Change server**;
   the app version.

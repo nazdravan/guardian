@@ -402,6 +402,15 @@ class AdminClient extends $grpc.Client {
     return $createUnaryCall(_$setAgentUpdate, request, options: options);
   }
 
+  /// Installs a newer server release on the server's own computer (Linux
+  /// service); the server restarts. Progress: AgentUpdateInfo.server.
+  $grpc.ResponseFuture<$0.AgentUpdateInfo> updateServer(
+    $0.UpdateServerRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$updateServer, request, options: options);
+  }
+
   // method descriptors
 
   static final _$listUsers = $grpc.ClientMethod<$0.Empty, $0.UserList>(
@@ -514,6 +523,10 @@ class AdminClient extends $grpc.Client {
   static final _$setAgentUpdate = $grpc.ClientMethod<$0.SetAgentUpdateRequest, $0.AgentUpdateInfo>(
       '/guardian.v1.Admin/SetAgentUpdate',
       ($0.SetAgentUpdateRequest value) => value.writeToBuffer(),
+      $0.AgentUpdateInfo.fromBuffer);
+  static final _$updateServer = $grpc.ClientMethod<$0.UpdateServerRequest, $0.AgentUpdateInfo>(
+      '/guardian.v1.Admin/UpdateServer',
+      ($0.UpdateServerRequest value) => value.writeToBuffer(),
       $0.AgentUpdateInfo.fromBuffer);
 }
 
@@ -711,6 +724,13 @@ abstract class AdminServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.SetAgentUpdateRequest.fromBuffer(value),
         ($0.AgentUpdateInfo value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.UpdateServerRequest, $0.AgentUpdateInfo>(
+        'UpdateServer',
+        updateServer_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.UpdateServerRequest.fromBuffer(value),
+        ($0.AgentUpdateInfo value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.UserList> listUsers_Pre(
@@ -907,6 +927,14 @@ abstract class AdminServiceBase extends $grpc.Service {
 
   $async.Future<$0.AgentUpdateInfo> setAgentUpdate(
       $grpc.ServiceCall call, $0.SetAgentUpdateRequest request);
+
+  $async.Future<$0.AgentUpdateInfo> updateServer_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.UpdateServerRequest> $request) async {
+    return updateServer($call, await $request);
+  }
+
+  $async.Future<$0.AgentUpdateInfo> updateServer(
+      $grpc.ServiceCall call, $0.UpdateServerRequest request);
 }
 
 @$pb.GrpcServiceName('guardian.v1.Control')

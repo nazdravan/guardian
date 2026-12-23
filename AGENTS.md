@@ -62,7 +62,7 @@ cargo deny check
   guardian-agent --test real_linux`.
 - Windows code is checked locally with `cargo clippy --target x86_64-pc-windows-gnu` / `i686-pc-windows-gnu`;
   its tests (incl. ETW and `guardian-setup`'s `winhost`) run in the CI `windows` job.
-- Scripts: `bash scripts/agent-update.sh` (a release's signed agent-update assets), `bash scripts/test-package.sh` (archive layout and the online installers),
+- Scripts: `bash scripts/agent-update.sh` (a release's signed agent and server self-update assets), `bash scripts/test-package.sh` (archive layout and the online installers),
   `powershell -File scripts/test-install-agent.ps1` and `scripts/test-install-server.ps1` (Windows CI:
   `install-agent.ps1`; `install-server.ps1` installs and removes the real service, after `cargo build`), `python3 -I scripts/check-workflows.py`,
   `bash scripts/check-no-go.sh --docs`, `bash scripts/check-docs.sh` (links and the landing page's i18n keys).
@@ -111,7 +111,7 @@ with the templates in `packaging/`:
 ```
 guardian-<VERSION>.zip
 └── guardian-<VERSION>/
-    ├── server-linux/    # guardian-server, guardian-cli, guardian-server.service, install.sh
+    ├── server-linux/    # guardian-server, guardian-cli, guardian-server.service, guardian-server-update.{path,service}, install.sh
     ├── server-windows/  # guardian-server.exe, guardian-cli.exe (64-bit), README.txt
     ├── console-windows/ # guardian-console.exe (32-bit), README.txt
     ├── console-linux/   # guardian-console, README.txt, install.sh, guardian-console.desktop, guardian-console.png
@@ -127,12 +127,13 @@ secrets exist. Next to the zip, a release carries the online installers (`guardi
 `packaging/online/*.in`; `README.md` gives the server's one-line commands, the phone app and the console print
 the agent's, see `specs/setup.md`), `guardian-console.exe` alone, `guardian.apk` (the Android app) and the agents' self-update files (`scripts/agent-update.sh`:
 `guardian-agent-<platform>[.exe]`, `guardian-worker-<platform>[.exe]` for `linux-x86_64`, `windows-x86_64`,
-`windows-x86`, and `agent-update.txt` + `.sig`), signed with the secret `AGENT_UPDATE_SIGNING_KEY` (PEM of the
+`windows-x86`, and `agent-update.txt` + `.sig`; for the server `guardian-server-linux-x86_64`,
+`guardian-cli-linux-x86_64`, `server-update.txt` + `.sig`), signed with the secret `AGENT_UPDATE_SIGNING_KEY` (PEM of the
 ed25519 key whose public half is `guardian_core::update::RELEASE_PUBLIC_KEY`; the maintainer keeps a copy
 outside the repo; `scripts/agent-update.sh` refuses a key whose public half differs, which fails the release). Without the secret the release has no update files and agents cannot update to it. `.github/workflows/rust.yml` runs the checks on every push touching Rust, packaging or scripts.
 
 Install paths: the Linux console `/usr/local/bin/guardian-console` (menu entry
-`/usr/local/share/applications/guardian-console.desktop`), the Linux server binary `/usr/local/bin/guardian-server` (data `/var/lib/guardian`), the Linux
+`/usr/local/share/applications/guardian-console.desktop`), the Linux server binary `/usr/local/bin/guardian-server` (data `/var/lib/guardian`; its update helper runs as root, status in `/var/lib/guardian-update`, see `specs/server.md`), the Linux
 agent `/opt/guardian-agent/` (config `/etc/guardian-agent/agent.toml`, data `/var/lib/guardian-agent`), the
 Windows agent `C:\Program Files\Guardian` (data `%ProgramData%\Guardian Agent`), the Windows server data
 `%ProgramData%\Guardian Server`, the embedded server data `%ProgramData%\Guardian\server`.

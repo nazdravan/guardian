@@ -135,7 +135,8 @@ kills less than 3 s apart once; the header's hover text says so); filters **Comp
   Settings (default profile, retention days; **Works storage (Collect works)**: "Set up: drive — folder …" or
   "Not set up.", **Folder**, **rclone remote** (a hidden multi-line field; empty keeps the stored remote), the
   `rclone authorize "drive"` / `"dropbox"` hint and the advice to use an account only for works, **Save works
-  storage** / **Remove** (`Action::LoadWorksStorage`, `Action::SaveWorksStorage`); **Agent updates**: "Agents:
+  storage** / **Remove** (`Action::LoadWorksStorage`, `Action::SaveWorksStorage`); **Server**: its version, **Update the server to 3.0.8**
+  (`Action::UpdateServer{version}`, after a question) and the progress, asked for every 3 s while it runs; **Agent updates**: "Agents:
   3.0.0 on 12, 3.0.1 on 2" (from the fleet), "Newest release on GitHub: 3.0.1" with **Check now**
   (`Action::CheckAgentUpdate`; its error in red), **Update all agents to 3.0.1** while that is not the target,
   "Agents are asked to run …" and **Stop updating** (`Action::SetAgentUpdate{version}`, "" = stop), and each

@@ -30,6 +30,14 @@ pub const RELEASE_PUBLIC_KEY: [u8; 32] = [
 pub const MANIFEST_ASSET: &str = "agent-update.txt";
 /// Name of the signature asset.
 pub const SIGNATURE_ASSET: &str = "agent-update.txt.sig";
+/// Name of the server's manifest asset (its own file: agents refuse a manifest
+/// that names files they do not know). Same format, first line
+/// `guardian-server-update 1`, so neither manifest passes for the other.
+pub const SERVER_MANIFEST_ASSET: &str = "server-update.txt";
+/// Name of the server's signature asset.
+pub const SERVER_SIGNATURE_ASSET: &str = "server-update.txt.sig";
+const AGENT_HEADER: &str = "guardian-agent-update 1";
+const SERVER_HEADER: &str = "guardian-server-update 1";
 /// Largest manifest accepted.
 pub const MAX_MANIFEST: usize = 16 * 1024;
 /// Largest binary accepted.
@@ -161,14 +169,18 @@ fn plain_name(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }
 
-/// Parses a manifest (after its signature was checked).
+/// Parses an agent manifest (after its signature was checked).
 pub fn parse_manifest(text: &str) -> Result<Manifest, UpdateError> {
+    parse_with(AGENT_HEADER, text)
+}
+
+fn parse_with(header: &str, text: &str) -> Result<Manifest, UpdateError> {
     let bad = |m: &str| UpdateError::BadManifest(m.to_string());
     let mut lines = text
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'));
-    if lines.next() != Some("guardian-agent-update 1") {
+    if lines.next() != Some(header) {
         return Err(bad("unknown format"));
     }
     let mut version = None;
@@ -213,6 +225,26 @@ pub fn verify_manifest_with(
     signature: &[u8],
     wanted: Version,
 ) -> Result<Manifest, UpdateError> {
+    verify_with(AGENT_HEADER, key, manifest, signature, wanted)
+}
+
+/// [`verify_manifest_with`] for the server's manifest.
+pub fn verify_server_manifest_with(
+    key: &[u8; 32],
+    manifest: &[u8],
+    signature: &[u8],
+    wanted: Version,
+) -> Result<Manifest, UpdateError> {
+    verify_with(SERVER_HEADER, key, manifest, signature, wanted)
+}
+
+fn verify_with(
+    header: &str,
+    key: &[u8; 32],
+    manifest: &[u8],
+    signature: &[u8],
+    wanted: Version,
+) -> Result<Manifest, UpdateError> {
     if manifest.len() > MAX_MANIFEST {
         return Err(UpdateError::BadManifest("too large".into()));
     }
@@ -222,7 +254,7 @@ pub fn verify_manifest_with(
         .map_err(|_| UpdateError::BadSignature)?;
     let text =
         std::str::from_utf8(manifest).map_err(|_| UpdateError::BadManifest("not UTF-8".into()))?;
-    let m = parse_manifest(text)?;
+    let m = parse_with(header, text)?;
     if m.version != wanted {
         return Err(UpdateError::WrongVersion {
             wanted: wanted.to_string(),
@@ -312,6 +344,25 @@ mod tests {
             verify_manifest(M.as_bytes(), &sig, Version(3, 0, 1)),
             Err(UpdateError::BadSignature),
             "a test key is not the release key"
+        );
+    }
+
+    #[test]
+    fn the_agent_and_server_manifests_do_not_pass_for_each_other() {
+        use ed25519_dalek::{Signer, SigningKey};
+        let key = SigningKey::from_bytes(&[7; 32]);
+        let public = key.verifying_key().to_bytes();
+        let v = Version(3, 0, 1);
+        let agent = b"guardian-agent-update 1\nversion 3.0.1\n";
+        let server = b"guardian-server-update 1\nversion 3.0.1\n";
+        let (a, s) = (key.sign(agent).to_bytes(), key.sign(server).to_bytes());
+        assert!(verify_manifest_with(&public, agent, &a, v).is_ok());
+        assert!(verify_server_manifest_with(&public, server, &s, v).is_ok());
+        assert!(verify_manifest_with(&public, server, &s, v).is_err());
+        assert!(verify_server_manifest_with(&public, agent, &a, v).is_err());
+        assert_eq!(
+            verify_server_manifest_with(&public, server, &a, v),
+            Err(UpdateError::BadSignature)
         );
     }
 

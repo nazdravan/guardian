@@ -1,11 +1,11 @@
-//! Agent self-update on the server side: which signed release GitHub offers
+//! Updates on the server side: which signed releases GitHub offers
 //! (checked every 6 h and on request) and pushing the version an admin chose
 //! to the agents. The agents download and verify the files themselves
 //! (`guardian_core::update`).
 
 use std::time::Duration;
 
-use guardian_core::update::{SIGNATURE_ASSET, Version};
+use guardian_core::update::{SERVER_SIGNATURE_ASSET, SIGNATURE_ASSET, Version};
 
 /// GitHub's list of releases (newest first).
 pub const RELEASES_URL: &str =
@@ -16,6 +16,8 @@ pub const RELEASES_URL: &str =
 pub struct UpdateCheck {
     /// The newest release with signed agent files ("" = none known).
     pub latest: String,
+    /// The newest release with signed server files ("" = none known).
+    pub latest_server: String,
     /// When GitHub was asked (0 = never).
     pub checked_at: i64,
     /// Why the last check failed ("" = it did not).
@@ -23,8 +25,8 @@ pub struct UpdateCheck {
 }
 
 /// The newest non-draft, non-prerelease release whose tag is a version and
-/// that carries `agent-update.txt.sig`, from GitHub's JSON list.
-pub fn newest_signed(json: &[u8]) -> Result<Option<Version>, String> {
+/// that carries `asset` (a signature), from GitHub's JSON list.
+pub fn newest_signed(json: &[u8], asset: &str) -> Result<Option<Version>, String> {
     let v: serde_json::Value =
         serde_json::from_slice(json).map_err(|e| format!("GitHub answered something else: {e}"))?;
     let list = v
@@ -49,7 +51,7 @@ pub fn newest_signed(json: &[u8]) -> Result<Option<Version>, String> {
         };
         let signed = r.get("assets").and_then(|a| a.as_array()).is_some_and(|a| {
             a.iter()
-                .any(|x| x.get("name").and_then(|n| n.as_str()) == Some(SIGNATURE_ASSET))
+                .any(|x| x.get("name").and_then(|n| n.as_str()) == Some(asset))
         });
         if signed && best.is_none_or(|b| ver > b) {
             best = Some(ver);
@@ -58,8 +60,9 @@ pub fn newest_signed(json: &[u8]) -> Result<Option<Version>, String> {
     Ok(best)
 }
 
-/// Asks `url` (GitHub's releases list) for the newest signed release.
-pub async fn fetch_latest(url: &str) -> Result<Option<Version>, String> {
+/// Asks `url` (GitHub's releases list) for the newest signed release for the
+/// agents and for the server.
+pub async fn fetch_latest(url: &str) -> Result<(Option<Version>, Option<Version>), String> {
     let mut f = guardian_client::https::Fetcher::public(Duration::from_secs(30))
         .map_err(|e| e.to_string())?;
     if url.starts_with("http://") {
@@ -69,7 +72,10 @@ pub async fn fetch_latest(url: &str) -> Result<Option<Version>, String> {
         .get(url, "application/vnd.github+json", 4 << 20)
         .await
         .map_err(|e| format!("cannot reach GitHub: {e}"))?;
-    newest_signed(&body)
+    Ok((
+        newest_signed(&body, SIGNATURE_ASSET)?,
+        newest_signed(&body, SERVER_SIGNATURE_ASSET)?,
+    ))
 }
 
 #[cfg(test)]
@@ -86,8 +92,12 @@ mod tests {
           {"tag_name":"first_release","assets":[{"name":"agent-update.txt.sig"}]},
           {"tag_name":"2.3.1","assets":[{"name":"guardian-2.3.1.zip"}]}
         ]"#;
-        assert_eq!(newest_signed(json), Ok(Some(Version(3, 0, 1))));
-        assert_eq!(newest_signed(b"[]"), Ok(None));
-        assert!(newest_signed(b"{\"message\":\"rate limit\"}").is_err());
+        assert_eq!(
+            newest_signed(json, SIGNATURE_ASSET),
+            Ok(Some(Version(3, 0, 1)))
+        );
+        assert_eq!(newest_signed(json, SERVER_SIGNATURE_ASSET), Ok(None));
+        assert_eq!(newest_signed(b"[]", SIGNATURE_ASSET), Ok(None));
+        assert!(newest_signed(b"{\"message\":\"rate limit\"}", SIGNATURE_ASSET).is_err());
     }
 }

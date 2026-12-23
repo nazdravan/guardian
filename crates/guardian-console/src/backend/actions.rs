@@ -269,6 +269,18 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
             }
             Err(st) => fail(st),
         },
+        Action::UpdateServer { version } => match admin
+            .update_server(guardian_proto::v1::UpdateServerRequest {
+                version: version.clone(),
+            })
+            .await
+        {
+            Ok(r) => {
+                done(format!("The server is updating to {version}"));
+                core.emit(Event::AgentUpdate(r.into_inner()));
+            }
+            Err(st) => fail(st),
+        },
         Action::LoadWorksStorage => match admin.get_works_storage(Empty {}).await {
             Ok(r) => core.emit(Event::WorksStorage(r.into_inner())),
             Err(st) => fail(st),

@@ -18,6 +18,7 @@ pub mod grpc;
 pub mod hub;
 pub mod net;
 pub mod retention;
+pub mod self_update;
 pub mod state;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -40,6 +41,9 @@ pub enum StartError {
     /// TLS setup problem.
     #[error("tls: {0}")]
     Tls(String),
+    /// The database could not be saved or restored around an update.
+    #[error("update: {0}")]
+    Update(String),
 }
 
 /// A running server.
@@ -108,6 +112,10 @@ pub async fn start(config: ServerConfig) -> Result<ServerHandle, StartError> {
     let tls = tls::load(&config.tls, &config.data_dir)?;
     if tls.is_none() {
         tracing::warn!("TLS is off: tokens and agent traffic travel in clear text");
+    }
+    if let Some(dir) = &config.update_state_dir {
+        self_update::before_open(&config.data_dir, dir, self_update::SERVER_VERSION)
+            .map_err(StartError::Update)?;
     }
     let db = db::Db::open(&config.data_dir.join("guardian.db")).await?;
     db::profiles::seed_defaults(&db).await?;
@@ -183,6 +191,11 @@ pub async fn start(config: ServerConfig) -> Result<ServerHandle, StartError> {
             }
         }
     });
+    if config.update_state_dir.is_some()
+        && let Err(e) = self_update::write_ready(&config.data_dir, self_update::SERVER_VERSION)
+    {
+        tracing::error!("cannot tell the update helper that the server runs: {e}");
+    }
     Ok(ServerHandle {
         addr,
         state,

@@ -351,6 +351,16 @@ pub enum SettingsCmd {
         #[arg(long)]
         stop: bool,
     },
+    /// The server's own update: its version, the newest signed release and
+    /// how the last update went.
+    ServerUpdate {
+        /// Ask GitHub now.
+        #[arg(long)]
+        check: bool,
+        /// Install this release on the server (`latest` = the newest); it restarts.
+        #[arg(long)]
+        install: Option<String>,
+    },
 }
 
 /// Writes one line to stdout. A reader that went away (broken pipe) ends the

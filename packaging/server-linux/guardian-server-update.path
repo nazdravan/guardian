@@ -1,0 +1,8 @@
+[Unit]
+Description=Guardian 3.0 server: update asked for by an administrator
+
+[Path]
+PathChanged=/var/lib/guardian/update/request
+
+[Install]
+WantedBy=multi-user.target

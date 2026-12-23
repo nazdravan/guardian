@@ -887,6 +887,90 @@
       }
     }
   },
+  "serverCard": "Server",
+  "serverVersion": "Version {version}",
+  "@serverVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "serverAvailable": "Available: {version}",
+  "@serverAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "serverNewest": "This is the newest version.",
+  "serverManual": "This server cannot be updated from the app yet. Run this once on the server (Linux); from version 3.0.7 on, a button appears here.",
+  "serverCommand": "Command for the server",
+  "updateServerTo": "Update the server to {version}",
+  "@updateServerTo": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateServerMessage": "The server restarts and cannot be reached for a moment; the computers keep their profile meanwhile. If the new version does not start, the old one comes back by itself.",
+  "updateAction": "Update",
+  "serverUpdateRequested": "Update to {version}: asked for…",
+  "@serverUpdateRequested": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "serverUpdateDownloading": "Update to {version}: downloading…",
+  "@serverUpdateDownloading": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "serverUpdateStarting": "Update to {version}: restarting the server…",
+  "@serverUpdateStarting": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "serverUpdateDone": "Updated to {version}.",
+  "@serverUpdateDone": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "serverUpdateFailed": "The update to {version} failed: {error}",
+  "@serverUpdateFailed": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "serverUpdateRolledBack": "Version {version} did not work, so the old one is back: {error}",
+  "@serverUpdateRolledBack": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "agentUpdates": "Agent updates",
   "agentsVersions": "Agents: {versions}",
   "@agentsVersions": {

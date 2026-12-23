@@ -360,6 +360,70 @@ void main() {
     await _end(tester);
   });
 
+  testWidgets('admin: update the server and follow it through its restart', (tester) async {
+    final (_, _, d) = await _app(tester, admin: true);
+    ServerUpdateInfo info(ServerUpdateState s, {String version = '3.0.7', String error = ''}) =>
+        ServerUpdateInfo(
+          version: version,
+          supported: true,
+          latest: '3.0.8',
+          state: s,
+          target: s == ServerUpdateState.SERVER_UPDATE_NONE ? '' : '3.0.8',
+          error: error,
+        );
+    void server(ServerUpdateInfo i) => d.agentUpdate = d.agentUpdate.deepCopy()..server = i;
+    Future<void> poll() async {
+      await tester.pump(const Duration(seconds: 3));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+
+    server(info(ServerUpdateState.SERVER_UPDATE_NONE));
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server settings'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.text('Version 3.0.7'), findsOneWidget);
+    expect(find.text('Available: 3.0.8'), findsOneWidget);
+    await tester.ensureVisible(find.text('Update the server to 3.0.8'));
+    await _shot(tester, '26-server-update');
+    await tester.tap(find.text('Update the server to 3.0.8'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('the old one comes back by itself'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Update'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Update to 3.0.8: asked for…'), findsOneWidget);
+    expect(find.text('Update the server to 3.0.8'), findsNothing);
+    d.serverDown = true;
+    await poll();
+    expect(find.text('Update to 3.0.8: asked for…'), findsOneWidget);
+    d.serverDown = false;
+    server(info(ServerUpdateState.SERVER_UPDATE_STARTING));
+    await poll();
+    expect(find.text('Update to 3.0.8: restarting the server…'), findsOneWidget);
+    server(info(ServerUpdateState.SERVER_UPDATE_ROLLED_BACK, error: 'it kept stopping'));
+    await poll();
+    expect(find.textContaining('the old one is back: it kept stopping'), findsOneWidget);
+    expect(find.text('Update the server to 3.0.8'), findsOneWidget);
+    await _end(tester);
+  });
+
+  testWidgets('admin: an older server shows its install command', (tester) async {
+    await _app(tester, admin: true);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server settings'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Command for the server'));
+    expect(find.textContaining('install-server.sh | sudo sh'), findsOneWidget);
+    await _shot(tester, '27-server-manual');
+    await _end(tester);
+  });
+
   testWidgets('admin: update the agents from server settings', (tester) async {
     final (_, _, d) = await _app(tester, admin: true);
     await tester.tap(find.text('More'));

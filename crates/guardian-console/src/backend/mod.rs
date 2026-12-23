@@ -203,6 +203,11 @@ pub enum Action {
         /// Release.
         version: String,
     },
+    /// Install `version` on the server's computer (admin); the server restarts.
+    UpdateServer {
+        /// Release.
+        version: String,
+    },
     /// Set the works storage (admin): an empty `config` keeps the stored remote.
     SaveWorksStorage {
         /// rclone remote (`key = value` lines).

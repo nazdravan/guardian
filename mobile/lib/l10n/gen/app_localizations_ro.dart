@@ -1259,6 +1259,71 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get serverCard => 'Server';
+
+  @override
+  String serverVersion(String version) {
+    return 'Versiunea $version';
+  }
+
+  @override
+  String serverAvailable(String version) {
+    return 'Disponibilă: $version';
+  }
+
+  @override
+  String get serverNewest => 'Este cea mai nouă versiune.';
+
+  @override
+  String get serverManual =>
+      'Serverul nu poate fi actualizat încă din aplicație. Rulează o dată comanda pe server (Linux); de la versiunea 3.0.7, butonul apare aici.';
+
+  @override
+  String get serverCommand => 'Comanda pentru server';
+
+  @override
+  String updateServerTo(String version) {
+    return 'Actualizează serverul la $version';
+  }
+
+  @override
+  String get updateServerMessage =>
+      'Serverul repornește și nu răspunde câteva momente; calculatoarele își păstrează profilul între timp. Dacă versiunea nouă nu pornește, cea veche revine singură.';
+
+  @override
+  String get updateAction => 'Actualizează';
+
+  @override
+  String serverUpdateRequested(String version) {
+    return 'Actualizare la $version: cerută…';
+  }
+
+  @override
+  String serverUpdateDownloading(String version) {
+    return 'Actualizare la $version: se descarcă…';
+  }
+
+  @override
+  String serverUpdateStarting(String version) {
+    return 'Actualizare la $version: serverul repornește…';
+  }
+
+  @override
+  String serverUpdateDone(String version) {
+    return 'Actualizat la $version.';
+  }
+
+  @override
+  String serverUpdateFailed(String version, String error) {
+    return 'Actualizarea la $version a eșuat: $error';
+  }
+
+  @override
+  String serverUpdateRolledBack(String version, String error) {
+    return 'Versiunea $version nu a funcționat, așa că a revenit cea veche: $error';
+  }
+
+  @override
   String get agentUpdates => 'Actualizarea agenților';
 
   @override

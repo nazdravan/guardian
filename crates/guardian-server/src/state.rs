@@ -407,10 +407,15 @@ impl AppState {
         };
         g.checked_at = now;
         match result {
-            Ok(v) => {
-                g.latest = v.map(|v| v.to_string()).unwrap_or_default();
+            Ok((agent, server)) => {
+                g.latest = agent.map(|v| v.to_string()).unwrap_or_default();
+                g.latest_server = server.map(|v| v.to_string()).unwrap_or_default();
                 g.error.clear();
-                tracing::info!("agent releases: newest signed is {:?}", g.latest);
+                tracing::info!(
+                    "newest signed release: agents {:?}, server {:?}",
+                    g.latest,
+                    g.latest_server
+                );
             }
             Err(e) => {
                 tracing::warn!("agent releases: {e}");

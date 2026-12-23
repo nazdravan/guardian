@@ -336,6 +336,7 @@ fn agents_are_updated_from_settings() {
         checked_at_unix: 1,
         check_error: String::new(),
         target: String::new(),
+        server: None,
     }));
     h.run();
     h.get_by_label("Newest release on GitHub: 3.0.1");
@@ -358,6 +359,7 @@ fn agents_are_updated_from_settings() {
         checked_at_unix: 1,
         check_error: String::new(),
         target: "3.0.1".into(),
+        server: None,
     }));
     h.run();
     assert!(h.query_by_label("Update all agents to 3.0.1").is_none());
@@ -369,4 +371,62 @@ fn agents_are_updated_from_settings() {
             .iter()
             .any(|a| matches!(a, Action::SetAgentUpdate { version } if version.is_empty()))
     );
+}
+
+#[test]
+fn the_server_is_updated_from_settings_after_a_question() {
+    use guardian_proto::v1::{AgentUpdateInfo, ServerUpdateInfo, ServerUpdateState};
+    let info = |state: ServerUpdateState, supported| {
+        Event::AgentUpdate(AgentUpdateInfo {
+            server: Some(ServerUpdateInfo {
+                version: "3.0.7".into(),
+                supported,
+                latest: "3.0.8".into(),
+                state: state as i32,
+                target: "3.0.8".into(),
+                error: "it kept stopping".into(),
+                at_unix: 1,
+            }),
+            ..Default::default()
+        })
+    };
+    let (mut h, fake) = signed_in(Role::Admin);
+    open_tab(&mut h, "Settings");
+    fake.push(info(ServerUpdateState::ServerUpdateNone, false));
+    h.run();
+    h.get_by_label_contains("run its install command again");
+    fake.push(info(ServerUpdateState::ServerUpdateNone, true));
+    h.run();
+    h.get_by_label("Server version: 3.0.7");
+    h.get_by_label("Update the server to 3.0.8").click();
+    h.run();
+    let asked = |fake: &guardian_console::testing::FakeBackend| {
+        sent(fake)
+            .iter()
+            .any(|a| matches!(a, Action::UpdateServer { version } if version == "3.0.8"))
+    };
+    assert!(!asked(&fake), "only after Yes");
+    h.get_by_label("Yes").click();
+    h.run();
+    assert!(asked(&fake));
+    let loads = |fake: &guardian_console::testing::FakeBackend| {
+        sent(fake)
+            .iter()
+            .filter(|a| matches!(a, Action::LoadAgentUpdate))
+            .count()
+    };
+    let before = loads(&fake);
+    fake.push(info(ServerUpdateState::ServerUpdateDownloading, true));
+    h.run();
+    h.get_by_label("Update to 3.0.8: downloading…");
+    assert!(h.query_by_label("Update the server to 3.0.8").is_none());
+    assert_eq!(
+        loads(&fake),
+        before + 1,
+        "asks how it goes, not every frame"
+    );
+    fake.push(info(ServerUpdateState::ServerUpdateRolledBack, true));
+    h.run();
+    h.get_by_label_contains("the old one is back: it kept stopping");
+    h.get_by_label("Update the server to 3.0.8");
 }

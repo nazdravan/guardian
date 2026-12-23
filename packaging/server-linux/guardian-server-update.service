@@ -1,0 +1,30 @@
+[Unit]
+Description=Guardian 3.0 server update (signed releases only)
+# Also runs at boot, to finish or undo an update cut short by a power loss.
+After=network-online.target guardian-server.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+# Root: it replaces the programs in /usr/local/bin and restarts the server,
+# which itself runs without rights. See crates/guardian-server/src/self_update.rs.
+ExecStart=/usr/local/bin/guardian-server self-update
+StateDirectory=guardian-update
+StateDirectoryMode=0755
+UMask=0022
+TimeoutStartSec=45min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/usr/local/bin
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

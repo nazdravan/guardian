@@ -26,6 +26,7 @@ LIST="$(unzip -Z1 "$ZIP")"
 N="guardian-$VERSION"
 for p in \
   server-linux/guardian-server server-linux/guardian-cli server-linux/guardian-server.service server-linux/install.sh \
+  server-linux/guardian-server-update.service server-linux/guardian-server-update.path \
   server-windows/guardian-server.exe server-windows/guardian-cli.exe server-windows/README.txt \
   console-windows/guardian-console.exe console-windows/README.txt \
   console-linux/guardian-console console-linux/README.txt console-linux/install.sh \
@@ -80,7 +81,8 @@ tar_has() { # <tar.gz> <top dir> <executable> <paths...>
 tar_has guardian-agent-linux.tar.gz agent-linux agent-linux/guardian-agent agent-linux/install.sh \
   agent-linux/guardian-agent agent-linux/guardian-worker agent-linux/guardian-agent.service
 tar_has guardian-server-linux.tar.gz server-linux server-linux/guardian-server server-linux/install.sh \
-  server-linux/guardian-server server-linux/guardian-cli server-linux/guardian-server.service
+  server-linux/guardian-server server-linux/guardian-cli server-linux/guardian-server.service \
+  server-linux/guardian-server-update.service server-linux/guardian-server-update.path
 tar_has guardian-console-linux.tar.gz console-linux console-linux/guardian-console console-linux/install.sh \
   console-linux/guardian-console console-linux/guardian-console.desktop console-linux/guardian-console.png
 for pair in install-console.sh:guardian-console-linux.tar.gz install-agent.ps1:guardian-agent-windows.zip install-agent.sh:guardian-agent-linux.tar.gz \
@@ -98,6 +100,16 @@ done
 for s in install-agent.ps1 install-server.ps1; do
   if LC_ALL=C grep -q '[^ -~[:space:]]' "$O/$s"; then echo "FAIL: $s is not ASCII"; exit 1; fi
 done
+
+# The self-update assets: each manifest names its files with their SHA-256.
+bash "$ROOT/scripts/agent-update.sh" --version "$VERSION" --linux "$T/linux" --win64 "$T/win64" --win32 "$T/win32" \
+  --out "$T/update" > "$T/log3" 2>&1 || { cat "$T/log3"; echo "FAIL: agent-update.sh failed"; exit 1; }
+for n in guardian-server guardian-cli; do
+  grep -q "^file linux-x86_64 $n $(sha256sum "$T/linux/$n" | cut -d' ' -f1) [0-9]* $n-linux-x86_64$" "$T/update/server-update.txt" \
+    || { cat "$T/update/server-update.txt"; echo "FAIL: server-update.txt lacks $n"; exit 1; }
+  if grep -q "$n" "$T/update/agent-update.txt"; then echo "FAIL: agent-update.txt names $n"; exit 1; fi
+done
+[ "$(head -1 "$T/update/server-update.txt")" = "guardian-server-update 1" ] || { echo "FAIL: server-update.txt header"; exit 1; }
 
 # A missing binary stops the script with its name.
 rm "$T/win32/guardian-setup.exe"

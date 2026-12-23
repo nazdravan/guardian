@@ -77,6 +77,9 @@ class FakeData {
 
   var agentUpdate = AgentUpdateInfo(latest: '3.0.1', checkedAtUnix: Int64(1));
 
+  /// The server is restarting: `getAgentUpdate` fails.
+  bool serverDown = false;
+
   late final kills = [
     for (final (ago, pc, name, user, n) in [
       (120, 101, 'steam.exe', 'elev1', 3),
@@ -232,7 +235,21 @@ class _Admin extends AdminClient {
 
   @override
   ResponseFuture<AgentUpdateInfo> getAgentUpdate(Empty request, {CallOptions? options}) =>
-      FakeFuture(d.agentUpdate);
+      d.serverDown
+      ? FakeFuture.error(const GrpcError.unavailable('restarting'))
+      : FakeFuture(d.agentUpdate);
+
+  @override
+  ResponseFuture<AgentUpdateInfo> updateServer(
+    UpdateServerRequest request, {
+    CallOptions? options,
+  }) {
+    d.agentUpdate = d.agentUpdate.deepCopy()
+      ..server = (d.agentUpdate.server.deepCopy()
+        ..state = ServerUpdateState.SERVER_UPDATE_REQUESTED
+        ..target = request.version);
+    return FakeFuture(d.agentUpdate);
+  }
 
   @override
   ResponseFuture<AgentUpdateInfo> checkAgentUpdate(Empty request, {CallOptions? options}) =>

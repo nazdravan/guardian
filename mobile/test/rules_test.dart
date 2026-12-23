@@ -93,6 +93,14 @@ void main() {
     expect(linuxOnlineCommand('wss://s:8443', null, 'C'), endsWith('sudo sh -s -- wss://s:8443 C'));
   });
 
+  test('server versions', () {
+    expect(newerVersion('3.0.10', '3.0.9'), isTrue);
+    expect(newerVersion('3.0.9', '3.0.9'), isFalse);
+    expect(newerVersion('3.0.8', '3.1.0'), isFalse);
+    expect(newerVersion('', '3.1.0'), isFalse);
+    expect(serverInstallCommand(), endsWith('/install-server.sh | sudo sh'));
+  });
+
   test('times', () {
     final now = DateTime(2026, 12, 16, 15, 0);
     int u(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;

@@ -2348,6 +2348,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "clap",
+ "ed25519-dalek",
  "futures-util",
  "gethostname",
  "guardian-client",

@@ -64,6 +64,7 @@ enum Confirm {
     Revoke(u64, String),
     DisableUser(i64, String),
     ChangeMode,
+    UpdateServer(String),
 }
 
 impl Confirm {
@@ -80,6 +81,11 @@ impl Confirm {
             Confirm::ChangeMode => "Change how this console connects? The embedded server \
                                     stops and you will need to sign in again."
                 .into(),
+            Confirm::UpdateServer(v) => format!(
+                "Update the server to {v}? It restarts and cannot be reached for a moment; the \
+                 computers keep their profile. If the new version does not start, the old one \
+                 comes back by itself."
+            ),
         }
     }
 }
@@ -102,6 +108,8 @@ struct Admin {
     retention: String,
     works: Option<guardian_proto::v1::WorksStorageInfo>,
     agent_update: Option<guardian_proto::v1::AgentUpdateInfo>,
+    /// When a running server update was last asked about.
+    server_asked: Option<std::time::Instant>,
     works_config: String,
     works_path: String,
     code: Option<EnrollCode>,
@@ -127,6 +135,7 @@ impl Default for Admin {
             retention: String::new(),
             works: None,
             agent_update: None,
+            server_asked: None,
             works_config: String::new(),
             works_path: String::new(),
             code: None,
@@ -863,6 +872,9 @@ impl<B: Backend> ConsoleApp<B> {
                         active: Some(false),
                         new_password: None,
                     }),
+                    Confirm::UpdateServer(version) => {
+                        self.backend.send(Action::UpdateServer { version });
+                    }
                     Confirm::ChangeMode => {
                         self.backend.send(Action::ForgetMode);
                         self.mode = None;

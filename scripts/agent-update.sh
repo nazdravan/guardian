@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Prepares the agent self-update assets of a release (see crates/guardian-core/src/update.rs):
+# Prepares the self-update assets of a release (see crates/guardian-core/src/update.rs):
 # the agent and worker of each platform under their own names, agent-update.txt
-# (SHA-256 and size of each) and, with a key, agent-update.txt.sig (ed25519).
+# (SHA-256 and size of each) and, with a key, agent-update.txt.sig (ed25519);
+# and, for the server's own update (Linux), guardian-server and guardian-cli with
+# server-update.txt and its .sig.
 #
 #   scripts/agent-update.sh --version V --linux DIR --win64 DIR --win32 DIR --out DIR [--key PEM]
 #
@@ -63,6 +65,23 @@ add() {
     echo "file $platform $name$ext $sha $size $asset" >> "$manifest"
   done
 }
+# add_server: the server and its command line (Linux), in a manifest of their
+# own: agents refuse one that names files they do not know.
+server_manifest="$out/server-update.txt"
+add_server() {
+  [[ -n "$linux" ]] || return 0
+  {
+    echo "guardian-server-update 1"
+    echo "version $version"
+  } > "$server_manifest"
+  for name in guardian-server guardian-cli; do
+    local src="$linux/$name" asset="$name-linux-x86_64"
+    [[ -f "$src" ]] || { echo "missing $src" >&2; exit 1; }
+    cp "$src" "$out/$asset"
+    echo "file linux-x86_64 $name $(sha256sum "$src" | cut -d' ' -f1) $(stat -c %s "$src") $asset" >> "$server_manifest"
+  done
+}
+add_server
 add linux-x86_64 "$linux" ""
 add windows-x86_64 "$win64" ".exe"
 add windows-x86 "$win32" ".exe"
@@ -70,7 +89,12 @@ add windows-x86 "$win32" ".exe"
 if [[ -n "$key" ]]; then
   openssl pkeyutl -sign -rawin -inkey "$key" -in "$manifest" -out "$manifest.sig"
   echo "signed $manifest"
+  if [[ -f "$server_manifest" ]]; then
+    openssl pkeyutl -sign -rawin -inkey "$key" -in "$server_manifest" -out "$server_manifest.sig"
+    echo "signed $server_manifest"
+  fi
 else
   echo "no --key: $manifest is not signed" >&2
 fi
 cat "$manifest"
+if [[ -f "$server_manifest" ]]; then cat "$server_manifest"; fi

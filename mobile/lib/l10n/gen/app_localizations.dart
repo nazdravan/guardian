@@ -2124,6 +2124,96 @@ abstract class AppLocalizations {
   /// **'Agents are updating to {version}'**
   String updatingTo(String version);
 
+  /// No description provided for @serverCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get serverCard;
+
+  /// No description provided for @serverVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String serverVersion(String version);
+
+  /// No description provided for @serverAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available: {version}'**
+  String serverAvailable(String version);
+
+  /// No description provided for @serverNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the newest version.'**
+  String get serverNewest;
+
+  /// No description provided for @serverManual.
+  ///
+  /// In en, this message translates to:
+  /// **'This server cannot be updated from the app yet. Run this once on the server (Linux); from version 3.0.7 on, a button appears here.'**
+  String get serverManual;
+
+  /// No description provided for @serverCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Command for the server'**
+  String get serverCommand;
+
+  /// No description provided for @updateServerTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the server to {version}'**
+  String updateServerTo(String version);
+
+  /// No description provided for @updateServerMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The server restarts and cannot be reached for a moment; the computers keep their profile meanwhile. If the new version does not start, the old one comes back by itself.'**
+  String get updateServerMessage;
+
+  /// No description provided for @updateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateAction;
+
+  /// No description provided for @serverUpdateRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Update to {version}: asked for…'**
+  String serverUpdateRequested(String version);
+
+  /// No description provided for @serverUpdateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Update to {version}: downloading…'**
+  String serverUpdateDownloading(String version);
+
+  /// No description provided for @serverUpdateStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Update to {version}: restarting the server…'**
+  String serverUpdateStarting(String version);
+
+  /// No description provided for @serverUpdateDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated to {version}.'**
+  String serverUpdateDone(String version);
+
+  /// No description provided for @serverUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The update to {version} failed: {error}'**
+  String serverUpdateFailed(String version, String error);
+
+  /// No description provided for @serverUpdateRolledBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} did not work, so the old one is back: {error}'**
+  String serverUpdateRolledBack(String version, String error);
+
   /// No description provided for @agentUpdates.
   ///
   /// In en, this message translates to:

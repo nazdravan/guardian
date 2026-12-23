@@ -2229,12 +2229,14 @@ class AgentUpdateInfo extends $pb.GeneratedMessage {
     $fixnum.Int64? checkedAtUnix,
     $core.String? checkError,
     $core.String? target,
+    ServerUpdateInfo? server,
   }) {
     final result = AgentUpdateInfo._();
     if (latest != null) result.latest = latest;
     if (checkedAtUnix != null) result.checkedAtUnix = checkedAtUnix;
     if (checkError != null) result.checkError = checkError;
     if (target != null) result.target = target;
+    if (server != null) result.server = server;
     return result;
   }
 
@@ -2254,6 +2256,8 @@ class AgentUpdateInfo extends $pb.GeneratedMessage {
     ..aInt64(2, _omitFieldNames ? '' : 'checkedAtUnix')
     ..aOS(3, _omitFieldNames ? '' : 'checkError')
     ..aOS(4, _omitFieldNames ? '' : 'target')
+    ..aOM<ServerUpdateInfo>(5, _omitFieldNames ? '' : 'server',
+        subBuilder: ServerUpdateInfo.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2314,6 +2318,202 @@ class AgentUpdateInfo extends $pb.GeneratedMessage {
   $core.bool hasTarget() => $_has(3);
   @$pb.TagNumber(4)
   void clearTarget() => $_clearField(4);
+
+  /// The server itself; absent before 3.0.7.
+  @$pb.TagNumber(5)
+  ServerUpdateInfo get server => $_getN(4);
+  @$pb.TagNumber(5)
+  set server(ServerUpdateInfo value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasServer() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearServer() => $_clearField(5);
+  @$pb.TagNumber(5)
+  ServerUpdateInfo ensureServer() => $_ensure(4);
+}
+
+class UpdateServerRequest extends $pb.GeneratedMessage {
+  factory UpdateServerRequest({
+    $core.String? version,
+  }) {
+    final result = UpdateServerRequest._();
+    if (version != null) result.version = version;
+    return result;
+  }
+
+  UpdateServerRequest._();
+
+  factory UpdateServerRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateServerRequest()..mergeFromBuffer(data, registry);
+  factory UpdateServerRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateServerRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'UpdateServerRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'guardian.v1'),
+      createEmptyInstance: UpdateServerRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'version')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateServerRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateServerRequest copyWith(void Function(UpdateServerRequest) updates) =>
+      super.copyWith((message) => updates(message as UpdateServerRequest)) as UpdateServerRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use UpdateServerRequest() / UpdateServerRequest.new instead')
+  static UpdateServerRequest create() => UpdateServerRequest._();
+  static $pb.GeneratedMessage $_createMessage() => UpdateServerRequest._();
+  @$core.override
+  UpdateServerRequest createEmptyInstance() => UpdateServerRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateServerRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateServerRequest>(UpdateServerRequest.$_createMessage);
+  static UpdateServerRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get version => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set version($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVersion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVersion() => $_clearField(1);
+}
+
+class ServerUpdateInfo extends $pb.GeneratedMessage {
+  factory ServerUpdateInfo({
+    $core.String? version,
+    $core.bool? supported,
+    $core.String? latest,
+    ServerUpdateState? state,
+    $core.String? target,
+    $core.String? error,
+    $fixnum.Int64? atUnix,
+  }) {
+    final result = ServerUpdateInfo._();
+    if (version != null) result.version = version;
+    if (supported != null) result.supported = supported;
+    if (latest != null) result.latest = latest;
+    if (state != null) result.state = state;
+    if (target != null) result.target = target;
+    if (error != null) result.error = error;
+    if (atUnix != null) result.atUnix = atUnix;
+    return result;
+  }
+
+  ServerUpdateInfo._();
+
+  factory ServerUpdateInfo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ServerUpdateInfo()..mergeFromBuffer(data, registry);
+  factory ServerUpdateInfo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ServerUpdateInfo()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ServerUpdateInfo',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'guardian.v1'),
+      createEmptyInstance: ServerUpdateInfo.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'version')
+    ..aOB(2, _omitFieldNames ? '' : 'supported')
+    ..aOS(3, _omitFieldNames ? '' : 'latest')
+    ..aE<ServerUpdateState>(4, _omitFieldNames ? '' : 'state', enumValues: ServerUpdateState.values)
+    ..aOS(5, _omitFieldNames ? '' : 'target')
+    ..aOS(6, _omitFieldNames ? '' : 'error')
+    ..aInt64(7, _omitFieldNames ? '' : 'atUnix')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ServerUpdateInfo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ServerUpdateInfo copyWith(void Function(ServerUpdateInfo) updates) =>
+      super.copyWith((message) => updates(message as ServerUpdateInfo)) as ServerUpdateInfo;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ServerUpdateInfo() / ServerUpdateInfo.new instead')
+  static ServerUpdateInfo create() => ServerUpdateInfo._();
+  static $pb.GeneratedMessage $_createMessage() => ServerUpdateInfo._();
+  @$core.override
+  ServerUpdateInfo createEmptyInstance() => ServerUpdateInfo._();
+  @$core.pragma('dart2js:noInline')
+  static ServerUpdateInfo getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ServerUpdateInfo>(ServerUpdateInfo.$_createMessage);
+  static ServerUpdateInfo? _defaultInstance;
+
+  /// The version running now.
+  @$pb.TagNumber(1)
+  $core.String get version => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set version($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVersion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVersion() => $_clearField(1);
+
+  /// Whether UpdateServer works here (the Linux service with its update helper).
+  @$pb.TagNumber(2)
+  $core.bool get supported => $_getBF(1);
+  @$pb.TagNumber(2)
+  set supported($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSupported() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSupported() => $_clearField(2);
+
+  /// The newest release on GitHub with signed server files; empty if unknown.
+  @$pb.TagNumber(3)
+  $core.String get latest => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set latest($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLatest() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLatest() => $_clearField(3);
+
+  /// The last update.
+  @$pb.TagNumber(4)
+  ServerUpdateState get state => $_getN(3);
+  @$pb.TagNumber(4)
+  set state(ServerUpdateState value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasState() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearState() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get target => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set target($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasTarget() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearTarget() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get error => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set error($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasError() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearError() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get atUnix => $_getI64(6);
+  @$pb.TagNumber(7)
+  set atUnix($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAtUnix() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAtUnix() => $_clearField(7);
 }
 
 class WorksStorageInfo extends $pb.GeneratedMessage {

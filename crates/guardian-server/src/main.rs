@@ -49,6 +49,34 @@ pub struct Cli {
     #[cfg(windows)]
     #[command(subcommand)]
     pub command: Option<service_windows::ServiceCmd>,
+
+    #[cfg(target_os = "linux")]
+    #[command(subcommand)]
+    pub command: Option<LinuxCmd>,
+}
+
+/// Commands of the Linux service.
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone, clap::Subcommand)]
+pub enum LinuxCmd {
+    /// Installs the release the server asked for (run as root by
+    /// guardian-server-update.service, not by hand).
+    #[command(hide = true)]
+    SelfUpdate {
+        /// Another download location (`<base>/<version>/<asset>`); the release
+        /// signature is still checked.
+        #[arg(long, hide = true)]
+        base_url: Option<String>,
+    },
+}
+
+/// The update helper of a server installed by `server-linux/install.sh`: its
+/// units watch the default data directory only.
+#[cfg(target_os = "linux")]
+fn update_state_dir(data_dir: &std::path::Path) -> Option<PathBuf> {
+    let dir = PathBuf::from(guardian_server::self_update::STATE_DIR);
+    let unit = std::path::Path::new("/etc/systemd/system/guardian-server-update.path");
+    (data_dir == default_data_dir() && unit.exists() && dir.is_dir()).then_some(dir)
 }
 
 fn default_data_dir() -> PathBuf {
@@ -79,6 +107,10 @@ impl Cli {
         };
         let mut c = ServerConfig::new(self.data_dir.clone().unwrap_or_else(default_data_dir), tls);
         c.listen = self.listen;
+        #[cfg(target_os = "linux")]
+        {
+            c.update_state_dir = update_state_dir(&c.data_dir);
+        }
         c
     }
 }
@@ -181,6 +213,19 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    #[cfg(target_os = "linux")]
+    if let Some(LinuxCmd::SelfUpdate { base_url }) = &cli.command {
+        use guardian_server::self_update::{HelperOptions, Systemd, run_helper};
+        let result = HelperOptions::production(default_data_dir(), base_url.clone())
+            .and_then(|o| rt.block_on(run_helper(&o, &Systemd)));
+        return match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                tracing::error!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     match rt.block_on(run_until(&cli, || {}, signal())) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

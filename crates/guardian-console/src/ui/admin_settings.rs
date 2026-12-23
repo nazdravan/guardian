@@ -2,8 +2,11 @@
 
 use guardian_proto::v1::Settings;
 
+use guardian_core::update::Version;
+use guardian_proto::v1::ServerUpdateState as Update;
+
 use super::{Confirm, ConsoleApp, field};
-use crate::backend::{Action, Backend};
+use crate::backend::{Action, Backend, ConnState};
 use crate::embedded::EmbeddedState;
 use crate::settings::Mode;
 
@@ -54,6 +57,8 @@ impl<B: Backend> ConsoleApp<B> {
         }
         ui.separator();
         self.works_storage(ui);
+        ui.separator();
+        self.server_update(ui);
         ui.separator();
         self.agent_updates(ui);
         ui.separator();
@@ -170,6 +175,88 @@ impl<B: Backend> ConsoleApp<B> {
                 });
             }
         });
+    }
+
+    fn server_update(&mut self, ui: &mut egui::Ui) {
+        ui.strong("Server");
+        let Some(u) = &self.admin.agent_update else {
+            ui.label("Loading…");
+            return;
+        };
+        let s = u.server.clone().unwrap_or_default();
+        let state = s.state();
+        let newer = |a: &str| match (Version::parse(a), Version::parse(&s.version)) {
+            (Ok(a), Ok(b)) => a > b,
+            _ => false,
+        };
+        if !s.version.is_empty() {
+            ui.label(format!("Server version: {}", s.version));
+        }
+        let error = ui.visuals().error_fg_color;
+        let v = &s.target;
+        let busy = match state {
+            Update::ServerUpdateRequested => {
+                ui.label(format!("Update to {v}: asked for…"));
+                true
+            }
+            Update::ServerUpdateDownloading => {
+                ui.label(format!("Update to {v}: downloading…"));
+                true
+            }
+            Update::ServerUpdateStarting => {
+                ui.label(format!("Update to {v}: restarting the server…"));
+                true
+            }
+            Update::ServerUpdateDone if *v == s.version => {
+                ui.label(format!("Updated to {v}."));
+                false
+            }
+            // An old failure matters only until that version runs.
+            Update::ServerUpdateFailed if newer(v) => {
+                ui.colored_label(error, format!("The update to {v} failed: {}", s.error));
+                false
+            }
+            Update::ServerUpdateRolledBack if newer(v) => {
+                ui.colored_label(
+                    error,
+                    format!(
+                        "Version {v} did not work, so the old one is back: {}",
+                        s.error
+                    ),
+                );
+                false
+            }
+            _ => false,
+        };
+        if busy {
+            // Ask how it goes; the server is away while it restarts.
+            let every = std::time::Duration::from_secs(3);
+            if self.conn == ConnState::Online
+                && self.admin.server_asked.is_none_or(|t| t.elapsed() >= every)
+            {
+                self.admin.server_asked = Some(std::time::Instant::now());
+                self.backend.send(Action::LoadAgentUpdate);
+            }
+        } else if !s.supported {
+            if matches!(self.mode, Some(Mode::Embedded { .. })) {
+                ui.label("It runs in this console: a new console brings a new server.");
+            } else {
+                ui.label(
+                    "It cannot be updated from here: run its install command again on the \
+                     server's computer (README.md, Quick Start). On Linux, servers from 3.0.7 on \
+                     are updated with a button here.",
+                );
+            }
+        } else if newer(&s.latest) {
+            if ui
+                .button(format!("Update the server to {}", s.latest))
+                .clicked()
+            {
+                self.admin.confirm = Some(Confirm::UpdateServer(s.latest));
+            }
+        } else if !s.latest.is_empty() {
+            ui.label("This is the newest version.");
+        }
     }
 
     fn agent_updates(&mut self, ui: &mut egui::Ui) {

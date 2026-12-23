@@ -1289,6 +1289,71 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get serverCard => 'Сервер';
+
+  @override
+  String serverVersion(String version) {
+    return 'Версия $version';
+  }
+
+  @override
+  String serverAvailable(String version) {
+    return 'Доступна: $version';
+  }
+
+  @override
+  String get serverNewest => 'Это новейшая версия.';
+
+  @override
+  String get serverManual =>
+      'Этот сервер пока нельзя обновить из приложения. Выполните команду один раз на сервере (Linux); начиная с версии 3.0.7 кнопка появится здесь.';
+
+  @override
+  String get serverCommand => 'Команда для сервера';
+
+  @override
+  String updateServerTo(String version) {
+    return 'Обновить сервер до $version';
+  }
+
+  @override
+  String get updateServerMessage =>
+      'Сервер перезапустится и ненадолго станет недоступен; компьютеры сохранят свой профиль. Если новая версия не запустится, старая вернётся сама.';
+
+  @override
+  String get updateAction => 'Обновить';
+
+  @override
+  String serverUpdateRequested(String version) {
+    return 'Обновление до $version: запрошено…';
+  }
+
+  @override
+  String serverUpdateDownloading(String version) {
+    return 'Обновление до $version: загрузка…';
+  }
+
+  @override
+  String serverUpdateStarting(String version) {
+    return 'Обновление до $version: сервер перезапускается…';
+  }
+
+  @override
+  String serverUpdateDone(String version) {
+    return 'Обновлено до $version.';
+  }
+
+  @override
+  String serverUpdateFailed(String version, String error) {
+    return 'Обновление до $version не удалось: $error';
+  }
+
+  @override
+  String serverUpdateRolledBack(String version, String error) {
+    return 'Версия $version не заработала, возвращена старая: $error';
+  }
+
+  @override
   String get agentUpdates => 'Обновление агентов';
 
   @override

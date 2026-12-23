@@ -53,4 +53,46 @@ class EnrollCodeKind extends $pb.ProtobufEnum {
   const EnrollCodeKind._(super.value, super.name);
 }
 
+class ServerUpdateState extends $pb.ProtobufEnum {
+  static const ServerUpdateState SERVER_UPDATE_NONE =
+      ServerUpdateState._(0, _omitEnumNames ? '' : 'SERVER_UPDATE_NONE');
+
+  /// Asked for; the update service has not started yet.
+  static const ServerUpdateState SERVER_UPDATE_REQUESTED =
+      ServerUpdateState._(1, _omitEnumNames ? '' : 'SERVER_UPDATE_REQUESTED');
+  static const ServerUpdateState SERVER_UPDATE_DOWNLOADING =
+      ServerUpdateState._(2, _omitEnumNames ? '' : 'SERVER_UPDATE_DOWNLOADING');
+
+  /// Installed and starting; not confirmed yet.
+  static const ServerUpdateState SERVER_UPDATE_STARTING =
+      ServerUpdateState._(3, _omitEnumNames ? '' : 'SERVER_UPDATE_STARTING');
+  static const ServerUpdateState SERVER_UPDATE_DONE =
+      ServerUpdateState._(4, _omitEnumNames ? '' : 'SERVER_UPDATE_DONE');
+
+  /// Nothing was replaced.
+  static const ServerUpdateState SERVER_UPDATE_FAILED =
+      ServerUpdateState._(5, _omitEnumNames ? '' : 'SERVER_UPDATE_FAILED');
+
+  /// The new version did not start: the old one and its database are back.
+  static const ServerUpdateState SERVER_UPDATE_ROLLED_BACK =
+      ServerUpdateState._(6, _omitEnumNames ? '' : 'SERVER_UPDATE_ROLLED_BACK');
+
+  static const $core.List<ServerUpdateState> values = <ServerUpdateState>[
+    SERVER_UPDATE_NONE,
+    SERVER_UPDATE_REQUESTED,
+    SERVER_UPDATE_DOWNLOADING,
+    SERVER_UPDATE_STARTING,
+    SERVER_UPDATE_DONE,
+    SERVER_UPDATE_FAILED,
+    SERVER_UPDATE_ROLLED_BACK,
+  ];
+
+  static final $core.List<ServerUpdateState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static ServerUpdateState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ServerUpdateState._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames = $core.bool.fromEnvironment('protobuf.omit_enum_names');

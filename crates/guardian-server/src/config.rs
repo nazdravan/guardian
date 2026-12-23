@@ -46,6 +46,9 @@ pub struct ServerConfig {
     pub update_check_url: Option<String>,
     /// How often it is asked (default 6 h; the first time a minute after start).
     pub update_check_interval: Duration,
+    /// Where the update helper (root) keeps its status; `None` = this server
+    /// cannot update itself (see [`crate::self_update`]).
+    pub update_state_dir: Option<PathBuf>,
 }
 
 impl ServerConfig {
@@ -63,6 +66,7 @@ impl ServerConfig {
             auth_rate_per_minute: 10,
             update_check_url: Some(crate::updates::RELEASES_URL.to_string()),
             update_check_interval: Duration::from_secs(6 * 60 * 60),
+            update_state_dir: None,
         }
     }
 }

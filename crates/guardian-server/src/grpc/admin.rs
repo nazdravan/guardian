@@ -10,12 +10,14 @@ use guardian_proto::v1::{
     CreateRoomRequest, CreateUserRequest, Empty, EnrollCode, IdRequest, LocalWhitelistInfo,
     ProfileList, RenameRoomRequest, Room, RoomList, SetAgentUpdateRequest,
     SetLocalWhitelistRequest, SetUserRoomsRequest, SetWorksStorageRequest, Settings,
-    UpdateComputerRequest, UpdateUserRequest, User, UserList, WorksStorageInfo,
+    UpdateComputerRequest, UpdateServerRequest, UpdateUserRequest, User, UserList,
+    WorksStorageInfo,
 };
 use tonic::{Request, Response, Status};
 
 use crate::auth::{Caller, caller_from_request};
 use crate::db::{self, profiles::DeleteProfile};
+use crate::self_update;
 use crate::state::{AppState, Scope};
 
 /// Trims and checks a room or profile name (1–64 characters).
@@ -356,6 +358,30 @@ impl Admin for AdminSvc {
         Ok(Response::new(update_info(&self.state).await?))
     }
 
+    async fn update_server(
+        &self,
+        req: Request<UpdateServerRequest>,
+    ) -> Result<Response<AgentUpdateInfo>, Status> {
+        let c = self.admin(&req).await?;
+        let version = guardian_core::update::Version::parse(&req.into_inner().version)
+            .map_err(|e| Status::invalid_argument(e.to_string()))?;
+        let Some(dir) = &self.state.config.update_state_dir else {
+            return Err(Status::failed_precondition(
+                "this server cannot update itself: run its install command again",
+            ));
+        };
+        self_update::request(&self.state.config.data_dir, dir, version)
+            .map_err(Status::failed_precondition)?;
+        self.state.audit(
+            Some(c.user_id),
+            "UpdateServer",
+            "server".into(),
+            format!("version={version}"),
+        );
+        tracing::warn!("server update to {version} asked for by user {}", c.user_id);
+        Ok(Response::new(update_info(&self.state).await?))
+    }
+
     async fn get_settings(&self, req: Request<Empty>) -> Result<Response<Settings>, Status> {
         self.admin(&req).await?;
         Ok(Response::new(db::settings::get(&self.state.db).await?))
@@ -396,10 +422,12 @@ async fn works_info(state: &AppState) -> Result<WorksStorageInfo, Status> {
 
 async fn update_info(state: &AppState) -> Result<AgentUpdateInfo, Status> {
     let check = state.update_check();
+    let server = self_update::info(&state.config, check.latest_server);
     Ok(AgentUpdateInfo {
         latest: check.latest,
         checked_at_unix: check.checked_at,
         check_error: check.error,
         target: db::settings::agent_update(&state.db).await?,
+        server: Some(server),
     })
 }

@@ -1237,6 +1237,71 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get serverCard => 'Server';
+
+  @override
+  String serverVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String serverAvailable(String version) {
+    return 'Available: $version';
+  }
+
+  @override
+  String get serverNewest => 'This is the newest version.';
+
+  @override
+  String get serverManual =>
+      'This server cannot be updated from the app yet. Run this once on the server (Linux); from version 3.0.7 on, a button appears here.';
+
+  @override
+  String get serverCommand => 'Command for the server';
+
+  @override
+  String updateServerTo(String version) {
+    return 'Update the server to $version';
+  }
+
+  @override
+  String get updateServerMessage =>
+      'The server restarts and cannot be reached for a moment; the computers keep their profile meanwhile. If the new version does not start, the old one comes back by itself.';
+
+  @override
+  String get updateAction => 'Update';
+
+  @override
+  String serverUpdateRequested(String version) {
+    return 'Update to $version: asked for…';
+  }
+
+  @override
+  String serverUpdateDownloading(String version) {
+    return 'Update to $version: downloading…';
+  }
+
+  @override
+  String serverUpdateStarting(String version) {
+    return 'Update to $version: restarting the server…';
+  }
+
+  @override
+  String serverUpdateDone(String version) {
+    return 'Updated to $version.';
+  }
+
+  @override
+  String serverUpdateFailed(String version, String error) {
+    return 'The update to $version failed: $error';
+  }
+
+  @override
+  String serverUpdateRolledBack(String version, String error) {
+    return 'Version $version did not work, so the old one is back: $error';
+  }
+
+  @override
   String get agentUpdates => 'Agent updates';
 
   @override

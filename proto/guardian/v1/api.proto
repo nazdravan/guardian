@@ -133,6 +133,9 @@ service Admin {
   // Every agent installs `version` now (online ones at once, the others when
   // they connect); empty = stop asking.
   rpc SetAgentUpdate(SetAgentUpdateRequest) returns (AgentUpdateInfo);
+  // Installs a newer server release on the server's own computer (Linux
+  // service); the server restarts. Progress: AgentUpdateInfo.server.
+  rpc UpdateServer(UpdateServerRequest) returns (AgentUpdateInfo);
 }
 
 message UserList {
@@ -256,6 +259,40 @@ message AgentUpdateInfo {
   string check_error = 3;
   // The version agents are asked to run; empty = none.
   string target = 4;
+  // The server itself; absent before 3.0.7.
+  ServerUpdateInfo server = 5;
+}
+
+message UpdateServerRequest {
+  string version = 1;
+}
+
+enum ServerUpdateState {
+  SERVER_UPDATE_NONE = 0;
+  // Asked for; the update service has not started yet.
+  SERVER_UPDATE_REQUESTED = 1;
+  SERVER_UPDATE_DOWNLOADING = 2;
+  // Installed and starting; not confirmed yet.
+  SERVER_UPDATE_STARTING = 3;
+  SERVER_UPDATE_DONE = 4;
+  // Nothing was replaced.
+  SERVER_UPDATE_FAILED = 5;
+  // The new version did not start: the old one and its database are back.
+  SERVER_UPDATE_ROLLED_BACK = 6;
+}
+
+message ServerUpdateInfo {
+  // The version running now.
+  string version = 1;
+  // Whether UpdateServer works here (the Linux service with its update helper).
+  bool supported = 2;
+  // The newest release on GitHub with signed server files; empty if unknown.
+  string latest = 3;
+  // The last update.
+  ServerUpdateState state = 4;
+  string target = 5;
+  string error = 6;
+  int64 at_unix = 7;
 }
 
 message WorksStorageInfo {
