@@ -95,6 +95,11 @@ console; the server then runs only while the console is open.
   curl -fsSL https://github.com/nazdravan/guardian/releases/latest/download/install-console.sh | sudo sh
   ```
 
+  Or without installing (no `sudo`): download
+  [`guardian-console-x86_64.AppImage`](https://github.com/nazdravan/guardian/releases/latest/download/guardian-console-x86_64.AppImage),
+  make it executable (`chmod +x guardian-console-x86_64.AppImage`) and open it. Where FUSE is missing, start it
+  with `--appimage-extract-and-run`.
+
 In the console, choose *Connect to a server*, enter `SERVER:8443`, the certificate
 SHA-256 and the bootstrap code, and create the first administrator. Then create rooms and profiles, and give
 teachers their rooms.
@@ -166,7 +171,7 @@ The console's Connection info shows these commands too, under *Without internet*
   guardian-server-update.path guardian-server-update.service`
 - **Console, Linux:** `sudo sh console-linux/install.sh --uninstall` (from the release zip or
   [`guardian-console-linux.tar.gz`](https://github.com/nazdravan/guardian/releases/latest/download/guardian-console-linux.tar.gz));
-  on Windows just delete `guardian-console.exe`
+  on Windows just delete `guardian-console.exe`, and for the AppImage its file
 
 ## How it works
 

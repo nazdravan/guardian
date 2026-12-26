@@ -218,7 +218,9 @@ Release: `console-windows/guardian-console.exe` (also published alone) and, from
 `/usr/local/share/applications/guardian-console.desktop` and its icon in `/usr/local/share/pixmaps`; `--uninstall`
 removes them, the users' settings stay), `README.txt`. `guardian-console-linux.tar.gz` holds that folder alone and
 `install-console.sh` fetches it (`curl -fsSL …/releases/latest/download/install-console.sh | sudo sh`, see
-`specs/setup.md`).
+`specs/setup.md`). `guardian-console-x86_64.AppImage` (`scripts/appimage.sh`, from the same binary) runs without
+being installed: `AppRun` is the program itself, no libraries are bundled (OpenGL and X11/Wayland come from the
+system), the settings are the same `~/.config/guardian`. Without FUSE: `--appimage-extract-and-run`.
 
 ## Manual checks on Windows (before release)
 

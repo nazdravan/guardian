@@ -4,6 +4,7 @@
 #   guardian-<version>.zip
 #     server-linux/  server-windows/  console-windows/  console-linux/  agent-windows/  agent-linux/
 #   guardian.apk (the Android app, next to the zip)
+#   guardian-console-x86_64.AppImage (the Linux console as one file, next to the zip)
 #
 # Linux binaries come from the linux job, Windows ones (64-bit server, CLI and
 # agent; 32-bit agent, console and setup) from the windows job, the APK from
@@ -185,6 +186,7 @@ jobs:
           chmod +x bins/bin-linux/*
           bash scripts/test-package.sh
           ./scripts/package.sh --linux bins/bin-linux --win64 bins/bin-win64 --win32 bins/bin-win32 --out dist
+          bash scripts/appimage.sh --linux bins/bin-linux --out dist
 
       # Agent self-update: the agent and worker of each platform plus a manifest
       # signed with the release key (secret AGENT_UPDATE_SIGNING_KEY, the PEM of
@@ -228,6 +230,7 @@ jobs:
             dist/guardian-agent-windows.zip dist/guardian-agent-linux.tar.gz \
             dist/install-server.ps1 dist/install-server.sh dist/install-agent.ps1 dist/install-agent.sh \
             dist/guardian-console-linux.tar.gz dist/install-console.sh \
+            dist/guardian-console-x86_64.AppImage \
             dist/guardian-console.exe bins/guardian-apk/guardian.apk)
           gh release create "$V" "dist/guardian-$V.zip" "${online[@]}" "${update[@]}" \
             --title "Guardian $V" --target "$GITHUB_SHA" --generate-notes

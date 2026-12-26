@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- The **console for Linux as an AppImage**: `guardian-console-x86_64.AppImage` in every release, one file that runs
+  without being installed (Ubuntu 22.04 / Debian 12 and newer)
+
 ## [3.0.7]
 
 ### Added

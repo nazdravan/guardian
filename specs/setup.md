@@ -103,6 +103,7 @@ filled in):
 | `guardian-console.exe` | the console alone (32-bit), the same file as in `console-windows/` |
 | `guardian-console-linux.tar.gz` | the `console-linux/` folder |
 | `install-console.sh` | root, x86_64, `curl` or `wget`, SHA-256, then `console-linux/install.sh` (the program and its menu entry) |
+| `guardian-console-x86_64.AppImage` | the Linux console as one file, no install; made by `scripts/appimage.sh` (pinned `appimagetool` and runtime, SHA-256 checked) |
 
 The phone app and the console's Connection info print the one line that runs the script of the **newest**
 release (`releases/latest/download/install-agent.ps1` / `.sh`); since each script downloads the package of its

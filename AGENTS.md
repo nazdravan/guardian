@@ -62,7 +62,8 @@ cargo deny check
   guardian-agent --test real_linux`.
 - Windows code is checked locally with `cargo clippy --target x86_64-pc-windows-gnu` / `i686-pc-windows-gnu`;
   its tests (incl. ETW and `guardian-setup`'s `winhost`) run in the CI `windows` job.
-- Scripts: `bash scripts/agent-update.sh` (a release's signed agent and server self-update assets), `bash scripts/test-package.sh` (archive layout and the online installers),
+- Scripts: `bash scripts/agent-update.sh` (a release's signed agent and server self-update assets), `bash scripts/test-package.sh` (archive layout, the online installers and the AppImage),
+  `bash scripts/appimage.sh --linux DIR [--out DIR]` (the Linux console's AppImage → `dist/guardian-console-x86_64.AppImage`),
   `powershell -File scripts/test-install-agent.ps1` and `scripts/test-install-server.ps1` (Windows CI:
   `install-agent.ps1`; `install-server.ps1` installs and removes the real service, after `cargo build`), `python3 -I scripts/check-workflows.py`,
   `bash scripts/check-no-go.sh --docs`, `bash scripts/check-docs.sh` (links and the landing page's i18n keys).
@@ -125,7 +126,7 @@ Windows binaries are signed (Authenticode) only when the `WINDOWS_CERT_PFX_BASE6
 secrets exist. Next to the zip, a release carries the online installers (`guardian-{server,agent}-windows.zip`,
 `guardian-{server,agent,console}-linux.tar.gz`, `install-{server,agent}.ps1`, `install-{server,agent,console}.sh`, from
 `packaging/online/*.in`; `README.md` gives the server's one-line commands, the phone app and the console print
-the agent's, see `specs/setup.md`), `guardian-console.exe` alone, `guardian.apk` (the Android app) and the agents' self-update files (`scripts/agent-update.sh`:
+the agent's, see `specs/setup.md`), `guardian-console.exe` alone, `guardian-console-x86_64.AppImage` (`scripts/appimage.sh`), `guardian.apk` (the Android app) and the agents' self-update files (`scripts/agent-update.sh`:
 `guardian-agent-<platform>[.exe]`, `guardian-worker-<platform>[.exe]` for `linux-x86_64`, `windows-x86_64`,
 `windows-x86`, and `agent-update.txt` + `.sig`; for the server `guardian-server-linux-x86_64`,
 `guardian-cli-linux-x86_64`, `server-update.txt` + `.sig`), signed with the secret `AGENT_UPDATE_SIGNING_KEY` (PEM of the
@@ -148,4 +149,6 @@ Windows agent `C:\Program Files\Guardian` (data `%ProgramData%\Guardian Agent`),
 - Brand assets in `docs/assets/` (also used by `README.md`); the `#app` section's screenshots are the 2.x Android
   app (`docs/assets/screenshots/`), the `#video` section the 2.x Windows install (YouTube `CkksD9YpDVw`, in
   Romanian), both labelled as 2.x
+- `docs/privacy.html` and `docs/terms.html` (English and Romanian, style in `docs/legal.css`): the public links on
+  the Google OAuth consent screen; keep them true when what is stored or the Google Drive use changes
 - Preview locally: `cd docs && python3 -m http.server 8099` → http://localhost:8099

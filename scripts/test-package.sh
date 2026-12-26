@@ -111,6 +111,24 @@ for n in guardian-server guardian-cli; do
 done
 [ "$(head -1 "$T/update/server-update.txt")" = "guardian-server-update 1" ] || { echo "FAIL: server-update.txt header"; exit 1; }
 
+# The console's AppImage (downloads the pinned appimagetool): the program, the
+# menu entry without absolute paths and the icon are inside.
+if [ "$(uname -sm)" = "Linux x86_64" ]; then
+  bash "$ROOT/scripts/appimage.sh" --linux "$T/linux" --out "$T/appimage" > "$T/log4" 2>&1 \
+    || { cat "$T/log4"; echo "FAIL: appimage.sh failed"; exit 1; }
+  A="$T/appimage/guardian-console-x86_64.AppImage"
+  [ -x "$A" ] || { echo "FAIL: the AppImage is missing or not executable"; exit 1; }
+  (cd "$T/appimage" && "$A" --appimage-extract > /dev/null) || { echo "FAIL: the AppImage does not unpack"; exit 1; }
+  R="$T/appimage/squashfs-root"
+  cmp -s "$R/AppRun" "$T/linux/guardian-console" && [ -x "$R/AppRun" ] \
+    || { echo "FAIL: AppRun is not the console"; exit 1; }
+  grep -qx 'Exec=guardian-console' "$R/guardian-console.desktop" && grep -qx 'Icon=guardian-console' "$R/guardian-console.desktop" \
+    || { cat "$R/guardian-console.desktop"; echo "FAIL: the AppImage's menu entry"; exit 1; }
+  cmp -s "$R/.DirIcon" "$ROOT/packaging/console-linux/guardian-console.png" || { echo "FAIL: the AppImage's icon"; exit 1; }
+else
+  echo "skipped: appimage.sh needs Linux x86_64"
+fi
+
 # A missing binary stops the script with its name.
 rm "$T/win32/guardian-setup.exe"
 if "$ROOT/scripts/package.sh" --linux "$T/linux" --win64 "$T/win64" --win32 "$T/win32" --out "$T/out2" > "$T/log2" 2>&1; then
