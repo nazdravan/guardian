@@ -125,8 +125,9 @@
     .phone img { display:block; width:100%; height:auto; border-radius: 22px; }
     .shot:hover .phone { transform: translateY(-4px); box-shadow: 0 34px 64px -28px rgba(74,222,128,.55); }
     .shots { scrollbar-width: thin; scrollbar-color: #1E2A24 transparent; }
-    .reveal { opacity:0; transform: translateY(14px); }
-    .reveal.in { opacity:1; transform:none; transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+    /* The text is never hidden: readers without JavaScript (and Google's review) must see it. */
+    .reveal { transform: translateY(14px); }
+    .reveal.in { transform:none; transition: transform .7s cubic-bezier(.2,.7,.2,1); }
 
     .pixel-banner { image-rendering: pixelated; filter: drop-shadow(0 0 20px rgba(74,222,128,.35)); }
 
@@ -138,7 +139,7 @@
     a:focus-visible, button:focus-visible, select:focus-visible { outline:2px solid #6EFF9B; outline-offset:3px; border-radius:4px; }
 
     @media (prefers-reduced-motion: reduce) {
-      .reveal { opacity:1 !important; transform:none !important; transition:none !important; }
+      .reveal { transform:none !important; transition:none !important; }
       .dot-ok, .tile-alarm .dot { animation:none !important; }
       html { scroll-behavior:auto; }
     }
@@ -523,6 +524,18 @@ sudo ./install.sh</code></pre>
         </div>
       </div>
     </section>
+
+    <!-- ============ GOOGLE DRIVE (what Google's OAuth review looks for) ============ -->
+    <section id="drive" class="mx-auto max-w-shell px-5 pb-20 sm:px-8">
+      <div class="max-w-2xl">
+        <p class="kicker"><span class="slash">//</span> <span data-i18n="drive_kicker">Google Drive</span></p>
+        <h2 class="h-section mt-3 text-3xl sm:text-[2.6rem]" data-i18n="drive_h2">Collect students' work in Google Drive.</h2>
+        <p class="mt-4 text-muted" data-i18n="drive_b">Optional: a school can connect a Google Drive account. When a teacher asks for it, Guardian uploads the files from the Documents folder of the class computers into that account.</p>
+        <p class="mt-3 text-muted" data-i18n="drive_access">Guardian asks only for access to the files it creates there (<span class='font-mono text-ink'>drive.file</span>); it cannot see the other files in the account. The owner can withdraw access at any time.</p>
+        <p class="mt-3 text-muted" data-i18n="drive_public">This page and the downloads are public: no account or sign-in is needed.</p>
+        <p class="mt-3"><a href="privacy.html" class="text-guardian hover:underline">Privacy Policy</a> · <a href="terms.html" class="text-guardian hover:underline">Terms of Service</a></p>
+      </div>
+    </section>
   </main>
 
   <!-- ============ FOOTER ============ -->
@@ -548,6 +561,11 @@ sudo ./install.sh</code></pre>
     // ============ i18n ============
     const I18N = {
       en: {
+        drive_kicker: "Google Drive",
+        drive_h2: "Collect students' work in Google Drive.",
+        drive_b: "Optional: a school can connect a Google Drive account. When a teacher asks for it, Guardian uploads the files from the Documents folder of the class computers into that account.",
+        drive_access: "Guardian asks only for access to the files it creates there (<span class='font-mono text-ink'>drive.file</span>); it cannot see the other files in the account. The owner can withdraw access at any time.",
+        drive_public: "This page and the downloads are public: no account or sign-in is needed.",
         nav_app: "App", app_kicker: "The 2.x app", app_h2: "Your fleet, in your pocket.", app_intro: "Screenshots of the 2.x Android app. The app is rewritten for 3.0 — rooms, profiles, stopped programs, over a pinned TLS connection — and joins the release archive soon.", shot_dash_t: "Dashboard", shot_dash_b: "Switch between blacklist and whitelist and toggle each application with one tap.", shot_sys_t: "System", shot_sys_b: "One button turns enforcement on or off for the whole fleet.", shot_comp_t: "Computers", shot_comp_b: "Every registered machine with its last check-in; lock or release one, or all at once.", shot_set_t: "Settings", shot_set_b: "Point the app at your server, add the admin token, test the connection.",
         nav_features: "Features", nav_how: "How it works", nav_modes: "Modes", nav_deploy: "Deploy",
         hero_kicker: "Program control for school computers",
@@ -586,6 +604,11 @@ sudo ./install.sh</code></pre>
         __menu: "Open menu",
       },
       ro: {
+        drive_kicker: "Google Drive",
+        drive_h2: "Colectează lucrările elevilor în Google Drive.",
+        drive_b: "Opțional: școala poate conecta un cont Google Drive. La cererea profesorului, Guardian încarcă în acel cont fișierele din folderul Documente de pe calculatoarele clasei.",
+        drive_access: "Guardian cere acces numai la fișierele pe care le creează acolo (<span class='font-mono text-ink'>drive.file</span>); nu vede celelalte fișiere din cont. Titularul poate retrage accesul oricând.",
+        drive_public: "Această pagină și descărcările sunt publice: nu e nevoie de cont sau autentificare.",
         nav_app: "Aplicația", app_kicker: "Aplicația 2.x", app_h2: "Toată flota, în buzunar.", app_intro: "Capturi din aplicația Android 2.x. Aplicația e rescrisă pentru 3.0 — săli, profiluri, programe oprite, pe o conexiune TLS cu pin — și intră curând în arhiva de release.", shot_dash_t: "Panou", shot_dash_b: "Comuți între blacklist și whitelist și activezi fiecare aplicație dintr-o atingere.", shot_sys_t: "Sistem", shot_sys_b: "Un singur buton pornește sau oprește controlul pe toată flota.", shot_comp_t: "Calculatoare", shot_comp_b: "Fiecare mașină înregistrată, cu ultima conectare; blochezi sau eliberezi una sau pe toate.", shot_set_t: "Setări", shot_set_b: "Introduci adresa serverului și token-ul de admin, apoi testezi conexiunea.",
         nav_features: "Funcții", nav_how: "Cum funcționează", nav_modes: "Moduri", nav_deploy: "Instalare",
         hero_kicker: "Controlul programelor pe calculatoarele școlii",
@@ -624,6 +647,11 @@ sudo ./install.sh</code></pre>
         __menu: "Deschide meniul",
       },
       ru: {
+        drive_kicker: "Google Drive",
+        drive_h2: "Сбор работ учеников в Google Drive.",
+        drive_b: "По желанию школа может подключить аккаунт Google Drive. По запросу учителя Guardian загружает в него файлы из папки «Документы» с компьютеров класса.",
+        drive_access: "Guardian запрашивает доступ только к файлам, которые сам там создаёт (<span class='font-mono text-ink'>drive.file</span>); остальные файлы аккаунта ему не видны. Владелец может отозвать доступ в любой момент.",
+        drive_public: "Эта страница и загрузки общедоступны: аккаунт и вход не нужны.",
         nav_app: "Приложение", app_kicker: "Приложение 2.x", app_h2: "Весь парк — в кармане.", app_intro: "Скриншоты Android-приложения версии 2.x. Приложение переписано для 3.0 — классы, профили, остановленные программы, по TLS с закреплённым сертификатом — и скоро войдёт в архив релиза.", shot_dash_t: "Панель", shot_dash_b: "Переключайтесь между чёрным и белым списком и включайте каждое приложение одним касанием.", shot_sys_t: "Система", shot_sys_b: "Одна кнопка включает или выключает контроль на всём парке.", shot_comp_t: "Компьютеры", shot_comp_b: "Все зарегистрированные машины с последней связью; блокируйте по одной или все сразу.", shot_set_t: "Настройки", shot_set_b: "Укажите адрес сервера и токен администратора, проверьте соединение.",
         nav_features: "Возможности", nav_how: "Как это работает", nav_modes: "Режимы", nav_deploy: "Установка",
         hero_kicker: "Контроль программ на школьных компьютерах",
@@ -662,6 +690,11 @@ sudo ./install.sh</code></pre>
         __menu: "Открыть меню",
       },
       es: {
+        drive_kicker: "Google Drive",
+        drive_h2: "Recoge los trabajos de los alumnos en Google Drive.",
+        drive_b: "Opcional: el centro puede conectar una cuenta de Google Drive. Cuando el profesor lo pide, Guardian sube a esa cuenta los archivos de la carpeta Documentos de los ordenadores de la clase.",
+        drive_access: "Guardian solo pide acceso a los archivos que crea allí (<span class='font-mono text-ink'>drive.file</span>); no puede ver los demás archivos de la cuenta. El titular puede retirar el acceso en cualquier momento.",
+        drive_public: "Esta página y las descargas son públicas: no hace falta cuenta ni iniciar sesión.",
         nav_app: "App", app_kicker: "La app 2.x", app_h2: "Toda la flota, en tu bolsillo.", app_intro: "Capturas de la app Android 2.x. La app está reescrita para la 3.0 — aulas, perfiles, programas detenidos, sobre TLS con certificado fijado — y pronto entra en el archivo de la versión.", shot_dash_t: "Panel", shot_dash_b: "Cambia entre lista negra y blanca y activa cada aplicación con un toque.", shot_sys_t: "Sistema", shot_sys_b: "Un solo botón activa o desactiva el control en toda la flota.", shot_comp_t: "Equipos", shot_comp_b: "Cada máquina registrada con su última conexión; bloquea o libera una, o todas a la vez.", shot_set_t: "Ajustes", shot_set_b: "Indica la dirección del servidor y el token de administrador, y prueba la conexión.",
         nav_features: "Funciones", nav_how: "Cómo funciona", nav_modes: "Modos", nav_deploy: "Despliegue",
         hero_kicker: "Control de programas en los ordenadores de la escuela",
@@ -700,6 +733,11 @@ sudo ./install.sh</code></pre>
         __menu: "Abrir menú",
       },
       de: {
+        drive_kicker: "Google Drive",
+        drive_h2: "Schülerarbeiten in Google Drive einsammeln.",
+        drive_b: "Optional: Die Schule kann ein Google-Drive-Konto verbinden. Auf Anforderung der Lehrkraft lädt Guardian die Dateien aus dem Dokumente-Ordner der Klassencomputer in dieses Konto hoch.",
+        drive_access: "Guardian verlangt nur Zugriff auf die Dateien, die es dort selbst anlegt (<span class='font-mono text-ink'>drive.file</span>); die übrigen Dateien des Kontos sieht es nicht. Der Inhaber kann den Zugriff jederzeit widerrufen.",
+        drive_public: "Diese Seite und die Downloads sind öffentlich: kein Konto und keine Anmeldung nötig.",
         nav_app: "App", app_kicker: "Die 2.x-App", app_h2: "Die ganze Flotte in der Hosentasche.", app_intro: "Screenshots der Android-App von 2.x. Die App ist für 3.0 neu geschrieben — Räume, Profile, gestoppte Programme, über TLS mit gepinntem Zertifikat — und kommt bald ins Release-Archiv.", shot_dash_t: "Dashboard", shot_dash_b: "Zwischen Black- und Whitelist wechseln und jede Anwendung mit einem Tipp schalten.", shot_sys_t: "System", shot_sys_b: "Ein Knopf schaltet die Durchsetzung für die ganze Flotte ein oder aus.", shot_comp_t: "Computer", shot_comp_b: "Jede registrierte Maschine mit letztem Kontakt; einzeln oder alle auf einmal sperren.", shot_set_t: "Einstellungen", shot_set_b: "Serveradresse und Admin-Token eintragen, Verbindung testen.",
         nav_features: "Funktionen", nav_how: "So funktioniert's", nav_modes: "Modi", nav_deploy: "Einrichtung",
         hero_kicker: "Programmkontrolle für Schulcomputer",
