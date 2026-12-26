@@ -1,0 +1,10 @@
+/* privacy.html and terms.html: no scripts, no external files. */
+body { margin: 0; background: #07090A; color: #E6F0EA; font: 16px/1.65 system-ui, sans-serif; }
+main, header, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+header { padding-top: 28px; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+footer { padding: 24px 20px 48px; color: #8FA39A; }
+a { color: #4ADE80; }
+h1 { line-height: 1.2; margin: 32px 0 4px; }
+h2 { font-size: 1.15rem; margin: 28px 0 6px; }
+section + section { border-top: 1px solid #1E2A24; margin-top: 48px; }
+.date { color: #8FA39A; margin-top: 0; }

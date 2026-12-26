@@ -10,3 +10,6 @@ dist/
 
 # 2.x server leftovers (secrets, database)
 server/
+
+# Google OAuth client (the works storage)
+client_secret_*.json

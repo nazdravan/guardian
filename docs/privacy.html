@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy · Guardian</title>
+  <meta name="description" content="What data Guardian stores, where, and how it uses Google Drive." />
+  <link rel="icon" href="assets/guardian-mark.png" />
+  <link rel="stylesheet" href="legal.css" />
+</head>
+<body>
+  <header>
+    <a href="./">Guardian</a> <a href="privacy.html">Privacy Policy</a> <a href="terms.html">Terms of Service</a>
+    <a href="#en">English</a> <a href="#ro">Română</a>
+  </header>
+  <main>
+    <section id="en">
+<h1>Privacy Policy</h1>
+<p class="date">Last updated: 26 December 2026</p>
+<p>Guardian is free, open-source software, published by I.P. Gimnaziu Ursoaia, that lets teachers control which programs run on the computers of a school class. Each school runs its own Guardian server. The publisher does not receive the data of schools that use Guardian, and the programs contain no advertising, analytics or telemetry.</p>
+<h2>Who is responsible for the data</h2>
+<p>The school that installs Guardian decides how it is used and is responsible for the data on its server. Questions about your data at a school go to that school.</p>
+<h2>What the school's server stores</h2>
+<ul>
+<li>Accounts of teachers and administrators: login, role, rooms and a hash of the password (never the password).</li>
+<li>Computers: name, operating system, agent version, local network addresses, room, when last seen.</li>
+<li>Programs that Guardian stopped: program name, time, computer and the name of the computer user who was signed in.</li>
+<li>Commands sent to computers (such as opening a link) and a log of the actions of teachers and administrators.</li>
+</ul>
+<p>Finished commands, the action log and the stopped programs are deleted after the period the school sets (90 days by default). Accounts and computers stay until an administrator removes them.</p>
+<h2>Google Drive</h2>
+<p>A school can choose to collect students' work in a Google Drive account. The owner of that account signs in with Google and gives Guardian access, through the open-source program rclone.</p>
+<ul>
+<li><strong>Access:</strong> only the <code>drive.file</code> permission, which covers the files and folders created through this access, not the other files in the account.</li>
+<li><strong>Use:</strong> only to upload files from the Documents folder of the user signed in on a class computer, when a teacher asks for it, into a folder named after the computer, and to compare them with files uploaded earlier.</li>
+<li><strong>Storage:</strong> the access token is kept on the school's server and sent to the school's computers over an encrypted connection; they do not keep it after the agent stops. The publisher receives neither the token nor the files.</li>
+<li><strong>Sharing:</strong> Google user data is not sold, not used for advertising, not used to train AI models and not given to third parties. The uploaded files are visible to those who have access to that Google Drive account.</li>
+<li><strong>Deletion:</strong> an administrator removes the token with <em>Remove</em> under <em>Works storage</em> in the console; the account owner can withdraw access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Uploaded files stay in Google Drive until the account owner deletes them.</li>
+</ul>
+<p>Guardian's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<h2>Other connections</h2>
+<p>Guardian contacts GitHub to look for and download new versions. This website is hosted by GitHub Pages, and its home page loads files from Google Fonts, a content delivery network and YouTube; these services see the visitor's IP address under their own policies.</p>
+<h2>Security</h2>
+<p>Connections between the programs and the server are encrypted with TLS. No system is perfectly secure; the school must protect its server and its accounts.</p>
+<h2>Children and your rights</h2>
+<p>Guardian is used by schools on computers that students use; students have no Guardian accounts. Students, parents and staff can ask the school to see, correct or delete their data.</p>
+<h2>Changes and contact</h2>
+<p>Changes are published on this page with a new date. Questions about this policy: <a href="https://github.com/nazdravan/guardian/issues">github.com/nazdravan/guardian/issues</a> (public: do not post personal data there).</p>
+    </section>
+    <section id="ro" lang="ro">
+<h1>Politica de confidențialitate</h1>
+<p class="date">Ultima actualizare: 26 decembrie 2026</p>
+<p>Guardian este un program gratuit, cu cod sursă deschis, publicat de I.P. Gimnaziu Ursoaia, prin care profesorii controlează ce programe rulează pe calculatoarele unei clase. Fiecare școală are propriul server Guardian. Editorul nu primește datele școlilor care folosesc Guardian, iar programele nu conțin publicitate, analiză a utilizării sau telemetrie.</p>
+<h2>Cine răspunde de date</h2>
+<p>Școala care instalează Guardian decide cum îl folosește și răspunde de datele de pe serverul ei. Întrebările despre datele dumneavoastră dintr-o școală se adresează acelei școli.</p>
+<h2>Ce păstrează serverul școlii</h2>
+<ul>
+<li>Conturile profesorilor și administratorilor: numele de utilizator, rolul, sălile și un hash al parolei (niciodată parola).</li>
+<li>Calculatoarele: numele, sistemul de operare, versiunea agentului, adresele din rețeaua locală, sala, ultima conectare.</li>
+<li>Programele oprite de Guardian: numele programului, ora, calculatorul și numele utilizatorului autentificat pe calculator.</li>
+<li>Comenzile trimise calculatoarelor (de exemplu, deschiderea unui link) și un jurnal al acțiunilor profesorilor și administratorilor.</li>
+</ul>
+<p>Comenzile încheiate, jurnalul acțiunilor și programele oprite se șterg după perioada stabilită de școală (implicit 90 de zile). Conturile și calculatoarele rămân până le șterge un administrator.</p>
+<h2>Google Drive</h2>
+<p>Școala poate alege să colecteze lucrările elevilor într-un cont Google Drive. Titularul contului se autentifică la Google și îi dă acces lui Guardian, prin programul cu cod sursă deschis rclone.</p>
+<ul>
+<li><strong>Acces:</strong> numai permisiunea <code>drive.file</code>, care acoperă fișierele și folderele create prin acest acces, nu și celelalte fișiere din cont.</li>
+<li><strong>Utilizare:</strong> numai pentru a încărca, la cererea unui profesor, fișierele din folderul Documente al utilizatorului autentificat pe un calculator din clasă, într-un folder cu numele calculatorului, și pentru a le compara cu cele încărcate anterior.</li>
+<li><strong>Păstrare:</strong> tokenul de acces se află pe serverul școlii și este trimis calculatoarelor școlii printr-o conexiune criptată; ele nu îl păstrează după oprirea agentului. Editorul nu primește nici tokenul, nici fișierele.</li>
+<li><strong>Partajare:</strong> datele utilizatorilor Google nu sunt vândute, nu sunt folosite pentru publicitate sau pentru antrenarea modelelor de IA și nu sunt date unor terți. Fișierele încărcate sunt vizibile celor care au acces la acel cont Google Drive.</li>
+<li><strong>Ștergere:</strong> administratorul șterge tokenul cu <em>Remove</em>, la <em>Works storage</em> în consolă; titularul contului poate retrage accesul oricând la <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Fișierele încărcate rămân în Google Drive până le șterge titularul contului.</li>
+</ul>
+<p>Guardian folosește și transferă informațiile primite de la API-urile Google în conformitate cu <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, inclusiv cu cerințele „Limited Use”.</p>
+<h2>Alte conexiuni</h2>
+<p>Guardian contactează GitHub pentru a căuta și descărca versiuni noi. Acest site este găzduit de GitHub Pages, iar pagina principală încarcă fișiere de la Google Fonts, o rețea de distribuție de conținut și YouTube; aceste servicii văd adresa IP a vizitatorului, conform propriilor politici.</p>
+<h2>Securitate</h2>
+<p>Conexiunile dintre programe și server sunt criptate prin TLS. Niciun sistem nu este perfect sigur; școala trebuie să își protejeze serverul și conturile.</p>
+<h2>Copiii și drepturile dumneavoastră</h2>
+<p>Guardian este folosit de școli pe calculatoare la care lucrează elevi; elevii nu au conturi Guardian. Elevii, părinții și angajații pot cere școlii să vadă, să corecteze sau să șteargă datele lor.</p>
+<h2>Modificări și contact</h2>
+<p>Modificările se publică pe această pagină, cu o dată nouă. Întrebări despre această politică: <a href="https://github.com/nazdravan/guardian/issues">github.com/nazdravan/guardian/issues</a> (pagină publică: nu publicați acolo date personale).</p>
+    </section>
+  </main>
+  <footer>© 2026 I.P. Gimnaziu Ursoaia · <a href="https://github.com/nazdravan/guardian">github.com/nazdravan/guardian</a></footer>
+</body>
+</html>
