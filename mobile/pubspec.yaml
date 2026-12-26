@@ -3,7 +3,7 @@ description: 'Guardian 3.0 for Android: rooms, profiles, stopped programs and ad
 publish_to: 'none'
 
 # Follows the repository's VERSION (3.x); the build number is the Android versionCode.
-version: 3.0.7+10
+version: 3.0.8+11
 
 environment:
   sdk: ^3.9.2

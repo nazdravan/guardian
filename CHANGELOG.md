@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [3.0.8]
 
 ### Added
 - The **console for Linux as an AppImage**: `guardian-console-x86_64.AppImage` in every release, one file that runs
