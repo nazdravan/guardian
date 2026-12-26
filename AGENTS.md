@@ -151,4 +151,5 @@ Windows agent `C:\Program Files\Guardian` (data `%ProgramData%\Guardian Agent`),
   Romanian), both labelled as 2.x
 - `docs/privacy.html` and `docs/terms.html` (English and Romanian, style in `docs/legal.css`): the public links on
   the Google OAuth consent screen; keep them true when what is stored or the Google Drive use changes
+- `docs/google*.html` and the `google-site-verification` meta tag prove to Google that the site is ours: keep both
 - Preview locally: `cd docs && python3 -m http.server 8099` → http://localhost:8099
