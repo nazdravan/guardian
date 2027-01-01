@@ -2163,7 +2163,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-agent"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "clap",
  "ed25519-dalek",
@@ -2195,7 +2195,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-applog"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "tempfile",
  "tracing",
@@ -2204,7 +2204,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-cli"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -2225,7 +2225,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-client"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "bytes",
  "guardian-proto",
@@ -2249,7 +2249,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-console"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "argon2",
  "chrono",
@@ -2284,7 +2284,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-core"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "curve25519-dalek",
  "ed25519-dalek",
@@ -2297,7 +2297,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-local"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "guardian-core",
  "guardian-proto",
@@ -2309,7 +2309,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-platform"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "async-trait",
  "ferrisetw",
@@ -2330,7 +2330,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-proto"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "prost",
  "protox",
@@ -2341,7 +2341,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-server"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "argon2",
  "axum",
@@ -2382,7 +2382,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-setup"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "clap",
  "eframe",
@@ -2405,7 +2405,7 @@ dependencies = [
 
 [[package]]
 name = "guardian-worker"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "clap",
  "guardian-core",

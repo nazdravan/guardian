@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [3.0.9]
 
 ### Added
 - **Collect works over the school network**: the console copies the Documents of a room's computers straight into a
