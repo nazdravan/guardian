@@ -13,6 +13,10 @@ All notable changes to this project will be documented in this file.
   (*Local fallback…*)
 - Uploading to Google Drive or another storage stays as an option in the same dialog
 
+### Fixed
+- Console on Windows: a computer that refused the search over the local network could hide the others (also in
+  fallback mode)
+
 ## [3.0.8]
 
 ### Added

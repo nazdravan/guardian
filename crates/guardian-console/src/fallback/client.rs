@@ -232,7 +232,17 @@ impl LocalClient {
         let end = tokio::time::Instant::now() + wait;
         loop {
             let r = tokio::time::timeout_at(end, sock.recv_from(&mut buf)).await;
-            let Ok(Ok((n, from))) = r else { break };
+            let (n, from) = match r {
+                Err(_) => break,
+                // Windows reports a closed port at one address here; the other
+                // computers may still answer.
+                Ok(Err(e)) => {
+                    tracing::debug!("discovery: {e}");
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                    continue;
+                }
+                Ok(Ok(x)) => x,
+            };
             let Some(slice) = buf.get(..n) else { continue };
             let Ok(rep) = DiscoverReply::decode(slice) else {
                 continue;
