@@ -15,6 +15,7 @@ pub mod store;
 pub mod update;
 pub mod worker;
 pub mod works;
+pub mod works_local;
 
 pub use agent::{
     AGENT_VERSION, AgentError, AgentHandle, AgentOptions, AgentStatus, CAPABILITIES,

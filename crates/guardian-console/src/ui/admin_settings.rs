@@ -112,9 +112,10 @@ impl<B: Backend> ConsoleApp<B> {
     }
 
     fn works_storage(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Works storage (Collect works)");
+        ui.strong("Works storage (optional)");
         ui.label(
-            "Collect works uploads the Documents folder of the signed-in user on every computer of \
+            "Collect works copies to the teacher's computer over the school network and needs nothing \
+             here. With a storage set up it can also upload the Documents folder of the signed-in user on every computer of \
              a room to <folder>/<computer name> on this storage, with rclone (only new or changed \
              files).",
         );

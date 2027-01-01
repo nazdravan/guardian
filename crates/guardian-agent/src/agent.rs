@@ -182,6 +182,21 @@ struct LocalCore {
     paths: AgentPaths,
     computer_id: u64,
     offline_after: Duration,
+    platform: Arc<dyn Platform>,
+}
+
+impl LocalCore {
+    fn ctx<'a>(&self, l: &'a Live, offline_for: Option<Duration>) -> local::Ctx<'a> {
+        local::Ctx {
+            stored: &l.stored,
+            online: l.online,
+            offline_for,
+            offline_after: self.offline_after,
+            revoked: l.revoked,
+            computer_id: self.computer_id,
+            capabilities: LOCAL_CAPABILITIES,
+        }
+    }
 }
 
 impl LocalService for LocalCore {
@@ -191,16 +206,15 @@ impl LocalService for LocalCore {
         // a server state applied at the same moment (also under this lock)
         // can never be overtaken by a late local push.
         with(&self.live, |l| {
-            let ctx = local::Ctx {
-                stored: &l.stored,
-                online: l.online,
-                offline_for,
-                offline_after: self.offline_after,
-                revoked: l.revoked,
-                computer_id: self.computer_id,
-                capabilities: LOCAL_CAPABILITIES,
-            };
-            let (reply, changed) = local::handle(&ctx, &mut l.local, console_id, &req, unix_now());
+            let mut store = std::mem::take(&mut l.local);
+            let (reply, changed) = local::handle(
+                &self.ctx(l, offline_for),
+                &mut store,
+                console_id,
+                &req,
+                unix_now(),
+            );
+            l.local = store;
             if changed {
                 save_local(&self.paths, &l.local);
                 let p = Policy::from_state(&local::effective_state(&l.stored, &l.local));
@@ -212,6 +226,30 @@ impl LocalService for LocalCore {
             }
             reply
         })
+    }
+
+    fn allow_works(&self, console_id: i64, req: &LocalRequest) -> Result<(), LocalReply> {
+        let started = with(&self.live, |l| {
+            let mut store = std::mem::take(&mut l.local);
+            let r = local::gate_works(&self.ctx(l, None), &mut store, console_id, req, unix_now());
+            l.local = store;
+            if let Ok(Some(e)) = &r {
+                save_local(&self.paths, &l.local);
+                // Older entries are already on their way.
+                if l.online {
+                    self.conn.send_local_audit(vec![e.clone()]);
+                }
+            }
+            r
+        })?;
+        if let Some(e) = started {
+            tracing::info!("console {console_id} ({}) collects the works", e.login);
+        }
+        Ok(())
+    }
+
+    fn platform(&self) -> Arc<dyn Platform> {
+        self.platform.clone()
     }
 
     fn trusted(&self) -> Vec<(i64, PublicKey)> {
@@ -518,6 +556,7 @@ pub async fn run(opts: AgentOptions) -> Result<AgentHandle, AgentError> {
         paths: opts.paths.clone(),
         computer_id,
         offline_after: opts.offline_after,
+        platform: opts.platform.clone(),
     });
     let listener = match opts.local {
         Some(o) => Listener::start(o, listener_key, local.clone()).await,

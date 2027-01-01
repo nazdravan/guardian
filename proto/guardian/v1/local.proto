@@ -20,6 +20,22 @@ message LocalSetProfile {
 
 message StatusRequest {}
 
+// "Collect works" over the school network: unlike the rest of this channel it
+// is answered while the agent is connected to the server too. `start` = 0 lists
+// the signed-in user's Documents anew; higher values continue that list.
+message WorksListRequest {
+  int64 room_id = 1;
+  uint32 start = 2;
+}
+
+// A piece of one file of the list just sent on this connection. Files are
+// named by their place in it, so nothing else can be asked for.
+message WorksReadRequest {
+  int64 room_id = 1;
+  uint32 index = 2;
+  uint64 offset = 3;
+}
+
 message LocalRequest {
   // UUID, echoed in the reply.
   string id = 1;
@@ -28,6 +44,8 @@ message LocalRequest {
     StatusRequest status = 3;
     LocalSetProfile set_profile = 4;
     CommandEnvelope command = 5;
+    WorksListRequest works_list = 6;
+    WorksReadRequest works_read = 7;
   }
 }
 
@@ -41,10 +59,34 @@ message LocalStatus {
 }
 
 // Codes: online, revoked, unauthorized, not_in_room, has_exception,
-// unknown_profile, free_profile, bad_request.
+// unknown_profile, free_profile, bad_request; for works also no_user, failed.
 message LocalRefused {
   string code = 1;
   string message = 2;
+}
+
+message WorksFile {
+  // Parts separated by "/", relative to Documents.
+  string path = 1;
+  uint64 size = 2;
+  int64 modified_unix = 3;
+}
+
+message WorksList {
+  // Who is signed in.
+  string user = 1;
+  // From `start` on, as many as fit in one frame.
+  repeated WorksFile files = 2;
+  // Files in the whole list.
+  uint32 total = 3;
+  // Left out: too big, too many, or unreadable.
+  uint32 skipped = 4;
+}
+
+message WorksChunk {
+  bytes data = 1;
+  // The end of the file.
+  bool last = 2;
 }
 
 message LocalReply {
@@ -53,6 +95,8 @@ message LocalReply {
     LocalStatus status = 2;
     LocalRefused refused = 3;
     CommandResult command_result = 4;
+    WorksList works_list = 5;
+    WorksChunk works_chunk = 6;
   }
 }
 

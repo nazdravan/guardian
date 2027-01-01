@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use guardian_core::local::{Refusal, apply_override, check_set_profile};
+use guardian_core::local::{Refusal, apply_override, check_collect, check_set_profile};
 use guardian_proto::v1::{
     AgentState, CommandResult, LocalActor, LocalAuditEntry, LocalOverride, LocalReply,
     LocalRequest, LocalStatus, LocalStore, ResultStatus, StoredState, local_reply, local_request,
@@ -87,6 +87,59 @@ pub fn ack(local: &mut LocalStore, up_to: u64) {
     local.journal.retain(|e| e.seq > up_to);
 }
 
+/// Whether `req` is about collecting works (the listener answers it from the
+/// disk once [`gate_works`] let it through).
+pub fn is_works(req: &LocalRequest) -> bool {
+    matches!(
+        req.kind,
+        Some(local_request::Kind::WorksList(_) | local_request::Kind::WorksRead(_))
+    )
+}
+
+/// Whether a works request may be answered: also while the server is
+/// connected, for a user of this computer's room. The start of a collection
+/// goes to the journal; then `Ok(Some(entry))`.
+pub fn gate_works(
+    ctx: &Ctx<'_>,
+    local: &mut LocalStore,
+    console_id: i64,
+    req: &LocalRequest,
+    now_unix: i64,
+) -> Result<Option<LocalAuditEntry>, LocalReply> {
+    let no = |r| Err(refused(&req.id, r));
+    if ctx.revoked {
+        return no(Refusal::Revoked);
+    }
+    let (room_id, starts) = match &req.kind {
+        Some(local_request::Kind::WorksList(r)) => (r.room_id, r.start == 0),
+        Some(local_request::Kind::WorksRead(r)) => (r.room_id, false),
+        _ => return no(Refusal::BadRequest),
+    };
+    let Some(actor) = req.actor.as_ref() else {
+        return no(Refusal::BadRequest);
+    };
+    let server = ctx.stored.state.clone().unwrap_or_default();
+    if let Err(r) = check_collect(&server, &ctx.stored.users, actor, room_id) {
+        return no(r);
+    }
+    if !starts {
+        return Ok(None);
+    }
+    journal(
+        local,
+        LocalAuditEntry {
+            seq: 0,
+            at_unix: now_unix,
+            console_id,
+            user_id: actor.user_id,
+            login: actor.login.clone(),
+            action: "local.collect_works".into(),
+            detail: format!("room {room_id}"),
+        },
+    );
+    Ok(local.journal.last().cloned())
+}
+
 /// Answers one request. Returns the reply and whether `local` changed (the
 /// caller then saves it and re-applies the policy).
 pub fn handle(
@@ -124,6 +177,9 @@ pub fn handle(
             ),
             false,
         ),
+        local_request::Kind::WorksList(_) | local_request::Kind::WorksRead(_) => {
+            (refused(id, Refusal::BadRequest), false)
+        }
         local_request::Kind::SetProfile(sp) => {
             let server = ctx.stored.state.clone().unwrap_or_default();
             if let Err(r) = check_set_profile(&server, &ctx.stored.users, actor, sp) {

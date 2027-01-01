@@ -121,6 +121,13 @@ pub trait Platform: Send + Sync + 'static {
     fn documents_dir(&self, _s: &UserSession) -> Result<std::path::PathBuf, PlatformError> {
         Err(PlatformError::Unsupported)
     }
+    /// Runs `f` with the file access rights of the session's user where the
+    /// system can do that for one thread (Windows); elsewhere `f` runs as the
+    /// agent and must check the owner of what it opens ([`documents::open`]).
+    fn as_user(&self, _s: &UserSession, f: &mut dyn FnMut()) -> Result<(), PlatformError> {
+        f();
+        Ok(())
+    }
     /// Powers the computer off after `countdown_seconds` (0 = now): schedules
     /// it with the system's `shutdown` and returns.
     fn power_off(&self, _countdown_seconds: u32) -> Result<(), PlatformError> {

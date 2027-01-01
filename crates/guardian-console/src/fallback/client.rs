@@ -10,7 +10,7 @@ use futures_util::StreamExt;
 use futures_util::stream;
 use guardian_core::keys::{KeyPair, PublicKey};
 use guardian_core::random::random_bytes;
-use guardian_local::channel::{self, Limits};
+use guardian_local::channel::{self, Limits, LocalStream};
 use guardian_local::discover;
 use guardian_proto::v1::{
     CachedComputer, CachedUser, DiscoverReply, LocalActor, LocalReply, LocalRequest,
@@ -64,14 +64,14 @@ pub fn default_broadcast(port: u16) -> Vec<SocketAddr> {
     v
 }
 
-fn actor(u: &CachedUser) -> LocalActor {
+pub(super) fn actor(u: &CachedUser) -> LocalActor {
     LocalActor {
         user_id: u.user_id,
         login: u.login.clone(),
     }
 }
 
-fn request_id() -> String {
+pub(super) fn request_id() -> String {
     random_bytes::<8>()
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -83,9 +83,7 @@ fn reach_of(r: LocalReply) -> Reach {
         Some(local_reply::Kind::Status(s)) => Reach::Reachable(s),
         Some(local_reply::Kind::Refused(x)) if x.code == "online" => Reach::StillOnline,
         Some(local_reply::Kind::Refused(x)) => Reach::Refused(x.message),
-        Some(local_reply::Kind::CommandResult(_)) | None => {
-            Reach::Refused("Unexpected answer.".into())
-        }
+        _ => Reach::Refused("Unexpected answer.".into()),
     }
 }
 
@@ -131,7 +129,29 @@ impl LocalClient {
         Some(reach_of(r))
     }
 
-    fn candidates(&self, c: &CachedComputer, hint: Option<SocketAddr>) -> Vec<SocketAddr> {
+    /// A channel to `c` at `addr` that waits up to `idle` for each answer.
+    pub(super) async fn open(
+        &self,
+        addr: SocketAddr,
+        c: &CachedComputer,
+        idle: Duration,
+    ) -> Option<LocalStream> {
+        let key = Self::agent_key(c)?;
+        let limits = Limits {
+            idle,
+            ..self.limits
+        };
+        channel::connect(addr, &self.key, self.console_id, &key, limits)
+            .await
+            .ok()
+    }
+
+    /// Where `c` may be: `hint`, then its cached LAN addresses.
+    pub(crate) fn candidates(
+        &self,
+        c: &CachedComputer,
+        hint: Option<SocketAddr>,
+    ) -> Vec<SocketAddr> {
         let mut v: Vec<SocketAddr> = hint.into_iter().collect();
         for a in &c.lan_addresses {
             if let Ok(ip) = a.parse::<IpAddr>() {

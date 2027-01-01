@@ -6,6 +6,7 @@ mod actions;
 mod conn;
 mod errors;
 mod fallback;
+mod works;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -192,6 +193,16 @@ pub enum Action {
         /// Its name (for the messages).
         name: String,
     },
+    /// Copy the Documents of every computer of a room to a folder here, over
+    /// the school network.
+    CollectWorksLocal {
+        /// Room.
+        room_id: i64,
+        /// Its name.
+        name: String,
+        /// The folder (absolute).
+        folder: PathBuf,
+    },
     /// Fetch the works storage (admin).
     LoadWorksStorage,
     /// Fetch the agent update state (admin).
@@ -361,6 +372,8 @@ pub enum Event {
     Settings(Settings),
     /// The works storage (admin).
     WorksStorage(WorksStorageInfo),
+    /// How a collection over the school network goes.
+    Works(crate::fallback::works::Report),
     /// The agent update state.
     AgentUpdate(guardian_proto::v1::AgentUpdateInfo),
     /// A new enrollment code.
@@ -407,6 +420,8 @@ pub(crate) struct Core {
     embedded: tokio::sync::Mutex<Option<(guardian_server::ServerHandle, u16)>>,
     pub(crate) fallback: Mutex<fallback::Fb>,
     pub(crate) opts: BackendOptions,
+    /// A collection over the school network is running.
+    pub(crate) collecting: std::sync::atomic::AtomicBool,
     /// The signed-in user.
     pub(crate) user: Mutex<Option<User>>,
     /// The password of this session's own sign-in (never written), so that
@@ -640,6 +655,11 @@ async fn handle(core: Arc<Core>, a: Action) {
         Action::FallbackLogin { login, password } => fallback::login(core, login, password).await,
         Action::EnterFallback => fallback::enter(core),
         Action::LeaveFallback => fallback::leave(&core),
+        Action::CollectWorksLocal {
+            room_id,
+            name,
+            folder,
+        } => works::collect(core, room_id, name, folder).await,
         Action::SetRoomProfile {
             room_id,
             profile_id,
@@ -807,6 +827,7 @@ impl RealBackend {
                     embedded: tokio::sync::Mutex::new(None),
                     fallback: Mutex::new(fallback::Fb::default()),
                     opts,
+                    collecting: std::sync::atomic::AtomicBool::new(false),
                     user: Mutex::new(None),
                     login_secret: Mutex::new(None),
                 });

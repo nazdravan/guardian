@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Collect works over the school network**: the console copies the Documents of a room's computers straight into a
+  folder on the teacher's computer (`folder/room/computer/user`), without Google, rclone or internet, from **Linux
+  and Windows** computers; only new or newer files, nothing is deleted, and a window shows how each computer went.
+  It works with a remote server, with the console's own server and while the server cannot be reached. The agents
+  must be updated. An administrator's console is registered by itself; a teacher's needs a console code once
+  (*Local fallback…*)
+- Uploading to Google Drive or another storage stays as an option in the same dialog
+
 ## [3.0.8]
 
 ### Added

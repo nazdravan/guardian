@@ -6,6 +6,7 @@ mod uikit;
 use egui_kittest::kittest::Queryable;
 use guardian_console::backend::{Action, ConnState, Event};
 use guardian_console::embedded::EmbeddedState;
+use guardian_console::fallback::works::{Report, Row, State, Tally};
 use guardian_console::settings::{ConsoleSettings, Mode};
 use guardian_proto::v1::Role;
 use uikit::*;
@@ -324,12 +325,92 @@ fn a_kept_off_room_can_be_let_start() {
 #[test]
 fn collect_works_is_sent_for_the_room() {
     let (mut h, fake) = signed_in(Role::Teacher);
-    h.get_by_label("Collect works").click();
+    h.get_by_label("Collect works…").click();
+    h.run();
+    h.get_by_label("Upload to the works storage").click();
     h.run();
     assert!(fake.sent().iter().any(|a| matches!(
         a,
         Action::CollectWorks { room_id: 10, name } if name == "Sala 1"
     )));
+}
+
+#[test]
+fn works_are_collected_to_a_folder_here() {
+    let mut s = remote();
+    let dir = tempfile::tempdir().unwrap();
+    s.works_dir = Some(dir.path().to_path_buf());
+    let (mut h, fake) = harness(s);
+    fake.push(Event::Connection(ConnState::Online));
+    fake.push(Event::LoggedIn(user(Role::Teacher)));
+    fake.push(Event::Fleet(fleet()));
+    h.run();
+    h.get_by_label("Collect works…").click();
+    h.run();
+    h.get_by_label("Collect works from Sala 1");
+    h.get_by_label("Collect to this computer").click();
+    h.run();
+    assert!(fake.sent().iter().any(|a| matches!(
+        a,
+        Action::CollectWorksLocal { room_id: 10, name, folder }
+            if name == "Sala 1" && folder == dir.path()
+    )));
+    assert!(h.query_by_label("Collect to this computer").is_none());
+
+    let row = |id, name: &str, state| Row {
+        id,
+        name: name.into(),
+        state,
+    };
+    let mut r = Report {
+        room: "Sala 1".into(),
+        folder: dir.path().join("Sala 1"),
+        running: false,
+        computers: vec![
+            row(
+                1,
+                "pc-01",
+                State::Done {
+                    user: "elev".into(),
+                    tally: Tally {
+                        copied: 2,
+                        unchanged: 1,
+                        ..Default::default()
+                    },
+                },
+            ),
+            row(2, "pc-02", State::Failed("No answer".into())),
+        ],
+    };
+    fake.push(Event::Works(r.clone()));
+    h.run();
+    h.get_by_label("Sala 1 works: 2 files copied from 1 of 2 computers.");
+    h.get_by_label("2 files copied, 1 already here");
+    h.get_by_label("No answer");
+    // Progress is shown while it runs (the spinner keeps drawing).
+    r.running = true;
+    r.computers[0].state = State::Copying(1);
+    fake.push(Event::Works(r));
+    h.step();
+    h.step();
+    h.get_by_label("Copying… 1 file");
+}
+
+#[test]
+fn a_relative_folder_is_refused() {
+    let mut s = remote();
+    s.works_dir = Some("works".into());
+    let (mut h, fake) = harness(s);
+    fake.push(Event::Connection(ConnState::Online));
+    fake.push(Event::LoggedIn(user(Role::Teacher)));
+    fake.push(Event::Fleet(fleet()));
+    h.run();
+    h.get_by_label("Collect works…").click();
+    h.run();
+    h.get_by_label("Collect to this computer").click();
+    h.run();
+    h.get_by_label("Pick a folder with its full path.");
+    assert!(fake.sent().is_empty(), "{:?}", fake.sent());
 }
 
 #[test]

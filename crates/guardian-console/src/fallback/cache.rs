@@ -73,7 +73,8 @@ fn check(p: &str, verifier: &str) -> bool {
         .is_some_and(|h| Argon2::default().verify_password(p.as_bytes(), &h).is_ok())
 }
 
-fn cached_computer(c: &Computer) -> CachedComputer {
+/// A computer as the cache keeps it.
+pub fn cached_computer(c: &Computer) -> CachedComputer {
     CachedComputer {
         id: c.id,
         name: if c.name.is_empty() {

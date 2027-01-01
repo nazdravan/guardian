@@ -51,11 +51,15 @@ pub fn active() -> Result<Option<UserSession>, PlatformError> {
     }))
 }
 
+/// The WTS id of a session.
+pub fn id(s: &UserSession) -> Result<u32, PlatformError> {
+    s.id.parse()
+        .map_err(|_| PlatformError::Os(format!("bad session id {:?}", s.id)))
+}
+
 /// Starts `exe args` in the session.
 pub fn spawn(s: &UserSession, exe: &Path, args: &[String]) -> Result<u32, PlatformError> {
-    let id: u32 =
-        s.id.parse()
-            .map_err(|_| PlatformError::Os(format!("bad session id {:?}", s.id)))?;
+    let id = id(s)?;
     let mut line = quote_arg(&exe.to_string_lossy());
     for a in args {
         line.push(' ');

@@ -34,9 +34,9 @@ Cargo workspace at the repo root (`Cargo.toml`, `crates/*`, `proto/`), Rust edit
 | `crates/guardian-core` | policy, local fallback rules, protected processes, kill/allow decision, ed25519 keys, codes, feature registry, the local `whitelist.txt` format, the works storage (rclone remote) rules, the links a teacher may open, agent self-update (signed manifest, `RELEASE_PUBLIC_KEY`, versions) |
 | `crates/guardian-server` | server library + `guardian-server` binary; feature `testing` = `TestServer`, `SimAgent` |
 | `crates/guardian-client` | TLS with certificate pin, gRPC channel, token interceptor, WebSocket connector, `https::Fetcher` (public downloads: system + Mozilla roots, redirects, size limits) |
-| `crates/guardian-local` | local fallback channel: Noise IK over TCP with the ed25519 keys, signed UDP discovery |
+| `crates/guardian-local` | local channel (fallback mode, collecting works): Noise IK over TCP with the ed25519 keys, signed UDP discovery |
 | `crates/guardian-cli` | `guardian-cli` |
-| `crates/guardian-platform` | OS access behind the `Platform` trait (Linux `/proc` + proc connector + `loginctl`, Windows ToolHelp + ETW + WTS, powering off with the system's `shutdown`, opening a link with `xdg-open` / `rundll32 url.dll`), local IPC, Windows elevation/console helpers; feature `testing` = `FakePlatform` |
+| `crates/guardian-platform` | OS access behind the `Platform` trait (Linux `/proc` + proc connector + `loginctl`, Windows ToolHelp + ETW + WTS, powering off with the system's `shutdown`, the user's Documents folder read safely, opening a link with `xdg-open` / `rundll32 url.dll`), local IPC, Windows elevation/console helpers; feature `testing` = `FakePlatform` |
 | `crates/guardian-agent` | agent library + `guardian-agent` (`enroll`, `run`, `status`, Windows `service`), local fallback listener |
 | `crates/guardian-worker` | `guardian-worker`, started by the agent in the user session; opens links in the user's default browser |
 | `crates/guardian-console` | `guardian-console` (egui); feature `testing` = `FakeBackend` for `egui_kittest` |

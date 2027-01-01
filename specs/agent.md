@@ -135,6 +135,9 @@ keystroke, and helper or child processes of the same program. Only the log line 
 
 ## Collect works (`works.rs`)
 
+This is the upload to a storage. A console can also copy the files over the school network (`works_local.rs`, also on
+Windows): see [`local-fallback.md`](local-fallback.md#collecting-works).
+
 The agent announces `files.collect`. `WorksStorage{config, folder}` from the server is kept **in memory only**
 (`WorksCtx`); a new one replaces it. It comes in `Welcome.works_storage`, applied before `Welcome.pending`,
 so a collection sent while the computer was off finds it, and as a `WorksStorage` frame on a change. `CollectWorksCmd` (deduped and expiry-checked like every command) runs in

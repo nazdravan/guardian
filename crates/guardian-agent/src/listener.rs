@@ -9,11 +9,14 @@ use std::time::{Duration, Instant};
 use guardian_core::keys::{KeyPair, PublicKey};
 use guardian_local::channel::{self, ChannelError, Limits};
 use guardian_local::discover::{self, MAX_DATAGRAM};
+use guardian_platform::Platform;
 use guardian_proto::v1::{DiscoverRequest, LocalReply, LocalRequest};
 use prost::Message as _;
 use tokio::net::{TcpListener, TcpStream, UdpSocket};
 use tokio::sync::{Semaphore, watch};
 use tokio::task::{AbortHandle, JoinHandle, JoinSet};
+
+use crate::{local, works_local};
 
 /// Most signed-in console sessions at once.
 pub const MAX_SESSIONS: usize = 16;
@@ -44,6 +47,10 @@ pub struct LocalOptions {
 pub(crate) trait LocalService: Send + Sync + 'static {
     /// Answers one request from an authenticated console.
     fn request(&self, console_id: i64, req: LocalRequest) -> LocalReply;
+    /// Whether a works request may be answered (`Err`: the refusal to send).
+    fn allow_works(&self, console_id: i64, req: &LocalRequest) -> Result<(), LocalReply>;
+    /// OS access for the works.
+    fn platform(&self) -> Arc<dyn Platform>;
     /// The consoles the server trusts now.
     fn trusted(&self) -> Vec<(i64, PublicKey)>;
     /// Connected to the server now.
@@ -303,8 +310,30 @@ async fn connection(
         return;
     };
     tracing::info!("local fallback: console {console_id} connected from {peer}");
+    let mut works = works_local::Session::default();
     loop {
-        let reply = svc.request(console_id, req);
+        let reply = if !local::is_works(&req) {
+            svc.request(console_id, req)
+        } else if let Err(no) = svc.allow_works(console_id, &req) {
+            no
+        } else {
+            let (platform, mut w) = (svc.platform(), std::mem::take(&mut works));
+            let done = tokio::task::spawn_blocking(move || {
+                let r = w.answer(platform.as_ref(), &req);
+                (w, r)
+            })
+            .await;
+            match done {
+                Ok((w, r)) => {
+                    works = w;
+                    r
+                }
+                Err(e) => {
+                    tracing::error!("collecting works: {e}");
+                    return;
+                }
+            }
+        };
         if let Err(e) = ch.send(&reply).await {
             tracing::debug!("local fallback: console {console_id}: {e}");
             return;

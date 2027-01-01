@@ -4,6 +4,7 @@
 pub mod cache;
 pub mod client;
 pub mod key;
+pub mod works;
 
 use std::path::PathBuf;
 

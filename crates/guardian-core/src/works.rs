@@ -14,6 +14,61 @@ pub const REMOTE_NAME: &str = "GUARDIANWORKS";
 /// the command expires is marked `expired`, so give it an hour.
 pub const COLLECT_TTL_SECONDS: u32 = 3600;
 
+/// Over the school network: the biggest file collected, in bytes.
+pub const LOCAL_MAX_FILE: u64 = 200 * 1024 * 1024;
+/// Over the school network: the most files of one computer.
+pub const LOCAL_MAX_FILES: usize = 5000;
+/// Over the school network: the most bytes copied from one computer at once.
+pub const LOCAL_MAX_TOTAL: u64 = 2 * 1024 * 1024 * 1024;
+/// How deep folders are followed.
+pub const LOCAL_MAX_DEPTH: usize = 16;
+/// The longest relative path, in bytes.
+pub const LOCAL_MAX_PATH: usize = 1000;
+
+/// Names Windows keeps for devices, with any extension.
+fn reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let s = stem.to_ascii_uppercase();
+    matches!(s.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (s.chars().count() == 4
+            && (s.starts_with("COM") || s.starts_with("LPT"))
+            && s.ends_with(|c: char| c.is_ascii_digit()))
+}
+
+/// The folders and the name under which a file a computer calls `path` is
+/// saved, safe on every system; `None` when it could leave the folder. The
+/// path comes from a student's computer: nothing in it is trusted.
+pub fn local_path(path: &str) -> Option<Vec<String>> {
+    if path.len() > LOCAL_MAX_PATH {
+        return None;
+    }
+    let parts: Vec<&str> = path.split('/').collect();
+    if parts.len() > LOCAL_MAX_DEPTH + 1
+        || parts.iter().any(|p| matches!(p.trim(), "" | "." | ".."))
+    {
+        return None;
+    }
+    Some(
+        parts
+            .into_iter()
+            .map(|p| {
+                let n = folder_name(p);
+                if reserved(&n) { format!("_{n}") } else { n }
+            })
+            .collect(),
+    )
+}
+
+/// Files nobody hands in: hidden ones, Office's lock files and what Windows
+/// puts in every folder.
+pub fn is_clutter(name: &str) -> bool {
+    name.starts_with('.')
+        || name.starts_with("~$")
+        || ["desktop.ini", "thumbs.db"]
+            .iter()
+            .any(|n| name.eq_ignore_ascii_case(n))
+}
+
 /// Why a remote config or path was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WorksError {
@@ -186,6 +241,42 @@ mod tests {
         );
         assert_eq!(remote_type(text).as_deref(), Some("drive"));
         assert_eq!(rclone_env(&pairs)[2].0, "RCLONE_CONFIG_GUARDIANWORKS_TOKEN");
+    }
+
+    #[test]
+    fn local_paths_stay_in_the_folder() {
+        let ok = |p: &str| local_path(p).map(|v| v.join("/"));
+        assert_eq!(ok("a/b c.txt").as_deref(), Some("a/b c.txt"));
+        assert_eq!(ok("Temă/lecție.odt").as_deref(), Some("Temă/lecție.odt"));
+        for bad in [
+            "",
+            "/etc/passwd",
+            "../x",
+            "a/../b",
+            "a//b",
+            "a/",
+            ".",
+            "a/ .. /b",
+        ] {
+            assert_eq!(ok(bad), None, "{bad:?}");
+        }
+        assert_eq!(ok(r"..\..\x.exe").as_deref(), Some("_.._x.exe"));
+        assert_eq!(ok("C:/x").as_deref(), Some("C_/x"));
+        assert_eq!(ok("a.txt:evil").as_deref(), Some("a.txt_evil"));
+        assert_eq!(ok("nul.txt").as_deref(), Some("_nul.txt"));
+        assert_eq!(ok("COM1").as_deref(), Some("_COM1"));
+        assert_eq!(ok("come.txt").as_deref(), Some("come.txt"));
+        assert_eq!(ok("x. ").as_deref(), Some("x"));
+        assert_eq!(ok(&"a/".repeat(40)), None);
+        assert_eq!(ok(&"a".repeat(1001)), None);
+    }
+
+    #[test]
+    fn clutter_is_left_out() {
+        for n in [".cache", "~$tema.docx", "Desktop.ini", "Thumbs.db"] {
+            assert!(is_clutter(n), "{n}");
+        }
+        assert!(!is_clutter("tema.docx"));
     }
 
     #[test]

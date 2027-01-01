@@ -13,14 +13,14 @@ use futures_util::stream;
 use guardian_proto::v1::admin_client::AdminClient;
 use guardian_proto::v1::auth_client::AuthClient;
 use guardian_proto::v1::{
-    CachedUser, CreateEnrollCodeRequest, EnrollCodeKind, EnrollConsoleRequest, Mode as ProfileMode,
-    Profile, Snapshot, User, WatchEvent, watch_event,
+    CachedComputer, CachedUser, CreateEnrollCodeRequest, EnrollCodeKind, EnrollConsoleRequest,
+    Mode as ProfileMode, Profile, Role, Snapshot, User, WatchEvent, watch_event,
 };
 use tokio::task::JoinHandle;
 
 use super::errors::status_text;
 use super::{ConnState, Core, Event, FallbackState, lock};
-use crate::fallback::cache::{FallbackCache, Reach};
+use crate::fallback::cache::{FallbackCache, Reach, cached_computer};
 use crate::fallback::client::{LocalClient, PARALLEL, default_broadcast};
 use crate::fallback::key;
 use crate::settings::{Mode, Secret, fallback_paths};
@@ -30,6 +30,14 @@ const SAVE_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The refusal for a wrong local sign-in.
 pub const BAD_LOCAL_LOGIN: &str = "Unknown login or wrong password. Only users who have signed in on this computer while the server was reachable can work locally.";
+
+/// What the cache calls the console's own server.
+const EMBEDDED: &str = "embedded";
+
+/// A teacher's console the computers do not know yet.
+pub const NOT_REGISTERED: &str = "The computers do not know this console yet. Ask an administrator for a console code and enter it once in Local fallback…, below.";
+/// The same with the embedded server.
+pub const NOT_REGISTERED_EMBEDDED: &str = "The computers do not know this console yet. An administrator has to sign in here and collect works once.";
 
 type ReachMap = Arc<Mutex<BTreeMap<u64, (Reach, Option<SocketAddr>)>>>;
 
@@ -94,21 +102,26 @@ fn session_user(core: &Core, cache: &FallbackCache) -> Option<CachedUser> {
 
 fn can_work_locally(core: &Core, fb: &Fb) -> bool {
     fb.down
+        && remote_server(core).is_some()
         && fb
             .cache
             .as_ref()
             .is_some_and(|c| c.has_users() || session_user(core, c).is_some())
 }
 
-/// A session to `server` starts (or `None`: embedded): loads its cache.
+/// A session to `server` starts (or `None`: embedded, where the cache only
+/// serves "Collect works"): loads its cache.
 pub(crate) fn session_started(core: &Core, server: Option<&str>) {
     let id = {
         let mut fb = lock(&core.fallback);
         stop_active(&mut fb);
-        fb.cache = server.and_then(|s| FallbackCache::load(&paths(core).1, s));
+        fb.cache = FallbackCache::load(&paths(core).1, server.unwrap_or(EMBEDDED));
         fb.down = false;
         fb.announced = false;
-        fb.cache.as_ref().map(FallbackCache::console_id)
+        fb.cache
+            .as_ref()
+            .filter(|_| server.is_some())
+            .map(FallbackCache::console_id)
     };
     core.send_event(Event::FallbackEnabled(id));
     core.send_event(Event::Fallback(FallbackState::Off));
@@ -241,24 +254,33 @@ fn snapshot_of(core: &Core) -> WatchEvent {
 
 /// `EnableFallback`: enrolls this console (creating the code for an admin).
 pub(crate) async fn enable(core: Arc<Core>, code: Option<String>) {
-    let Some(server) = remote_server(&core) else {
+    if remote_server(&core).is_none() {
         core.emit(Event::Error(
             "Local fallback is only for a remote server.".into(),
         ));
         return;
-    };
-    let Some(ch) = core.channel() else {
-        core.emit(Event::Error("Not connected to a server yet.".into()));
-        return;
-    };
+    }
+    match enroll(&core, code).await {
+        Ok(cache) => {
+            core.emit(Event::Done(
+                "Local fallback is enabled on this computer.".into(),
+            ));
+            core.emit(Event::FallbackEnabled(Some(cache.console_id())));
+        }
+        Err(e) => core.emit(Event::Error(e)),
+    }
+}
+
+/// Registers this console with the server: a new key and an empty cache.
+/// Without a code an admin's own session creates one.
+async fn enroll(core: &Arc<Core>, code: Option<String>) -> Result<FallbackCache, String> {
+    let server = remote_server(core).unwrap_or_else(|| EMBEDDED.to_string());
+    let ch = core.channel().ok_or("Not connected to a server yet.")?;
     let code = match code {
         Some(c) => c.trim().to_string(),
         None => {
-            let Some(a) = core.authed() else {
-                core.emit(Event::Error("Sign in first.".into()));
-                return;
-            };
-            match AdminClient::new(a)
+            let a = core.authed().ok_or("Sign in first.")?;
+            AdminClient::new(a)
                 .create_enroll_code(CreateEnrollCodeRequest {
                     kind: EnrollCodeKind::EnrollConsole as i32,
                     room_id: 0,
@@ -266,21 +288,17 @@ pub(crate) async fn enable(core: Arc<Core>, code: Option<String>) {
                     ttl_seconds: 900,
                 })
                 .await
-            {
-                Ok(c) => c.into_inner().code,
-                Err(st) => {
-                    core.emit(Event::Error(status_text(&st)));
-                    return;
-                }
-            }
+                .map_err(|st| status_text(&st))?
+                .into_inner()
+                .code
         }
     };
     // A fresh key every time: the server keeps every enrolled key (revoked
     // ones too) unique, so an old key could never be enrolled again.
-    let (key_path, _) = paths(&core);
+    let (key_path, _) = paths(core);
     let key = guardian_core::keys::KeyPair::generate();
     let name = gethostname::gethostname().to_string_lossy().into_owned();
-    let id = match AuthClient::new(ch)
+    let id = AuthClient::new(ch)
         .enroll_console(EnrollConsoleRequest {
             code,
             public_key: key.public().as_bytes().to_vec(),
@@ -291,19 +309,12 @@ pub(crate) async fn enable(core: Arc<Core>, code: Option<String>) {
             },
         })
         .await
-    {
-        Ok(r) => r.into_inner().console_id,
-        Err(st) => {
-            core.emit(Event::Error(status_text(&st)));
-            return;
-        }
-    };
-    if let Err(e) = key::save(&key_path, &key) {
-        core.emit(Event::Error(format!("Cannot save the console key: {e}")));
-        return;
-    }
+        .map_err(|st| status_text(&st))?
+        .into_inner()
+        .console_id;
+    key::save(&key_path, &key).map_err(|e| format!("Cannot save the console key: {e}"))?;
     let mut cache = FallbackCache::new(&server, id);
-    cache.merge_event(&snapshot_of(&core));
+    cache.merge_event(&snapshot_of(core));
     let user = lock(&core.user).clone();
     let secret = lock(&core.login_secret).clone();
     if let Some(u) = &user {
@@ -325,13 +336,96 @@ pub(crate) async fn enable(core: Arc<Core>, code: Option<String>) {
     }
     {
         let mut fb = lock(&core.fallback);
-        fb.cache = Some(cache);
-        save_now(&core, &mut fb);
+        fb.cache = Some(cache.clone());
+        save_now(core, &mut fb);
     }
-    core.emit(Event::Done(
-        "Local fallback is enabled on this computer.".into(),
-    ));
-    core.emit(Event::FallbackEnabled(Some(id)));
+    Ok(cache)
+}
+
+/// Who collects works, and how the computers know this console.
+pub(crate) struct Collector {
+    pub(crate) client: LocalClient,
+    pub(crate) user: CachedUser,
+    pub(crate) computers: Vec<CachedComputer>,
+    /// Registered just now: the agents may not know it yet.
+    pub(crate) fresh: bool,
+}
+
+/// Whether the server still knows this console by its key (only an admin may
+/// ask; `true` when it cannot be told).
+async fn still_registered(core: &Core, cache: &FallbackCache) -> bool {
+    let Some(a) = core.authed() else { return true };
+    let Ok(k) = key::load_or_create(&paths(core).0) else {
+        return false;
+    };
+    match AdminClient::new(a)
+        .list_consoles(guardian_proto::v1::Empty {})
+        .await
+    {
+        Ok(l) => l.into_inner().consoles.iter().any(|c| {
+            c.id == cache.console_id() && c.public_key.as_slice() == k.public().as_bytes()
+        }),
+        Err(_) => true,
+    }
+}
+
+/// Everything needed to collect the works of `room_id`. An administrator's
+/// console registers itself the first time; a teacher's needs a code once.
+pub(crate) async fn collector(core: &Arc<Core>, room_id: i64) -> Result<Collector, String> {
+    let (cache, local_user) = {
+        let fb = lock(&core.fallback);
+        (fb.cache.clone(), fb.active.as_ref().map(|a| a.user.clone()))
+    };
+    let signed_in = lock(&core.user).clone();
+    let (user, cache, fresh, computers) = match (local_user, signed_in) {
+        // The server is away: what the cache knows.
+        (Some(u), _) => {
+            let c = cache.ok_or("Local fallback is not enabled on this computer.")?;
+            let list = c.computers_in(room_id);
+            (u, c, false, list)
+        }
+        (None, Some(u)) => {
+            let admin = u.role == Role::Admin as i32;
+            let known = match cache {
+                Some(c) if !admin || still_registered(core, &c).await => Some(c),
+                _ => None,
+            };
+            let (c, fresh) = match known {
+                Some(c) => (c, false),
+                None if admin => (enroll(core, None).await?, true),
+                None if remote_server(core).is_some() => return Err(NOT_REGISTERED.into()),
+                None => return Err(NOT_REGISTERED_EMBEDDED.into()),
+            };
+            if fresh && remote_server(core).is_some() {
+                core.emit(Event::FallbackEnabled(Some(c.console_id())));
+            }
+            let list = lock(&core.fleet)
+                .raw_computers()
+                .iter()
+                .filter(|c| c.room_id == room_id && c.public_key.len() == 32)
+                .map(cached_computer)
+                .collect();
+            let u = CachedUser {
+                user_id: u.id,
+                login: u.login,
+                role: u.role,
+                room_ids: u.room_ids,
+                verifier: String::new(),
+            };
+            (u, c, fresh, list)
+        }
+        (None, None) => return Err("Sign in first.".into()),
+    };
+    if user.role != Role::Admin as i32 && !user.room_ids.contains(&room_id) {
+        return Err("You may not control this room.".into());
+    }
+    let client = client(core, &cache).ok_or("Cannot read the console key.")?;
+    Ok(Collector {
+        client,
+        user,
+        computers,
+        fresh,
+    })
 }
 
 /// `ForgetMode`: the key and the cache go too.

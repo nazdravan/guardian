@@ -45,7 +45,7 @@ pub struct Picked {
     pub shutdown: Option<ShutdownChoice>,
     /// Let a kept-off room start again.
     pub let_start: Option<i64>,
-    /// Upload the room's Documents to the works storage (room id, name).
+    /// Collect the room's Documents (asks where to; room id, name).
     pub collect: Option<(i64, String)>,
     /// Open a link on the room's computers (asks for it; room id, name).
     pub open_link: Option<(i64, String)>,
@@ -146,8 +146,20 @@ fn room_card(
                         }
                     }
                 });
-            if kills {
+            if !r.computers.is_empty() {
                 ui.add_space(16.0);
+                if ui
+                    .button("Collect works…")
+                    .on_hover_text("Copy the Documents folder of every computer here")
+                    .clicked()
+                {
+                    collect = Some((r.id, r.name.clone()));
+                }
+            }
+            if kills {
+                if r.computers.is_empty() {
+                    ui.add_space(16.0);
+                }
                 if ui.button("Stopped programs…").clicked() {
                     picked_kills = Some(Scope::room(r.id));
                 }
@@ -158,16 +170,6 @@ fn room_card(
                         .clicked()
                 {
                     open_link = Some((r.id, r.name.clone()));
-                }
-                if !r.computers.is_empty()
-                    && ui
-                        .button("Collect works")
-                        .on_hover_text(
-                            "Upload the Documents folder of every computer here to the works storage",
-                        )
-                        .clicked()
-                {
-                    collect = Some((r.id, r.name.clone()));
                 }
                 if !r.computers.is_empty()
                     && ui

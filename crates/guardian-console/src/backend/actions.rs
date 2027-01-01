@@ -458,6 +458,7 @@ pub(crate) async fn run(core: Arc<Core>, action: Action) {
         | Action::FallbackLogin { .. }
         | Action::EnterFallback
         | Action::LeaveFallback
+        | Action::CollectWorksLocal { .. }
         | Action::Shutdown => {}
     }
 }

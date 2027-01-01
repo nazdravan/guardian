@@ -115,6 +115,22 @@ pub fn check_set_profile(
     check_target(state, req.room_id, req.profile_id)
 }
 
+/// Whether `actor` may collect the works of this computer as part of `room_id`.
+pub fn check_collect(
+    state: &AgentState,
+    users: &[AuthorizedUser],
+    actor: &LocalActor,
+    room_id: i64,
+) -> Result<(), Refusal> {
+    if !is_authorized(users, actor) {
+        return Err(Refusal::Unauthorized);
+    }
+    if state.room_id == 0 || state.room_id != room_id {
+        return Err(Refusal::NotInRoom);
+    }
+    Ok(())
+}
+
 /// The state with a local switch applied: only the effective profile changes,
 /// and only while the switch still passes the room, exception and profile rules.
 pub fn apply_override(state: &AgentState, ov: Option<&LocalOverride>) -> AgentState {
@@ -228,6 +244,27 @@ mod tests {
         for (i, (st, a, r, want)) in cases.into_iter().enumerate() {
             assert_eq!(check_set_profile(&st, &users(), &a, &r), want, "case {i}");
         }
+    }
+
+    #[test]
+    fn collect_needs_the_user_and_the_room() {
+        let (st, us, prof) = (state(), users(), actor(5, "prof"));
+        assert_eq!(check_collect(&st, &us, &prof, 7), Ok(()));
+        assert_eq!(check_collect(&st, &us, &prof, 8), Err(Refusal::NotInRoom));
+        assert_eq!(
+            check_collect(&st, &us, &actor(6, "other"), 7),
+            Err(Refusal::Unauthorized)
+        );
+        let mut loose = state();
+        loose.room_id = 0;
+        assert_eq!(
+            check_collect(&loose, &us, &prof, 0),
+            Err(Refusal::NotInRoom)
+        );
+        // A computer with its own profile still has works to collect.
+        let mut exc = state();
+        exc.exception_profile_id = 1;
+        assert_eq!(check_collect(&exc, &us, &prof, 7), Ok(()));
     }
 
     #[test]

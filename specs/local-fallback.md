@@ -10,7 +10,7 @@ school network. Server: [`server.md`](server.md); agent: [`agent.md`](agent.md);
 
 - **Agent:** only when it has had no authenticated server connection for **60 s**
   (`guardian_core::local::OFFLINE_AFTER`). Before that, and whenever it is connected, every local request gets
-  `online` ("use the server"). A revoked agent answers `revoked`.
+  `online` ("use the server"), except for collecting works (below). A revoked agent answers `revoked`.
 - **Console:** only in **remote** mode (in embedded mode the server runs inside the console), only after it was
   enrolled for fallback, and only while it cannot reach the server. It leaves fallback mode by itself the moment
   the server answers again (within its reconnect backoff, at most 30 s); a sign-in that fails because the server
@@ -38,6 +38,32 @@ school network. Server: [`server.md`](server.md); agent: [`agent.md`](agent.md);
   password). The agent then checks the claimed user (id **and** login) against its own `AuthorizedUser` list, so
   a teacher removed from the room before the outage is refused there.
 
+## Collecting works
+
+The one thing an agent answers here **while it is connected to the server too** ("Collect works" in the console,
+`guardian-agent/src/works_local.rs`, `guardian-console/src/fallback/works.rs`, `backend/works.rs`):
+
+- `WorksListRequest{room_id, start}` → `WorksList{user, files, total, skipped}`: the files under the signed-in
+  user's Documents, in pages of about 50 KB; `start = 0` lists anew. `WorksReadRequest{room_id, index, offset}` →
+  `WorksChunk{data, last}`, at most 60 000 bytes. A file is named by its place in the list sent on that connection,
+  so no other path can be asked for.
+- Every request is checked (`guardian_core::local::check_collect`): a trusted console, a user authorized for this
+  computer, the computer's own room. Refusals: `revoked`, `unauthorized`, `not_in_room`, `no_user`, `failed`.
+- Nothing is written on the student's computer. Links are never followed. Linux: every folder is opened with
+  `O_NOFOLLOW` and only regular files **owned by the signed-in user** are read. Windows: the Documents known folder
+  of the user, listed and opened while impersonating that user (`Platform::as_user`).
+- Limits (`guardian_core::works::LOCAL_*`, kept on both sides): 200 MB a file, 5000 files and 2 GB a computer, 16
+  folders deep. Hidden files, `~$*`, `desktop.ini` and `Thumbs.db` are left out silently, the rest is counted.
+- The console saves to `<folder>/<room>/<computer>/<user>/…`; names from the computers are cleaned
+  (`works::local_path`: no `..`, no absolute paths, no Windows device names). A file is written as `.guardian-*.part`
+  and renamed when complete. A file here with the same size and time is skipped, one changed later here is kept,
+  otherwise the newer one replaces it. Nothing is deleted.
+- 8 computers at once; cached addresses first, then discovery.
+- Each collection is one `local.collect_works` entry in the audit log, sent at once when the server is connected.
+- The console needs a console id and key, as for fallback mode: an administrator's console enrolls itself (also
+  again after a revoke), a teacher's is enrolled once with a code. With the embedded server the cache belongs to the
+  server name `embedded` and is used for this only.
+
 ## Discovery
 
 The console keeps each computer's last LAN addresses. It first tries the address that answered last, then the
@@ -54,7 +80,7 @@ keeps enforcing.
 
 ## What can be done locally
 
-Only **switching a room's profile**, to a profile the agent already has and that is not `free`. In stage 3b the
+Besides collecting works (above), only **switching a room's profile**, to a profile the agent already has and that is not `free`. In stage 3b the
 agents implement no one-shot commands, so a `command` request is answered `RESULT_UNSUPPORTED`; each stage-4
 feature with `allowed_offline` adds itself.
 
@@ -93,6 +119,7 @@ computers in <Room>." plus " K could not be reached." when some did not answer.
 
 - `guardian-core` (`local.rs`): the rules; `guardian-local`: channel and discovery (garbage, timeouts, wrong keys).
 - `guardian-server --test local_audit`; `guardian-agent --test local`, `--test listener`.
+- `guardian-agent --test works_local`, `guardian-console --test backend_works` (remote, embedded, offline).
 - `guardian-console --test fallback_cache`, `fallback_client`, `backend_fallback`, `ui_fallback`, and
   `real_fallback` (Unix, the real agent binary, ~75 s).
 
@@ -105,7 +132,9 @@ computers in <Room>." plus " K could not be reached." when some did not answer.
    the computers apply it; plug it back: they return to the server's profile and the audit shows the switch as
    local.
 3. Two teachers on the same PC (same Windows account): each signs in locally with their own password.
-4. A student PC whose IP changed (DHCP) is still found (discovery).
+4. **Collect works** from a Windows PC with a file open in Word, and one whose Documents folder was moved or is in
+   OneDrive.
+5. A student PC whose IP changed (DHCP) is still found (discovery).
 
 ## Known limitations
 

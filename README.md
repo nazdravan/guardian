@@ -140,6 +140,14 @@ Language*). A newer release installs over it and keeps the sign-in.
 
 To build it yourself: `cd mobile && bash build.sh` (Flutter; the APK is written to `dist/guardian.apk`).
 
+### Collecting works
+
+In the console, **Collect works…** on a room copies the Documents folder of whoever is signed in on each computer
+(Linux and Windows) into a folder on your computer, over the school network: no cloud account, no internet. Only new
+or newer files are copied and nothing is deleted. Your computer must reach the students' ones on TCP port 11500 (the
+Windows installer opens it). A teacher who is not an administrator enters a console code once, in *Local fallback…*.
+Uploading to Google Drive or another rclone storage is optional (*Settings → Works storage*).
+
 ### Without internet on the computers
 
 Download `guardian-<version>.zip` from the [releases](../../releases) on another machine, copy it over and unpack

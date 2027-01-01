@@ -56,6 +56,8 @@ pub struct ConsoleSettings {
     pub login: Option<String>,
     /// Port of the agents' local fallback listener (missing = 11500).
     pub fallback_port: Option<u16>,
+    /// Where "Collect works" last copied to.
+    pub works_dir: Option<PathBuf>,
     token: Option<Secret>,
 }
 
@@ -96,6 +98,8 @@ struct Stored {
     token: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     fallback_port: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    works_dir: Option<PathBuf>,
 }
 
 impl ConsoleSettings {
@@ -154,6 +158,7 @@ impl ConsoleSettings {
             mode,
             login: st.login,
             fallback_port: st.fallback_port,
+            works_dir: st.works_dir,
             token: st.token.map(Secret),
         })
     }
@@ -164,6 +169,7 @@ impl ConsoleSettings {
             login: self.login.clone(),
             token: self.token.as_ref().map(|t| t.0.clone()),
             fallback_port: self.fallback_port,
+            works_dir: self.works_dir.clone(),
             ..Default::default()
         };
         match &self.mode {
@@ -226,6 +232,14 @@ fn env_dir(k: &str) -> Option<PathBuf> {
     std::env::var_os(k)
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
+}
+
+/// Where "Collect works" copies to until the teacher picks another folder:
+/// "Guardian works" in the user's home.
+pub fn default_works_dir() -> PathBuf {
+    env_dir(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .unwrap_or_default()
+        .join("Guardian works")
 }
 
 /// `%APPDATA%\Guardian\console.toml`, or `<config dir>/guardian/console.toml`.

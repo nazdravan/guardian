@@ -15,6 +15,7 @@ mod rooms;
 mod setup;
 mod status;
 mod whitelist;
+mod works;
 
 use std::time::{Duration, Instant};
 
@@ -211,6 +212,7 @@ pub struct ConsoleApp<B: Backend> {
     kills: kills::KillsUi,
     kills_tab: kills::KillsUi,
     whitelist: whitelist::WhitelistUi,
+    works: works::WorksUi,
 }
 
 impl<B: Backend> std::fmt::Debug for ConsoleApp<B> {
@@ -266,6 +268,12 @@ impl<B: Backend> ConsoleApp<B> {
             kills: kills::KillsUi::default(),
             kills_tab: kills::KillsUi::default(),
             whitelist: whitelist::WhitelistUi::default(),
+            works: works::WorksUi::new(
+                settings
+                    .works_dir
+                    .clone()
+                    .unwrap_or_else(crate::settings::default_works_dir),
+            ),
         }
     }
 
@@ -305,6 +313,7 @@ impl<B: Backend> ConsoleApp<B> {
                 self.kills.close();
                 self.kills_tab.close();
                 self.whitelist.close();
+                self.works.close();
                 self.user = None;
                 self.fleet = Fleet::default();
                 self.logout_reason = reason;
@@ -347,6 +356,7 @@ impl<B: Backend> ConsoleApp<B> {
                 self.admin.retention = st.retention_days.to_string();
                 self.admin.school = Some(st);
             }
+            Event::Works(r) => self.works.set_report(r),
             Event::AgentUpdate(u) => self.admin.agent_update = Some(u),
             Event::WorksStorage(w) => {
                 self.admin.works_path = w.path.clone();
@@ -782,7 +792,7 @@ impl<B: Backend> ConsoleApp<B> {
                         });
                     }
                     if let Some((room_id, name)) = picked.collect {
-                        self.backend.send(Action::CollectWorks { room_id, name });
+                        self.works.start(room_id, name);
                     }
                     if let Some(room_id) = picked.let_start {
                         self.backend.send(Action::SetRoomPower {
@@ -807,6 +817,11 @@ impl<B: Backend> ConsoleApp<B> {
         self.profile_confirmation(ui);
         self.shutdown_confirmation(ui);
         self.link_dialog(ui);
+        let cloud = !self.fb.is_active();
+        if let Some(a) = self.works.dialog(ui, cloud) {
+            self.backend.send(a);
+        }
+        self.works.window(ui);
         self.admin_confirmation(ui);
         self.password_window(ui);
         self.connect_window(ui);

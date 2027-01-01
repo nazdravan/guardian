@@ -125,6 +125,17 @@ impl Platform for Windows {
         session::spawn(s, exe, args)
     }
 
+    fn documents_dir(&self, s: &UserSession) -> Result<PathBuf, PlatformError> {
+        ffi_session::documents(session::id(s)?)
+            .map(PathBuf::from)
+            .map_err(|e| PlatformError::Os(e.to_string()))
+    }
+
+    fn as_user(&self, s: &UserSession, f: &mut dyn FnMut()) -> Result<(), PlatformError> {
+        ffi_session::as_session_user(session::id(s)?, f)
+            .map_err(|e| PlatformError::Os(e.to_string()))
+    }
+
     fn power_off(&self, countdown_seconds: u32) -> Result<(), PlatformError> {
         let (exe, args) = crate::power::shutdown_command(
             Os::Windows,
